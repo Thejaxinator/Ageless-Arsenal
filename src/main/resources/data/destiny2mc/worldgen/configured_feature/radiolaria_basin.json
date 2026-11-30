@@ -5,7 +5,10 @@
       "fallback": {
         "type": "minecraft:simple_state_provider",
         "state": {
-          "Name": "destiny2mc:fake_radiolaria"
+          "Name": "destiny2mc:radiolaria",
+          "Properties": {
+            "level": "0"
+          }
         }
       },
       "rules": []
@@ -25,8 +28,8 @@
     },
     "radius": {
       "type": "minecraft:uniform",
-      "min_inclusive": 4,
-      "max_inclusive": 7
+      "min_inclusive": 2,
+      "max_inclusive": 4
     },
     "half_height": 1
   }

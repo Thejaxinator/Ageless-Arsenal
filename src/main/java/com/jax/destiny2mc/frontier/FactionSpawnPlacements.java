@@ -3,25 +3,30 @@ package com.jax.destiny2mc.frontier;
 import com.jax.destiny2mc.ModRegistries;
 import com.jax.destiny2mc.world.FactionBiomes;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 
 /**
- * Registers natural spawn placements for legacy Fallen, Hive, and Vex entities.
- * Hive spawns freely underground (caves / below surface) and on the surface in
- * Hive Crags, and only rarely on the surface in field and forest biomes.
+ * Registers natural spawn placements for Fallen, Hive, Vex, and Cabal entities.
+ * Inside each faction's home biome (fallen_timberland, hive_crags, vex_expanse, cabal_barrens),
+ * that faction's units spawn during both day and night. Outside home biomes, standard dark/underground
+ * spawn rules remain in effect.
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
 public final class FactionSpawnPlacements {
@@ -30,12 +35,22 @@ public final class FactionSpawnPlacements {
     private static final int SURFACE_Y_THRESHOLD = 56;
     private static final int HIVE_SURFACE_RARITY = 8; // ~12.5% of valid dark surface checks in fields/forests
 
+    private static final String[] CABAL_IDS = {
+        "cabal_legionary",
+        "cabal_phalanx",
+        "cabal_psion",
+        "cabal_warbeast",
+        "cabal_centurion",
+        "cabal_incendior",
+        "cabal_colossus"
+    };
+
     private FactionSpawnPlacements() {}
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOW)
     @SuppressWarnings("unchecked")
     public static void register(RegisterSpawnPlacementsEvent event) {
-        // Fallen (leaders + smaller squad units)
+        // Fallen (day + night in fallen_timberland; standard dark monster rules elsewhere)
         EntityType<Monster>[] fallen = new EntityType[] {
             (EntityType<Monster>) ModRegistries.FALLEN_CAPTAIN_RIFLE.get(),
             (EntityType<Monster>) ModRegistries.FALLEN_CAPTAIN_SCORCH.get(),
@@ -54,12 +69,12 @@ public final class FactionSpawnPlacements {
                 type,
                 SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                Monster::checkMonsterSpawnRules,
+                FactionSpawnPlacements::checkFallenSpawnRules,
                 RegisterSpawnPlacementsEvent.Operation.REPLACE
             );
         }
 
-        // Vex (leaders + smaller squad units)
+        // Vex (day + night in vex_expanse; standard dark monster rules elsewhere)
         EntityType<Monster>[] vex = new EntityType[] {
             (EntityType<Monster>) ModRegistries.VEX_MINOTAUR.get(),
             (EntityType<Monster>) ModRegistries.VEX_HYDRA.get(),
@@ -73,12 +88,12 @@ public final class FactionSpawnPlacements {
                 type,
                 SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                Monster::checkMonsterSpawnRules,
+                FactionSpawnPlacements::checkVexSpawnRules,
                 RegisterSpawnPlacementsEvent.Operation.REPLACE
             );
         }
 
-        // Hive (underground-heavy, full surface spawns in Hive Crags, rare on surface in fields and forests)
+        // Hive (day + night in hive_crags; underground + rare dark surface in fields/forests elsewhere)
         EntityType<Monster>[] hive = new EntityType[] {
             (EntityType<Monster>) ModRegistries.HIVE_KNIGHT.get(),
             (EntityType<Monster>) ModRegistries.HIVE_WIZARD.get(),
@@ -97,13 +112,78 @@ public final class FactionSpawnPlacements {
                 RegisterSpawnPlacementsEvent.Operation.REPLACE
             );
         }
+
+        // Cabal (day + night in cabal_barrens; standard dark monster rules elsewhere)
+        for (String id : CABAL_IDS) {
+            ResourceLocation rl = ResourceLocation.fromNamespaceAndPath("destiny2mc", id);
+            if (!BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) {
+                continue;
+            }
+            EntityType<Monster> type = (EntityType<Monster>) BuiltInRegistries.ENTITY_TYPE.get(rl);
+            event.register(
+                type,
+                SpawnPlacementTypes.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                FactionSpawnPlacements::checkCabalSpawnRules,
+                RegisterSpawnPlacementsEvent.Operation.REPLACE
+            );
+        }
+    }
+
+    public static boolean checkDaytimeFactionSpawnRules(
+        EntityType<? extends Mob> type,
+        ServerLevelAccessor level,
+        MobSpawnType spawnType,
+        BlockPos pos,
+        RandomSource random
+    ) {
+        return level.getDifficulty() != Difficulty.PEACEFUL
+            && Mob.checkMobSpawnRules(type, level, spawnType, pos, random);
+    }
+
+    public static boolean checkFallenSpawnRules(
+        EntityType<? extends Monster> type,
+        ServerLevelAccessor level,
+        MobSpawnType spawnType,
+        BlockPos pos,
+        RandomSource random
+    ) {
+        if (level.getBiome(pos).is(FactionBiomes.FALLEN_TIMBERLAND)) {
+            return checkDaytimeFactionSpawnRules(type, level, spawnType, pos, random);
+        }
+        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
+    }
+
+    public static boolean checkVexSpawnRules(
+        EntityType<? extends Monster> type,
+        ServerLevelAccessor level,
+        MobSpawnType spawnType,
+        BlockPos pos,
+        RandomSource random
+    ) {
+        if (level.getBiome(pos).is(FactionBiomes.VEX_EXPANSE)) {
+            return checkDaytimeFactionSpawnRules(type, level, spawnType, pos, random);
+        }
+        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
+    }
+
+    public static boolean checkCabalSpawnRules(
+        EntityType<? extends Monster> type,
+        ServerLevelAccessor level,
+        MobSpawnType spawnType,
+        BlockPos pos,
+        RandomSource random
+    ) {
+        if (level.getBiome(pos).is(FactionBiomes.CABAL_BARRENS)) {
+            return checkDaytimeFactionSpawnRules(type, level, spawnType, pos, random);
+        }
+        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
     }
 
     /**
-     * Hive spawns freely underground (no sky view or below Y=56) and on the surface
-     * in their home biome ({@code destiny2mc:hive_crags}). Elsewhere on the surface,
-     * Hive only spawns rarely (~12.5%) in field/forest biomes tagged by
-     * {@code #destiny2mc:has_hive_surface}.
+     * Hive spawns day and night in their home biome ({@code destiny2mc:hive_crags}).
+     * Elsewhere, Hive spawns freely underground (no sky view or below Y=56) and rarely
+     * (~12.5%) on dark surfaces in field/forest biomes tagged by {@code #destiny2mc:has_hive_surface}.
      */
     public static boolean checkHiveSpawnRules(
         EntityType<? extends Monster> type,
@@ -112,6 +192,10 @@ public final class FactionSpawnPlacements {
         BlockPos pos,
         RandomSource random
     ) {
+        var biome = level.getBiome(pos);
+        if (biome.is(FactionBiomes.HIVE_CRAGS)) {
+            return checkDaytimeFactionSpawnRules(type, level, spawnType, pos, random);
+        }
         if (!Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random)) {
             return false;
         }
@@ -120,10 +204,6 @@ public final class FactionSpawnPlacements {
         }
         boolean underground = !level.canSeeSky(pos) || pos.getY() < SURFACE_Y_THRESHOLD;
         if (underground) {
-            return true;
-        }
-        var biome = level.getBiome(pos);
-        if (biome.is(FactionBiomes.HIVE_CRAGS)) {
             return true;
         }
         return biome.is(HIVE_SURFACE_BIOMES) && random.nextInt(HIVE_SURFACE_RARITY) == 0;
