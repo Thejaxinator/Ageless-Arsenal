@@ -9,8 +9,9 @@ import net.minecraft.world.level.biome.Climate;
 
 /**
  * Biome keys and Overworld climate-slice routing for the four main Destiny factions.
- * Each biome claims a dedicated positive-weirdness sub-band of a matching vanilla host climate,
- * leaving all vanilla biomes intact while guaranteeing natural Overworld generation without external dependencies.
+ * Each biome claims positive-weirdness sub-bands of matching vanilla host climates,
+ * keeping all negative-weirdness vanilla biomes intact while making faction biomes
+ * reliably discoverable during normal Overworld exploration.
  */
 public final class FactionBiomes {
     public static final ResourceKey<Biome> FALLEN_TIMBERLAND = key("fallen_timberland");
@@ -18,9 +19,9 @@ public final class FactionBiomes {
     public static final ResourceKey<Biome> VEX_EXPANSE = key("vex_expanse");
     public static final ResourceKey<Biome> CABAL_BARRENS = key("cabal_barrens");
 
-    private static final long WEIRDNESS_MID_POSITIVE = Climate.quantizeCoord(0.266F);
+    private static final long WEIRDNESS_LOW_POSITIVE = Climate.quantizeCoord(0.05F);
     private static final long WEIRDNESS_HIGH_POSITIVE = Climate.quantizeCoord(0.4F);
-    private static final long MID_INLAND_MIN = Climate.quantizeCoord(0.03F);
+    private static final long WEIRDNESS_PEAK_POSITIVE = Climate.quantizeCoord(0.5666F);
 
     private FactionBiomes() {}
 
@@ -44,31 +45,44 @@ public final class FactionBiomes {
             return null;
         }
         long weirdMin = weirdness.min();
-        long contMin = continentalness.min();
 
-        // Fallen: overcast pine/foresty EDZ-style timberland on positive high-weirdness taiga slices
-        if ((vanillaBiome.equals(Biomes.TAIGA) || vanillaBiome.equals(Biomes.OLD_GROWTH_PINE_TAIGA))
-            && weirdMin >= WEIRDNESS_HIGH_POSITIVE) {
+        // Fallen: overcast pine/forest EDZ timberland on positive-weirdness taiga slices + high-weirdness forest slices
+        if ((vanillaBiome.equals(Biomes.TAIGA)
+                || vanillaBiome.equals(Biomes.OLD_GROWTH_PINE_TAIGA)
+                || vanillaBiome.equals(Biomes.OLD_GROWTH_SPRUCE_TAIGA))
+            && weirdMin >= WEIRDNESS_LOW_POSITIVE) {
+            return FALLEN_TIMBERLAND;
+        }
+        if (vanillaBiome.equals(Biomes.FOREST) && weirdMin >= WEIRDNESS_HIGH_POSITIVE) {
             return FALLEN_TIMBERLAND;
         }
 
-        // Hive: craggy rocky Hellmouth highlands carved from windswept hills
-        if ((vanillaBiome.equals(Biomes.WINDSWEPT_HILLS) || vanillaBiome.equals(Biomes.WINDSWEPT_GRAVELLY_HILLS))
-            && weirdMin >= WEIRDNESS_MID_POSITIVE) {
+        // Hive: craggy rocky Hellmouth highlands carved from positive-weirdness windswept hills/peaks
+        if ((vanillaBiome.equals(Biomes.WINDSWEPT_HILLS)
+                || vanillaBiome.equals(Biomes.WINDSWEPT_GRAVELLY_HILLS)
+                || vanillaBiome.equals(Biomes.WINDSWEPT_FOREST)
+                || vanillaBiome.equals(Biomes.STONY_PEAKS))
+            && weirdMin >= WEIRDNESS_LOW_POSITIVE) {
             return HIVE_CRAGS;
         }
 
-        // Vex: broad Nessus/Pyramidion radiolaria expanse on positive high-weirdness savanna slices
-        if ((vanillaBiome.equals(Biomes.SAVANNA) || vanillaBiome.equals(Biomes.SAVANNA_PLATEAU))
-            && weirdMin >= WEIRDNESS_HIGH_POSITIVE) {
+        // Vex: Nessus/Pyramidion radiolaria expanse on positive-weirdness savanna slices + peak plains slices
+        if ((vanillaBiome.equals(Biomes.SAVANNA)
+                || vanillaBiome.equals(Biomes.SAVANNA_PLATEAU)
+                || vanillaBiome.equals(Biomes.WINDSWEPT_SAVANNA))
+            && weirdMin >= WEIRDNESS_LOW_POSITIVE) {
+            return VEX_EXPANSE;
+        }
+        if (vanillaBiome.equals(Biomes.PLAINS) && weirdMin >= WEIRDNESS_PEAK_POSITIVE) {
             return VEX_EXPANSE;
         }
 
-        // Cabal: scorched dead-tree barrens on inland positive high-weirdness badlands/desert slices
-        if ((vanillaBiome.equals(Biomes.BADLANDS) || vanillaBiome.equals(Biomes.WOODED_BADLANDS)
-            || vanillaBiome.equals(Biomes.DESERT))
-            && weirdMin >= WEIRDNESS_HIGH_POSITIVE
-            && contMin >= MID_INLAND_MIN) {
+        // Cabal: scorched dead-tree barrens on positive-weirdness badlands and desert slices
+        if ((vanillaBiome.equals(Biomes.BADLANDS)
+                || vanillaBiome.equals(Biomes.WOODED_BADLANDS)
+                || vanillaBiome.equals(Biomes.ERODED_BADLANDS)
+                || vanillaBiome.equals(Biomes.DESERT))
+            && weirdMin >= WEIRDNESS_LOW_POSITIVE) {
             return CABAL_BARRENS;
         }
 

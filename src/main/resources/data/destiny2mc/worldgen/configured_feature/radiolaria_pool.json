@@ -4,7 +4,10 @@
     "fluid": {
       "type": "minecraft:simple_state_provider",
       "state": {
-        "Name": "destiny2mc:fake_radiolaria"
+        "Name": "destiny2mc:radiolaria",
+        "Properties": {
+          "level": "0"
+        }
       }
     },
     "barrier": {
