@@ -83,7 +83,6 @@ public class DestinyHudRenderer {
                 || spec.id.equals("darci")
                 || spec.id.equals("sleeper_simulant")
                 || spec.id.equals("taipan_4fr")
-                || spec.id.equals("song_of_ir_yut")
                 || spec.id.equals("hammerhead")
                 || spec.id.equals("tractor_cannon");
     }
@@ -130,8 +129,10 @@ public class DestinyHudRenderer {
 
     public static String getBl4ModeLabel(ItemStack itemStack, WeaponSpec weaponSpec) {
         if (weaponSpec.perkId == 5 && GunDataHelper.getInt(itemStack, "d2_honed", 0) > 1) return "Honed Edge";
-        if (weaponSpec.perkId == 20 && GunDataHelper.getInt(itemStack, "d2_alt", 0) > 0) return "Wolves Mode";
-        if (weaponSpec.perkId == 36 && GunDataHelper.getInt(itemStack, "d2_alt", 0) > 0) return "Linear Fusion";
+        var gsMode = itemStack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get());
+        int altFlag = gsMode != null ? gsMode.altModeFlag() : GunDataHelper.getInt(itemStack, "d2_alt", 0);
+        if (weaponSpec.perkId == 20 && altFlag > 0) return "Wolves Mode";
+        if (weaponSpec.perkId == 36 && altFlag > 0) return "Linear Fusion";
         return switch (weaponSpec.archetype) {
             case 1 -> "Hand Cannon";
             case 2 -> "Sniper Rifle";
@@ -316,7 +317,7 @@ public class DestinyHudRenderer {
             int n5 = minecraft.crosshairPickEntity instanceof LivingEntity ? -2079174 : -285212673;
 
             if (SniperScopeOverlay.renderIfScoped(guiGraphics, itemStack, f2)) {
-                DestinyHudRenderer.renderHitmarker(guiGraphics, n3, n4);
+                com.jax.destiny2mc.cleanroom.client.CleanroomClientController.renderCleanroomHitMarker(guiGraphics);
                 DestinyHudRenderer.renderFloatingNumbers(guiGraphics, minecraft, n3, n4);
                 return;
             }
@@ -332,7 +333,7 @@ public class DestinyHudRenderer {
                 guiGraphics.fill(n3, n4 - gap - 4, n3 + 1, n4 - gap, n5);
                 guiGraphics.fill(n3, n4 + gap + 1, n3 + 1, n4 + gap + 5, n5);
             }
-            DestinyHudRenderer.renderHitmarker(guiGraphics, n3, n4);
+            com.jax.destiny2mc.cleanroom.client.CleanroomClientController.renderCleanroomHitMarker(guiGraphics);
             DestinyHudRenderer.renderFloatingNumbers(guiGraphics, minecraft, n3, n4);
         }
     }
@@ -354,12 +355,21 @@ public class DestinyHudRenderer {
         int maxMag = WeaponPerkRegistry.getEffectiveMagSize(itemStack, weaponSpec);
         int magColor = mag * 4 <= maxMag ? -1561558 : -1;
         float reloadFrac = -1.0f;
-        long relEnd = GunDataHelper.getLong(itemStack, "d2_rel_end");
-        if (relEnd > l) {
-            float relDur = GunDataHelper.getInt(itemStack, "d2_rel_dur", 36);
-            reloadFrac = 1.0f - ((float) (relEnd - l) - f) / relDur;
-            if (reloadFrac < 0.0f) reloadFrac = 0.0f;
-            if (reloadFrac > 1.0f) reloadFrac = 1.0f;
+        var playerRef = Minecraft.getInstance().player;
+        if (playerRef != null && playerRef.getMainHandItem() == itemStack) {
+            float cr = com.jax.destiny2mc.cleanroom.client.CleanroomClientController.reloadNormalized(
+                    com.jax.destiny2mc.cleanroom.state.CleanroomClock.nowMillis());
+            if (cr > 0.0f) reloadFrac = cr;
+        }
+        if (reloadFrac < 0.0f) {
+            var gsRel = itemStack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get());
+            long relEnd = gsRel != null && gsRel.reloadEndGameTick() > 0L ? gsRel.reloadEndGameTick() : GunDataHelper.getLong(itemStack, "d2_rel_end");
+            if (relEnd > l) {
+                float relDur = gsRel != null && gsRel.reloadDurationTicks() > 0 ? gsRel.reloadDurationTicks() : GunDataHelper.getInt(itemStack, "d2_rel_dur", 36);
+                reloadFrac = 1.0f - ((float) (relEnd - l) - f) / relDur;
+                if (reloadFrac < 0.0f) reloadFrac = 0.0f;
+                if (reloadFrac > 1.0f) reloadFrac = 1.0f;
+            }
         }
         String name = DestinyHudRenderer.trimName(weaponSpec.displayName, 17);
         PoseStack poseStack = guiGraphics.pose();

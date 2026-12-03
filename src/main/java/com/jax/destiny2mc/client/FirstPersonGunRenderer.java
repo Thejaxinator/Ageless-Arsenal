@@ -1,5 +1,9 @@
 package com.jax.destiny2mc.client;
 
+import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
+import com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve;
+import com.jax.destiny2mc.cleanroom.optic.OpticMountData;
+import com.jax.destiny2mc.cleanroom.optic.OpticMountSlot;
 import com.jax.destiny2mc.client.gunfeel.SniperScopeOverlay;
 import com.jax.destiny2mc.client.gunfeel.WeaponSwayController;
 import com.jax.destiny2mc.item.DestinyGunItem;
@@ -18,7 +22,7 @@ public class FirstPersonGunRenderer {
         var player = mc.player;
         if (player == null || !(player.getMainHandItem().getItem() instanceof DestinyGunItem gun)) return;
         float partial = event.getPartialTick();
-        float aim = ClientWeaponState.getSmoothAds(partial);
+        float aim = CleanroomClientController.smoothedAim();
         if (event.getHand() == InteractionHand.OFF_HAND) {
             if (aim > 0.12f) event.setCanceled(true);
             return;
@@ -41,19 +45,21 @@ public class FirstPersonGunRenderer {
                 return;
             }
 
-            float ax = WeaponSwayController.adsX(aim);
-            float ay = WeaponSwayController.adsY(aim);
-            float az = WeaponSwayController.adsZ(aim);
-            float ar = WeaponSwayController.adsRot(aim);
+            float ax = AdsChannelCurve.DEFAULT_X.evaluate(aim);
+            float ay = AdsChannelCurve.DEFAULT_Y.evaluate(aim);
+            float az = AdsChannelCurve.DEFAULT_Z.evaluate(aim);
+            float ar = AdsChannelCurve.DEFAULT_ROT.evaluate(aim);
 
             float hip = (1.0f - aim) * (1.0f - tilt);
             float swing = Mth.sin(event.getSwingProgress() * (float) Math.PI) * hip;
             pose.mulPose(Axis.YP.rotationDegrees(sign * 1.5f * swing));
 
-            float adsY = -(SightFit.AXIS[index] - 8.0f) / 16.0f * size;
-            float adsZ = Mth.clamp(SightFit.ADS_Z[index], -0.82f, -0.52f);
+            OpticMountData optic = OpticMountSlot.resolve(stack);
+            float adsY = -(SightFit.AXIS[index] - 8.0f) / 16.0f * size + (optic.isPresent() ? optic.mountOffsetY() : 0.0f);
+            float adsZ = Mth.clamp(SightFit.ADS_Z[index], -0.82f, -0.52f) + (optic.isPresent() ? optic.mountOffsetZ() : 0.0f);
+            float adsX = optic.isPresent() ? sign * optic.mountOffsetX() : 0.0f;
 
-            float x = sign * 0.32f * (1.0f - ax);
+            float x = Mth.lerp(ax, sign * 0.32f, adsX);
             float y = Mth.lerp(ay, -0.34f, adsY);
             float z = Mth.lerp(az, -0.99f, adsZ);
 

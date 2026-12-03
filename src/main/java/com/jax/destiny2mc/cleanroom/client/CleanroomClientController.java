@@ -1,0 +1,661 @@
+package com.jax.destiny2mc.cleanroom.client;
+
+import com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve;
+import com.jax.destiny2mc.cleanroom.client.gunfeel.CubicRecoilSpline;
+import com.jax.destiny2mc.cleanroom.client.sound.CleanroomSoundEngine;
+import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
+import com.jax.destiny2mc.cleanroom.component.GunStateComponent;
+import com.jax.destiny2mc.cleanroom.network.CleanroomClientBridge;
+import com.jax.destiny2mc.cleanroom.network.CleanroomPayloads;
+import com.jax.destiny2mc.cleanroom.optic.OpticMountData;
+import com.jax.destiny2mc.cleanroom.optic.OpticMountSlot;
+import com.jax.destiny2mc.cleanroom.spec.BoltMechanism;
+import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
+import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
+import com.jax.destiny2mc.cleanroom.spec.FeedMechanism;
+import com.jax.destiny2mc.cleanroom.spec.FireMechanism;
+import com.jax.destiny2mc.cleanroom.state.CleanroomClock;
+import com.jax.destiny2mc.client.ClientWeaponState;
+import com.jax.destiny2mc.client.HudConfig;
+import com.jax.destiny2mc.client.HudSettingsScreen;
+import com.jax.destiny2mc.client.gunfeel.SniperScopeOverlay;
+import com.jax.destiny2mc.client.gunfeel.SpringDamper;
+import com.jax.destiny2mc.client.gunfeel.WeaponSwayController;
+import com.jax.destiny2mc.tenno.TennoGunItem;
+import com.jax.destiny2mc.tenno.TennoIntent;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * Physical-client clean-room weapon orchestrator (Dist.CLIENT only).
+ * Drives sub-millisecond firing/burst/salvo prediction, featherable charge decay, two-stage reload
+ * Foley sync, cubic camera recoil splines, split-axis ADS + Dual-Pass FOV, and 300 ms hit markers.
+ */
+@OnlyIn(Dist.CLIENT)
+@EventBusSubscriber(modid = "destiny2mc", value = Dist.CLIENT)
+public final class CleanroomClientController {
+    private static final SpringDamper AIM_SMOOTHER = new SpringDamper(5.8f, 0.92f, 0.35f, 0.0f);
+    private static final SpringDamper WORLD_FOV_SMOOTHER = new SpringDamper(6.2f, 0.96f, 0.30f, 70.0f);
+    private static final SpringDamper HAND_FOV_SMOOTHER = new SpringDamper(6.2f, 0.96f, 0.30f, 70.0f);
+
+    private static long clientBaseClockMs = CleanroomClock.nowMillis();
+    private static long lastShotWallMs = -10_000L;
+    private static long lastFrameWallMs = CleanroomClock.nowMillis();
+
+    private static ResourceLocation currentWeaponId = null;
+    private static int currentSlot = -1;
+    private static long drawReadyAtMs = 0L;
+
+    private static boolean clientAiming = false;
+    private static float rawAimProgress = 0.0f;
+    private static float smoothedAimProgress = 0.0f;
+
+    private static boolean reloadingClient = false;
+    private static boolean reloadEmptyClient = false;
+    private static long reloadStartWallMs = -1L;
+    private static long reloadFinishDurationMs = 1L;
+    private static double prevReloadNorm = 0.0;
+
+    private static boolean boltingClient = false;
+    private static long boltStartWallMs = -1L;
+    private static long boltDurationMs = 1L;
+    private static double prevBoltNorm = 0.0;
+
+    private static float chargeProgress = 0.0f;
+    private static boolean chargeCuePlaying = false;
+    private static float spoolProgress = 0.0f;
+
+    private static int pendingVisualPulses = 0;
+    private static long nextVisualPulseWallMs = 0L;
+    private static long visualPulseSpacingMs = 20L;
+
+    private static CubicRecoilSpline activePitchSpline = null;
+    private static CubicRecoilSpline activeYawSpline = null;
+    private static long splineOriginWallMs = -1L;
+
+    private static boolean attackEdgeQueued = false;
+    private static boolean attackHeldPrev = false;
+    private static int reloadHoldTicks = 0;
+    private static boolean reloadHoldTriggered = false;
+
+    private static long hitMarkerWallMs = -10_000L;
+    private static long headshotMarkerWallMs = -10_000L;
+    private static long killMarkerWallMs = -10_000L;
+    private static final long HIT_MARKER_KEEP_MS = 300L;
+
+    private CleanroomClientController() {}
+
+    public static void initClient() {
+        CleanroomClientBridge.installClientListener(new CleanroomClientBridge.Listener() {
+            @Override
+            public void onClockSync(long serverEpochMs) {
+                clientBaseClockMs = CleanroomClock.nowMillis();
+            }
+
+            @Override
+            public void onRemoteCue(CleanroomPayloads.RemoteGunCuePayload cue) {
+                CleanroomSoundEngine.playRemoteThirdPersonCue(cue);
+            }
+
+            @Override
+            public void onHitConfirm(CleanroomPayloads.HitConfirmPayload hit) {
+                long now = CleanroomClock.nowMillis();
+                hitMarkerWallMs = now;
+                boolean headshot = (hit.flags() & 1) != 0;
+                boolean killed = (hit.flags() & 2) != 0;
+                if (headshot) headshotMarkerWallMs = now;
+                if (killed) killMarkerWallMs = now;
+                LocalPlayer p = Minecraft.getInstance().player;
+                if (p != null) {
+                    CleanroomSoundEngine.playHitConfirmation(p, headshot, killed);
+                }
+                ClientWeaponState.onCombatFeedback(hit.damage(), hit.flags(), hit.hitX(), hit.hitY(), hit.hitZ());
+            }
+
+            @Override
+            public void onLegacyCombatFeedback(float damage, byte flags, float x, float y, float z) {
+                ClientWeaponState.onCombatFeedback(damage, flags, x, y, z);
+            }
+        });
+    }
+
+    public static float smoothedAim() {
+        return smoothedAimProgress;
+    }
+
+    public static float chargeRatio() {
+        return chargeProgress;
+    }
+
+    public static float reloadNormalized(long nowWallMs) {
+        if (!reloadingClient || reloadStartWallMs < 0L || reloadFinishDurationMs <= 0L) {
+            return 0.0f;
+        }
+        return Mth.clamp((float) (nowWallMs - reloadStartWallMs) / (float) reloadFinishDurationMs, 0.0f, 1.0f);
+    }
+
+    @SubscribeEvent
+    public static void onClientDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        CleanroomClock.bumpEpoch();
+        resetAllClientState();
+    }
+
+    @SubscribeEvent
+    public static void onInteractionTriggered(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.screen != null) {
+            return;
+        }
+        ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (!CleanroomProfileResolver.isCleanroomGun(held)) {
+            return;
+        }
+        if (event.isAttack()) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+            attackEdgeQueued = true;
+        } else if (event.isUseItem() && !player.isShiftKeyDown()) {
+            event.setSwingHand(false);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderFramePre(RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        long nowMs = CleanroomClock.nowMillis();
+        float dtSec = Mth.clamp((nowMs - lastFrameWallMs) * 0.001f, 0.0005f, 0.05f);
+        lastFrameWallMs = nowMs;
+
+        if (player == null || mc.level == null || mc.isPaused()) {
+            return;
+        }
+        ItemStack held = player.getMainHandItem();
+        CleanroomGunProfile profile = CleanroomProfileResolver.resolve(held, player);
+        if (profile == null) {
+            smoothedAimProgress = AIM_SMOOTHER.update(dtSec, 0.0f);
+            return;
+        }
+
+        // Sub-tick render-rate visual burst / 7-bolt Fusion Rifle micro-salvo pulses
+        if (pendingVisualPulses > 0 && nowMs >= nextVisualPulseWallMs) {
+            pendingVisualPulses--;
+            nextVisualPulseWallMs += visualPulseSpacingMs;
+            triggerClientShotVisualsAndSpline(player, held, profile);
+        }
+
+        // Smooth ADS progress at render framerate
+        float aimStep = dtSec / Math.max(0.05f, profile.aimTimeSeconds());
+        rawAimProgress = clientAiming
+                ? Math.min(1.0f, rawAimProgress + aimStep)
+                : Math.max(0.0f, rawAimProgress - aimStep * 1.15f);
+        smoothedAimProgress = Mth.clamp(AIM_SMOOTHER.update(dtSec, rawAimProgress), 0.0f, 1.0f);
+        ClientWeaponState.prevAds = ClientWeaponState.ads;
+        ClientWeaponState.ads = smoothedAimProgress;
+
+        // Step timestamp-synced reload and manual-bolt Foley cues
+        if (reloadingClient && reloadStartWallMs > 0L) {
+            double currNorm = (double) (nowMs - reloadStartWallMs) / (double) Math.max(1L, reloadFinishDurationMs);
+            CleanroomSoundEngine.stepReloadFoleyWindow(player, prevReloadNorm, Math.min(1.0, currNorm), reloadEmptyClient);
+            prevReloadNorm = currNorm;
+            if (currNorm >= 1.0) {
+                reloadingClient = false;
+                reloadStartWallMs = -1L;
+            }
+        }
+        if (boltingClient && boltStartWallMs > 0L) {
+            double currNorm = (double) (nowMs - boltStartWallMs) / (double) Math.max(1L, boltDurationMs);
+            CleanroomSoundEngine.stepBoltFoleyWindow(player, prevBoltNorm, Math.min(1.0, currNorm));
+            prevBoltNorm = currNorm;
+            if (currNorm >= 1.0) {
+                boltingClient = false;
+                boltStartWallMs = -1L;
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTickPost(ClientTickEvent.Post event) {
+        HudConfig.ensureLoaded();
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null) {
+            return;
+        }
+
+        // Preserve HUD settings key (O) even when empty-handed
+        if (ClientWeaponState.SETTINGS_KEY != null) {
+            boolean down = ClientWeaponState.SETTINGS_KEY.isDown();
+            if (down && !ClientWeaponState.settingsHeldLast && mc.screen == null) {
+                ClientWeaponState.settingsHeldLast = true;
+                mc.setScreen(new HudSettingsScreen());
+                return;
+            }
+            ClientWeaponState.settingsHeldLast = down;
+        }
+
+        // Decay legacy HUD telemetry pops & recoil visual scalars
+        ClientWeaponState.prevRecoil = ClientWeaponState.recoil;
+        ClientWeaponState.prevRecoilRoll = ClientWeaponState.recoilRoll;
+        ClientWeaponState.recoil *= 0.60f;
+        ClientWeaponState.recoilRoll *= 0.55f;
+        ClientWeaponState.bloom *= 0.76f;
+        if (ClientWeaponState.muzzleFlashTicks > 0) ClientWeaponState.muzzleFlashTicks--;
+        if (ClientWeaponState.hitmarkerTicks > 0) ClientWeaponState.hitmarkerTicks--;
+        for (int i = 0; i < 8; i++) {
+            if (ClientWeaponState.POP_AGE[i] < 22) ClientWeaponState.POP_AGE[i]++;
+        }
+
+        ItemStack held = player.getMainHandItem();
+        CleanroomGunProfile profile = CleanroomProfileResolver.resolve(held, player);
+        if (profile == null || mc.screen != null || player.isSpectator()) {
+            if (currentWeaponId != null) {
+                resetAllClientState();
+            }
+            return;
+        }
+
+        long nowMs = CleanroomClock.nowMillis();
+        int slot = player.getInventory().selected;
+        if (slot != currentSlot || !profile.weaponId().equals(currentWeaponId)) {
+            CleanroomSoundEngine.stopReloadOrChargeCue();
+            currentWeaponId = profile.weaponId();
+            currentSlot = slot;
+            drawReadyAtMs = nowMs + profile.drawMs();
+            reloadingClient = false;
+            boltingClient = false;
+            pendingVisualPulses = 0;
+            chargeProgress = 0.0f;
+            spoolProgress = 0.0f;
+            clientAiming = false;
+            PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(false));
+        }
+
+        // ADS state & server sync
+        boolean blockedAim = (profile.exitAdsOnReload() && reloadingClient)
+                || (profile.exitAdsOnBolt() && boltingClient)
+                || nowMs < drawReadyAtMs;
+        boolean wantAim = !blockedAim && mc.options.keyUse.isDown();
+        if (wantAim != clientAiming) {
+            clientAiming = wantAim;
+            PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(clientAiming));
+        }
+        if (clientAiming || (reloadingClient && prevReloadNorm < 0.76)) {
+            player.setSprinting(false);
+        }
+
+        // Tap-vs-Hold [R] handling (tap < 10 ticks = reload; hold >= 10 ticks = alt-mode)
+        handleReloadKeyInput(player, held, profile, nowMs);
+
+        // Preserve Tenno [G] alternate-fire key (Cedo glaive / Bubonico viral salvo)
+        handleTennoAltFireKey(mc, player, held, profile, nowMs);
+
+        // Trigger, Charge-Decay, Spin-Up, and Sub-Tick Shot Dispatch
+        boolean attackHeld = mc.options.keyAttack.isDown();
+        boolean attackPressed = attackEdgeQueued || (attackHeld && !attackHeldPrev);
+        attackEdgeQueued = false;
+        if (!attackHeld) {
+            CleanroomSoundEngine.resetDryFireLatch();
+        }
+
+        if (profile.fireMechanism() == FireMechanism.SPINNER_AUTO) {
+            spoolProgress = (attackHeld && !reloadingClient && nowMs >= drawReadyAtMs)
+                    ? Math.min(1.0f, spoolProgress + 0.045f)
+                    : Math.max(0.0f, spoolProgress - 0.09f);
+            ClientWeaponState.spinUp = spoolProgress;
+        } else {
+            ClientWeaponState.spinUp = 0.0f;
+        }
+
+        stepClientTriggerAndCharge(player, held, profile, attackHeld, attackPressed, nowMs);
+        attackHeldPrev = attackHeld;
+    }
+
+    private static void handleReloadKeyInput(LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
+        if (ClientWeaponState.RELOAD_KEY == null) {
+            return;
+        }
+        boolean rDown = ClientWeaponState.RELOAD_KEY.isDown();
+        if (rDown) {
+            reloadHoldTicks++;
+            if (!profile.supportsHoldRAltMode()) {
+                if (reloadHoldTicks == 1) {
+                    tryStartClientReload(player, held, profile, nowMs);
+                }
+            } else if (reloadHoldTicks >= 10 && !reloadHoldTriggered) {
+                reloadHoldTriggered = true;
+                CleanroomSoundEngine.playModeSwitch(player);
+                PacketDistributor.sendToServer(new CleanroomPayloads.ReloadIntentPayload(CleanroomPayloads.RELOAD_HOLD_ALT));
+            }
+        } else {
+            if (reloadHoldTicks > 0 && profile.supportsHoldRAltMode() && !reloadHoldTriggered) {
+                tryStartClientReload(player, held, profile, nowMs);
+            }
+            reloadHoldTicks = 0;
+            reloadHoldTriggered = false;
+        }
+    }
+
+    private static void handleTennoAltFireKey(Minecraft mc, LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
+        if (!(held.getItem() instanceof TennoGunItem tenno) || !tenno.profile().alternate()) {
+            return;
+        }
+        for (var km : mc.options.keyMappings) {
+            if ("key.destiny2mc.tenno_alt".equals(km.getName()) && km.consumeClick()) {
+                if (!reloadingClient && nowMs >= drawReadyAtMs) {
+                    PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
+                    triggerClientShotVisualsAndSpline(player, held, profile);
+                }
+                break;
+            }
+        }
+    }
+
+    private static void tryStartClientReload(LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
+        if (profile.feed() == FeedMechanism.CAPACITOR || reloadingClient || boltingClient || nowMs < drawReadyAtMs) {
+            return;
+        }
+        GunStateComponent gs = GunStateAccess.getOrInit(held, player);
+        if (gs.magazineAmmo() >= profile.magazineCapacity()
+                && (profile.bolt() == BoltMechanism.OPEN_BOLT || gs.chambered())) {
+            return;
+        }
+        if (!profile.infiniteReserve() && !player.isCreative() && gs.reserveAmmo() <= 0) {
+            CleanroomSoundEngine.playDryFireOnce(player);
+            return;
+        }
+        boolean empty = gs.magazineAmmo() <= 0 && (profile.bolt() == BoltMechanism.OPEN_BOLT || !gs.chambered());
+        reloadingClient = true;
+        reloadEmptyClient = empty;
+        reloadStartWallMs = nowMs;
+        reloadFinishDurationMs = empty ? profile.emptyFinishMs() : profile.tacticalFinishMs();
+        prevReloadNorm = 0.0;
+        chargeProgress = 0.0f;
+        chargeCuePlaying = false;
+        PacketDistributor.sendToServer(new CleanroomPayloads.ReloadIntentPayload(CleanroomPayloads.RELOAD_START));
+    }
+
+    private static void stepClientTriggerAndCharge(
+            LocalPlayer player,
+            ItemStack held,
+            CleanroomGunProfile profile,
+            boolean attackHeld,
+            boolean attackPressed,
+            long nowMs
+    ) {
+        if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || (player.isSprinting() && !player.isCrouching())) {
+            if (chargeProgress > 0.0f) {
+                chargeProgress = Math.max(0.0f, chargeProgress - profile.chargeDecayPerTick());
+            }
+            if (chargeCuePlaying) {
+                CleanroomSoundEngine.stopReloadOrChargeCue();
+                chargeCuePlaying = false;
+            }
+            return;
+        }
+
+        GunStateComponent gs = GunStateAccess.getOrInit(held, player);
+        int readyRounds = GunStateAccess.totalReadyRounds(gs, profile);
+
+        long cooldownMs = (profile.fireMechanism() == FireMechanism.BURST || profile.salvoCount() > 1)
+                ? profile.burstMinIntervalMs()
+                : profile.interShotIntervalMs(spoolProgress);
+        boolean readyToFire = (nowMs - lastShotWallMs) >= cooldownMs;
+
+        // Manual bolt check before firing
+        if (profile.bolt() == BoltMechanism.MANUAL_ACTION && !gs.chambered() && gs.magazineAmmo() > 0) {
+            if (attackPressed && readyToFire) {
+                boltingClient = true;
+                boltStartWallMs = nowMs;
+                boltDurationMs = profile.boltActionMs();
+                prevBoltNorm = 0.0;
+                PacketDistributor.sendToServer(new CleanroomPayloads.BoltIntentPayload((byte) 0));
+            }
+            return;
+        }
+
+        // Charge-based archetypes (Fusion Rifles, Linear Fusions, Combat Bows) with featherable decay
+        if (profile.chargeDurationMs() > 0L) {
+            float stepUp = 50.0f / (float) profile.chargeDurationMs();
+            if (attackHeld && readyToFire) {
+                if (!player.isCreative() && readyRounds <= 0) {
+                    CleanroomSoundEngine.playDryFireOnce(player);
+                    tryStartClientReload(player, held, profile, nowMs);
+                    return;
+                }
+                if (!chargeCuePlaying) {
+                    CleanroomSoundEngine.playChargeStart(player, profile);
+                    chargeCuePlaying = true;
+                }
+                chargeProgress = Math.min(1.0f, chargeProgress + stepUp);
+                if (profile.fireMechanism() == FireMechanism.CHARGE_AUTO && chargeProgress >= 1.0f) {
+                    dispatchClientShot(player, held, profile, chargeProgress, nowMs);
+                    chargeProgress = 0.0f;
+                    chargeCuePlaying = false;
+                }
+            } else {
+                if (!attackHeld && attackHeldPrev
+                        && profile.fireMechanism() == FireMechanism.CHARGE_HOLD_RELEASE
+                        && chargeProgress >= profile.chargeFireThreshold()
+                        && readyToFire) {
+                    dispatchClientShot(player, held, profile, chargeProgress, nowMs);
+                    chargeProgress = 0.0f;
+                    chargeCuePlaying = false;
+                } else {
+                    chargeProgress = Math.max(0.0f, chargeProgress - profile.chargeDecayPerTick());
+                    if (chargeCuePlaying && !attackHeld) {
+                        CleanroomSoundEngine.stopReloadOrChargeCue();
+                        chargeCuePlaying = false;
+                    }
+                }
+            }
+            return;
+        }
+
+        boolean triggerActive = switch (profile.fireMechanism()) {
+            case AUTO, BEAM_CONTINUOUS, SPINNER_AUTO -> attackHeld || attackPressed;
+            case SEMI, BURST -> attackPressed;
+            default -> attackPressed;
+        };
+        if (!triggerActive || !readyToFire) {
+            return;
+        }
+        if (!player.isCreative() && readyRounds <= 0) {
+            CleanroomSoundEngine.playDryFireOnce(player);
+            if (profile.feed() == FeedMechanism.MAGAZINE) {
+                tryStartClientReload(player, held, profile, nowMs);
+            }
+            return;
+        }
+        dispatchClientShot(player, held, profile, 1.0f, nowMs);
+    }
+
+    private static void dispatchClientShot(LocalPlayer player, ItemStack held, CleanroomGunProfile profile, float charge, long nowMs) {
+        lastShotWallMs = nowMs;
+        long relMs = nowMs - clientBaseClockMs;
+        PacketDistributor.sendToServer(new CleanroomPayloads.ShootIntentPayload(
+                relMs, player.getXRot(), player.getYRot(), charge));
+
+        triggerClientShotVisualsAndSpline(player, held, profile);
+
+        if (profile.salvoCount() > 1) {
+            pendingVisualPulses = profile.salvoCount() - 1;
+            visualPulseSpacingMs = profile.salvoSpacingMs();
+            nextVisualPulseWallMs = nowMs + visualPulseSpacingMs;
+        } else if (profile.fireMechanism() == FireMechanism.BURST && profile.burstCount() > 1) {
+            GunStateComponent gs = GunStateAccess.getOrInit(held, player);
+            int avail = player.isCreative() ? profile.burstCount() : Math.min(profile.burstCount(), Math.max(1, gs.magazineAmmo()));
+            pendingVisualPulses = Math.max(0, avail - 1);
+            visualPulseSpacingMs = profile.burstStepIntervalMs();
+            nextVisualPulseWallMs = nowMs + visualPulseSpacingMs;
+        }
+    }
+
+    private static void triggerClientShotVisualsAndSpline(LocalPlayer player, ItemStack held, CleanroomGunProfile profile) {
+        WeaponSwayController.onShotFired();
+        CleanroomSoundEngine.playFirstPersonFire(player, profile, smoothedAimProgress);
+
+        ClientWeaponState.recoil = 1.0f;
+        ClientWeaponState.muzzleFlashTicks = 2;
+        ClientWeaponState.bloom = Math.min(1.0f, ClientWeaponState.bloom + 0.38f);
+
+        float zoom = resolveEffectiveMagnification(held, profile);
+        float adsDamp = (1.0f - smoothedAimProgress)
+                + smoothedAimProgress / (float) Math.min(Math.sqrt(Math.max(1.0f, zoom)), 1.5);
+        if (!player.isSwimming() && player.getPose() == Pose.SWIMMING) {
+            adsDamp *= profile.recoilEnvelope().crawlMultiplier();
+        }
+        adsDamp *= HudConfig.getRecoilMultiplier();
+        if (profile.fireMechanism() == FireMechanism.SPINNER_AUTO) {
+            adsDamp *= (1.0f - spoolProgress * 0.25f);
+        }
+
+        activePitchSpline = CubicRecoilSpline.build(profile.recoilEnvelope().pitchKnots(), adsDamp, player.getRandom());
+        activeYawSpline = CubicRecoilSpline.build(profile.recoilEnvelope().yawKnots(), adsDamp, player.getRandom());
+        splineOriginWallMs = CleanroomClock.nowMillis();
+        ClientWeaponState.recoilRoll = (player.getRandom().nextFloat() - 0.5f) * 1.4f * adsDamp;
+    }
+
+    @SubscribeEvent
+    public static void onComputeCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        ClientWeaponState.lastPartialTick = (float) event.getPartialTick();
+        if (player == null || splineOriginWallMs < 0L) {
+            return;
+        }
+        long elapsedMs = CleanroomClock.nowMillis() - splineOriginWallMs;
+        if (activePitchSpline != null && activePitchSpline.isActiveAt(elapsedMs)) {
+            float dPitch = activePitchSpline.sampleDelta(elapsedMs);
+            player.setXRot(Mth.clamp(player.getXRot() - dPitch, -89.5f, 89.5f));
+        }
+        if (activeYawSpline != null && activeYawSpline.isActiveAt(elapsedMs)) {
+            float dYaw = activeYawSpline.sampleDelta(elapsedMs);
+            player.setYRot(player.getYRot() + dYaw);
+        }
+    }
+
+    public static void applyCleanroomViewportFov(ViewportEvent.ComputeFov event) {
+        if (!(event.getCamera().getEntity() instanceof Player player)) {
+            return;
+        }
+        ItemStack stack = player.getMainHandItem();
+        CleanroomGunProfile profile = CleanroomProfileResolver.resolve(stack, player);
+        float dt = 1.0f / 60.0f;
+        if (profile == null || smoothedAimProgress <= 0.001f) {
+            if (event.usedConfiguredFov()) {
+                WORLD_FOV_SMOOTHER.reset((float) event.getFOV());
+            } else {
+                HAND_FOV_SMOOTHER.reset((float) event.getFOV());
+            }
+            return;
+        }
+
+        OpticMountData optic = OpticMountSlot.resolve(stack);
+        if (event.usedConfiguredFov()) {
+            float mag = optic.isPresent() ? optic.magnification() : profile.opticalMagnification();
+            float curve = AdsChannelCurve.DEFAULT_WORLD_FOV.evaluate(smoothedAimProgress);
+            double targetZoom = 1.0 + (mag - 1.0) * curve;
+            double targetFov = SpringDamper.magnificationToFov(targetZoom, event.getFOV());
+            event.setFOV(WORLD_FOV_SMOOTHER.update(dt, (float) targetFov));
+        } else {
+            double baseHandFov = event.getFOV();
+            double adsHandFov = optic.isPresent() && optic.adsModelFov() > 10.0f
+                    ? optic.adsModelFov()
+                    : (SniperScopeOverlay.isScopedSniper(stack) ? 46.0 : 56.0);
+            float curve = AdsChannelCurve.DEFAULT_HAND_FOV.evaluate(smoothedAimProgress);
+            double targetFov = Mth.lerp(curve, baseHandFov, Math.min(baseHandFov, adsHandFov));
+            event.setFOV(HAND_FOV_SMOOTHER.update(dt, (float) targetFov));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderCrosshairLayer(RenderGuiLayerEvent.Post event) {
+        if (!event.getName().equals(VanillaGuiLayers.CROSSHAIR)) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null) {
+            return;
+        }
+        renderCleanroomHitMarker(event.getGuiGraphics());
+    }
+
+    public static void renderCleanroomHitMarker(GuiGraphics gui) {
+        long now = CleanroomClock.nowMillis();
+        long hitAge = now - hitMarkerWallMs;
+        long killAge = now - killMarkerWallMs;
+        boolean killActive = killAge >= 0L && killAge < HIT_MARKER_KEEP_MS;
+        boolean hitActive = hitAge >= 0L && hitAge < HIT_MARKER_KEEP_MS;
+        if (!killActive && !hitActive) {
+            return;
+        }
+
+        float ageMs = killActive ? killAge : hitAge;
+        float alpha = Mth.clamp(1.0f - ageMs / (float) HIT_MARKER_KEEP_MS, 0.0f, 1.0f);
+        int expand = Math.round(3.0f + (killActive ? (killAge * 4.0f / HIT_MARKER_KEEP_MS) : 0.0f));
+        boolean headshot = (now - headshotMarkerWallMs) < HIT_MARKER_KEEP_MS;
+
+        int rgb = headshot ? 0xFF3B30 : (killActive ? 0xFFB830 : 0xFFFFFF);
+        int color = ((int) (alpha * 235.0f) << 24) | rgb;
+
+        int cx = gui.guiWidth() / 2;
+        int cy = gui.guiHeight() / 2;
+        RenderSystem.enableBlend();
+        for (int i = 0; i < 5; i++) {
+            int d = expand + i;
+            gui.fill(cx - d - 1, cy - d - 1, cx - d, cy - d, color);
+            gui.fill(cx + d + 1, cy - d - 1, cx + d + 2, cy - d, color);
+            gui.fill(cx - d - 1, cy + d + 1, cx - d, cy + d + 2, color);
+            gui.fill(cx + d + 1, cy + d + 1, cx + d + 2, cy + d + 2, color);
+        }
+    }
+
+    public static float resolveEffectiveMagnification(ItemStack stack, CleanroomGunProfile profile) {
+        OpticMountData optic = OpticMountSlot.resolve(stack);
+        if (optic.isPresent()) {
+            return optic.magnification();
+        }
+        return profile != null ? profile.opticalMagnification() : SniperScopeOverlay.getOpticalMagnification(stack);
+    }
+
+    private static void resetAllClientState() {
+        currentWeaponId = null;
+        currentSlot = -1;
+        clientAiming = false;
+        rawAimProgress = 0.0f;
+        smoothedAimProgress = 0.0f;
+        reloadingClient = false;
+        boltingClient = false;
+        chargeProgress = 0.0f;
+        chargeCuePlaying = false;
+        spoolProgress = 0.0f;
+        pendingVisualPulses = 0;
+        activePitchSpline = null;
+        activeYawSpline = null;
+        splineOriginWallMs = -1L;
+        CleanroomSoundEngine.stopReloadOrChargeCue();
+        CleanroomSoundEngine.resetDryFireLatch();
+    }
+}

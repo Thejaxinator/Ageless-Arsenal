@@ -1,0 +1,436 @@
+package com.jax.destiny2mc.cleanroom.spec;
+
+import com.jax.destiny2mc.ageless.WeaponProgram;
+import com.jax.destiny2mc.ageless.WeaponPrograms;
+import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.tenno.TennoGunItem;
+import com.jax.destiny2mc.tenno.TennoGunSpec;
+import com.jax.destiny2mc.tenno.TennoGunStats;
+import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
+import com.jax.destiny2mc.weapon.WeaponSpec;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.EnumMap;
+
+/**
+ * Pure common-side adapter mapping DestinyGunItem (70 weapons + WeaponPrograms + 6-socket perks)
+ * and TennoGunItem (27 weapons + Warframe WeaponMods) into CleanroomGunProfile without touching
+ * any net.minecraft.client.* classes.
+ */
+public final class CleanroomProfileResolver {
+    private CleanroomProfileResolver() {}
+
+    public static boolean isCleanroomGun(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && (stack.getItem() instanceof DestinyGunItem || stack.getItem() instanceof TennoGunItem);
+    }
+
+    public static CleanroomGunProfile resolve(ItemStack stack, Player holder) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        if (stack.getItem() instanceof DestinyGunItem destinyGun) {
+            long gameTick = holder != null ? holder.level().getGameTime() : 0L;
+            boolean clientSide = holder != null && holder.level().isClientSide();
+            return fromDestiny(stack, destinyGun.spec, gameTick, clientSide);
+        }
+        if (stack.getItem() instanceof TennoGunItem tennoGun) {
+            return fromTenno(stack, tennoGun.profile(), holder);
+        }
+        return null;
+    }
+
+    public static CleanroomGunProfile fromDestiny(ItemStack stack, WeaponSpec spec, long gameTick, boolean clientSide) {
+        WeaponProgram prog = clientSide ? WeaponPrograms.client(spec) : WeaponPrograms.server(spec);
+
+        int magCap = WeaponPerkRegistry.getEffectiveMagSize(stack, spec);
+        int reloadTicks = WeaponPerkRegistry.getEffectiveReloadTicks(stack, spec, gameTick);
+        float effRange = WeaponPerkRegistry.getEffectiveRange(stack, spec, gameTick);
+        float hipSpread = WeaponPerkRegistry.getEffectiveSpread(stack, spec, 0, gameTick);
+        float adsSpread = WeaponPerkRegistry.getEffectiveSpread(stack, spec, 1, gameTick);
+        float pitchMult = WeaponPerkRegistry.getRecoilPitchMult(stack, spec);
+        float yawMult = WeaponPerkRegistry.getRecoilYawMult(stack, spec);
+
+        FireMechanism fireMech;
+        int rpm = Math.max(30, spec.rpm);
+        int maxSpinnerRpm = rpm;
+        int burstCount = Math.max(1, spec.burstCount);
+        int burstRpm = Math.max(rpm, 540);
+        long burstMinMs = Math.max(120L, Math.round(spec.fireDelayTicks * 50.0f));
+        int salvoCount = 1;
+        long salvoSpacingMs = 0L;
+        long chargeMs = 0L;
+        float chargeThreshold = 1.0f;
+        float chargeDecay = 0.08f;
+
+        FeedMechanism feed = (spec.perkId == 17) ? FeedMechanism.CAPACITOR : FeedMechanism.MAGAZINE;
+        long capRechargeMs = (spec.perkId == 17) ? 2500L : 0L;
+        long capDelayMs = (spec.perkId == 17) ? 2500L : 0L;
+
+        int pellets = Math.max(1, spec.pellets);
+        ShotPattern pattern = pellets > 1 ? ShotPattern.DISK_CONE : ShotPattern.SINGLE;
+        float patternAngle = hipSpread;
+        int pierce = (spec.perkId == 12 || spec.perkId == 27 || spec.index == 44) ? 3 : 1;
+        float speedBpt = switch (spec.archetype) {
+            case 2, 5 -> 7.5f;
+            case 3 -> 4.8f;
+            case 4 -> 3.6f;
+            case 7 -> 2.4f;
+            case 8 -> 1.85f;
+            case 9 -> 3.8f;
+            default -> 5.8f;
+        };
+        float gravity = switch (spec.archetype) {
+            case 8 -> 0.042f;
+            case 9 -> 0.015f;
+            case 7 -> 0.004f;
+            default -> 0.0025f;
+        };
+
+        if (prog != null) {
+            if (prog.feed() == WeaponProgram.Feed.CAPACITOR) {
+                feed = FeedMechanism.CAPACITOR;
+                capRechargeMs = prog.rechargeTicks() * 50L;
+                capDelayMs = capRechargeMs;
+            }
+            burstCount = prog.burst();
+            burstRpm = burstCount > 1 ? Math.max(120, Math.round(60_000.0f / (prog.interval() * 50.0f))) : rpm;
+            burstMinMs = prog.cooldown() * 50L;
+            rpm = Math.max(30, Math.round(60_000.0f / (prog.cooldown() * 50.0f)));
+            pellets = prog.count();
+            pierce = prog.pierce();
+            patternAngle = prog.angle() > 0.0f ? prog.angle() : hipSpread;
+            pattern = switch (prog.pattern()) {
+                case FAN -> ShotPattern.HORIZONTAL_FAN;
+                case RING -> ShotPattern.CENTERED_RING;
+                case CONE -> pellets > 1 ? ShotPattern.DISK_CONE : ShotPattern.SINGLE;
+            };
+            if (prog.delivery() == WeaponProgram.Delivery.PROJECTILE) {
+                speedBpt = Math.max(0.6f, prog.speed() * 1.35f);
+                gravity = (prog.flight() == WeaponProgram.Flight.LOB || prog.flight() == WeaponProgram.Flight.BLIGHT)
+                        ? 0.042f
+                        : (prog.flight() == WeaponProgram.Flight.ARROW ? 0.015f : 0.002f);
+            }
+            fireMech = switch (prog.trigger()) {
+                case CHARGE -> {
+                    chargeMs = prog.chargeTicks() * 50L;
+                    if (spec.id.equals("telesto")) {
+                        salvoCount = 1;
+                    }
+                    yield FireMechanism.CHARGE_AUTO;
+                }
+                case RELEASE -> {
+                    chargeMs = prog.chargeTicks() * 50L;
+                    chargeThreshold = 0.45f;
+                    yield FireMechanism.CHARGE_HOLD_RELEASE;
+                }
+                case AUTOMATIC -> burstCount > 1 ? FireMechanism.BURST : FireMechanism.AUTO;
+                case PRESS -> burstCount > 1 ? FireMechanism.BURST : FireMechanism.SEMI;
+            };
+        } else if (spec.archetype == 4) {
+            // Fusion Rifles: featherable charge into 7-bolt sequential micro-salvo (Jotunn fires 1 heavy bolt)
+            fireMech = FireMechanism.CHARGE_AUTO;
+            chargeMs = switch (spec.index) {
+                case 40 -> 900L;
+                case 41 -> 1000L;
+                case 42 -> 900L;
+                case 43 -> 500L;
+                default -> 800L;
+            };
+            salvoCount = (spec.index == 41) ? 1 : 7;
+            salvoSpacingMs = 18L;
+            burstMinMs = 400L;
+        } else if (spec.archetype == 5) {
+            // Linear Fusion Rifles
+            fireMech = FireMechanism.CHARGE_AUTO;
+            chargeMs = (spec.index == 44) ? 1100L : 600L;
+            burstMinMs = 450L;
+        } else if (spec.archetype == 6) {
+            // Trace Rifles
+            fireMech = FireMechanism.BEAM_CONTINUOUS;
+            rpm = 600;
+        } else if (spec.archetype == 9) {
+            // Combat Bow (Le Monarque)
+            fireMech = FireMechanism.CHARGE_HOLD_RELEASE;
+            chargeMs = 800L;
+            chargeThreshold = 0.375f;
+            chargeDecay = 0.14f;
+        } else if (spec.perkId == 9) {
+            // Sweet Business rotary Gatling spin-up 360 -> 900 RPM
+            fireMech = FireMechanism.SPINNER_AUTO;
+            maxSpinnerRpm = 900;
+        } else if (burstCount > 1) {
+            fireMech = FireMechanism.BURST;
+            burstRpm = 900;
+            burstMinMs = Math.max(160L, Math.round(spec.fireDelayTicks * 50.0f));
+        } else {
+            fireMech = spec.fullAuto ? FireMechanism.AUTO : FireMechanism.SEMI;
+        }
+
+        if (spec.index == 49) {
+            pellets = 2;
+            pattern = ShotPattern.TWIN_PARALLEL;
+        }
+
+        BoltMechanism bolt = resolveDestinyBolt(spec, feed);
+
+        long emptyFinishMs = Math.max(350L, reloadTicks * 50L);
+        long emptyFeedMs = Math.round(emptyFinishMs * 0.76f);
+        long tacticalFinishMs = Math.max(280L, Math.round(emptyFinishMs * 0.82f));
+        long tacticalFeedMs = Math.round(tacticalFinishMs * 0.76f);
+
+        long boltActionMs = bolt == BoltMechanism.MANUAL_ACTION ? Math.max(350L, Math.round(60_000.0f / rpm * 0.72f)) : 0L;
+        long boltFeedMs = Math.round(boltActionMs * 0.62f);
+
+        boolean sniperOptic = isDestinyScopedSniper(spec);
+        float opticalMag = resolveDestinyMagnification(spec);
+
+        float aimTimeS = switch (spec.archetype) {
+            case 1 -> spec.rpm >= 200 ? 0.15f : 0.19f;
+            case 2, 5 -> sniperOptic ? 0.28f : 0.22f;
+            case 7, 8 -> 0.30f;
+            default -> spec.magSize >= 55 ? 0.27f : (spec.range <= 48.0f ? 0.16f : 0.21f);
+        };
+        long drawMs = switch (spec.archetype) {
+            case 1 -> 240L;
+            case 2, 5, 7 -> 460L;
+            case 3, 4, 8 -> 380L;
+            default -> spec.magSize >= 55 ? 480L : 320L;
+        };
+        long putAwayMs = Math.round(drawMs * 0.85f);
+        float sprintRecS = (spec.archetype == 1 || spec.range <= 48.0f) ? 0.14f : 0.20f;
+
+        EnumMap<SpreadStance, Float> spread = new EnumMap<>(SpreadStance.class);
+        spread.put(SpreadStance.STAND, hipSpread);
+        spread.put(SpreadStance.MOVE, hipSpread * 1.28f);
+        spread.put(SpreadStance.CROUCH, hipSpread * 0.76f);
+        spread.put(SpreadStance.PRONE, hipSpread * 0.58f);
+        spread.put(SpreadStance.AIM, adsSpread);
+        spread.put(SpreadStance.AIRBORNE, hipSpread * 1.65f);
+
+        RecoilEnvelope recoil = RecoilEnvelope.fromPitchYaw(
+                spec.recoilPitch * pitchMult,
+                spec.recoilYaw * yawMult,
+                WeaponSpec.getRecoilYawTendency(spec),
+                WeaponSpec.getStabilityDamping(spec)
+        );
+
+        boolean infiniteRes = !spec.usesSpecialAmmo && feed == FeedMechanism.MAGAZINE;
+        int defaultRes = !spec.usesSpecialAmmo ? 999 : (spec.archetype == 6 ? 300 : spec.archetype == 7 ? 6 : 21);
+        boolean holdR = (spec.perkId == 5 || spec.perkId == 20 || spec.perkId == 36);
+
+        return new CleanroomGunProfile(
+                ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id),
+                spec.archetype,
+                false,
+                fireMech,
+                bolt,
+                feed,
+                rpm,
+                maxSpinnerRpm,
+                burstCount,
+                burstRpm,
+                burstMinMs,
+                salvoCount,
+                salvoSpacingMs,
+                chargeMs,
+                chargeThreshold,
+                chargeDecay,
+                magCap,
+                defaultRes,
+                infiniteRes,
+                capRechargeMs,
+                capDelayMs,
+                tacticalFeedMs,
+                tacticalFinishMs,
+                emptyFeedMs,
+                emptyFinishMs,
+                boltFeedMs,
+                boltActionMs,
+                sniperOptic,
+                sniperOptic && bolt == BoltMechanism.MANUAL_ACTION,
+                drawMs,
+                putAwayMs,
+                aimTimeS,
+                sprintRecS,
+                opticalMag,
+                spec.baseDamage * (prog != null ? prog.damageScale() : 1.0f),
+                spec.critMult,
+                effRange,
+                speedBpt,
+                gravity,
+                0.01f,
+                pierce,
+                pellets,
+                pattern,
+                patternAngle,
+                spread,
+                spec.stability,
+                recoil,
+                sniperOptic || spec.archetype == 7 ? 112 : 80,
+                false,
+                holdR
+        );
+    }
+
+    public static CleanroomGunProfile fromTenno(ItemStack stack, TennoGunSpec spec, Player holder) {
+        TennoGunStats stats = holder != null ? TennoGunStats.of(holder, stack) : null;
+        int magCap = stats != null ? stats.magazine() : spec.magazine();
+        int delayTicks = Math.max(1, spec.delay());
+        double rateFactor = stats != null ? stats.rateFactor() : 1.0;
+        int rpm = Math.clamp((int) Math.round((1200.0 / delayTicks) * rateFactor), 30, 1200);
+        int maxSpinRpm = spec.family == TennoGunSpec.Family.SOMA
+                ? Math.clamp((int) Math.round(600.0 * rateFactor), rpm, 1200)
+                : rpm;
+        if (spec.family == TennoGunSpec.Family.SOMA) {
+            rpm = Math.max(150, (int) Math.round(200.0 * rateFactor));
+        }
+
+        FireMechanism fireMech = switch (spec.family) {
+            case BURST, PERIGALE -> FireMechanism.BURST;
+            case FLAME, MICROWAVE -> FireMechanism.BEAM_CONTINUOUS;
+            case SOMA -> FireMechanism.SPINNER_AUTO;
+            default -> spec.automatic() ? FireMechanism.AUTO : FireMechanism.SEMI;
+        };
+        int burstCount = spec.family == TennoGunSpec.Family.BURST ? 3
+                : (spec.family == TennoGunSpec.Family.PERIGALE ? 4 : 1);
+        int burstRpm = Math.max(rpm, (int) Math.round(600.0 * rateFactor));
+        long burstMinMs = Math.max(120L, Math.round((delayTicks / rateFactor) * 50.0));
+
+        FeedMechanism feed = spec.family == TennoGunSpec.Family.BUBONICO
+                ? FeedMechanism.CAPACITOR : FeedMechanism.MAGAZINE;
+        long capRechargeMs = spec == TennoGunSpec.CODA_BUBONICO ? 100L : 150L;
+        long capDelayMs = stats != null ? stats.rechargeTicks(30) * 50L : 1500L;
+
+        int reloadTicks = stats != null ? stats.reloadTicks() : Math.max(10, spec.reloadTicks());
+        long emptyFinishMs = Math.max(250L, reloadTicks * 50L);
+        long emptyFeedMs = Math.round(emptyFinishMs * 0.75f);
+        long tacFinishMs = Math.max(220L, Math.round(emptyFinishMs * 0.84f));
+        long tacFeedMs = Math.round(tacFinishMs * 0.75f);
+
+        int pellets = switch (spec.family) {
+            case BRAKK -> 10;
+            case CEDO -> 6;
+            case BUBONICO -> 7;
+            case TWINS -> 2;
+            default -> 1;
+        };
+        ShotPattern pattern = spec.family == TennoGunSpec.Family.TWINS
+                ? ShotPattern.TWIN_PARALLEL
+                : (pellets > 1 ? ShotPattern.DISK_CONE : ShotPattern.SINGLE);
+        float hipSpread = pellets > 1 ? 4.4f : (spec.dual() || spec.family == TennoGunSpec.Family.GRAKATA ? 2.2f : 1.0f);
+        float adsSpread = pellets > 1 ? 2.4f : 0.08f;
+
+        EnumMap<SpreadStance, Float> spread = new EnumMap<>(SpreadStance.class);
+        spread.put(SpreadStance.STAND, hipSpread);
+        spread.put(SpreadStance.MOVE, hipSpread * 1.25f);
+        spread.put(SpreadStance.CROUCH, hipSpread * 0.75f);
+        spread.put(SpreadStance.PRONE, hipSpread * 0.55f);
+        spread.put(SpreadStance.AIM, adsSpread);
+        spread.put(SpreadStance.AIRBORNE, hipSpread * 1.55f);
+
+        boolean sniper = spec.family == TennoGunSpec.Family.PERIGALE;
+        float mag = sniper ? 4.4f : 1.32f;
+        float dmg = stats != null ? stats.damage() : spec.damage();
+        float critMult = switch (spec.family) {
+            case AX, VESPER -> 2.0f;
+            case SOMA -> 1.9f;
+            default -> 1.4f;
+        };
+        boolean suppressed = spec.family == TennoGunSpec.Family.VESPER;
+
+        RecoilEnvelope recoil = RecoilEnvelope.fromPitchYaw(
+                sniper ? 3.2f : (pellets > 1 ? 2.6f : 1.35f),
+                spec.dual() ? 0.55f : 0.36f,
+                0.0f,
+                0.78f
+        );
+
+        return new CleanroomGunProfile(
+                ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id()),
+                sniper ? 2 : (pellets > 1 ? 3 : 0),
+                true,
+                fireMech,
+                feed == FeedMechanism.CAPACITOR ? BoltMechanism.OPEN_BOLT : BoltMechanism.CLOSED_BOLT,
+                feed,
+                rpm,
+                maxSpinRpm,
+                burstCount,
+                burstRpm,
+                burstMinMs,
+                1,
+                0L,
+                0L,
+                1.0f,
+                0.10f,
+                magCap,
+                999,
+                true,
+                capRechargeMs,
+                capDelayMs,
+                tacFeedMs,
+                tacFinishMs,
+                emptyFeedMs,
+                emptyFinishMs,
+                0L,
+                0L,
+                sniper,
+                false,
+                spec.dual() ? 220L : 300L,
+                250L,
+                sniper ? 0.26f : 0.18f,
+                0.15f,
+                mag,
+                dmg,
+                critMult,
+                spec.range(),
+                spec.family == TennoGunSpec.Family.TORID ? 1.6f : 5.8f,
+                spec.family == TennoGunSpec.Family.TORID ? 0.042f : 0.002f,
+                0.01f,
+                1,
+                pellets,
+                pattern,
+                hipSpread,
+                spread,
+                72,
+                recoil,
+                suppressed ? 18 : 76,
+                suppressed,
+                false
+        );
+    }
+
+    private static BoltMechanism resolveDestinyBolt(WeaponSpec spec, FeedMechanism feed) {
+        if (feed == FeedMechanism.CAPACITOR || spec.archetype == 4 || spec.archetype == 6
+                || spec.archetype == 7 || spec.archetype == 9 || spec.magSize >= 55) {
+            return BoltMechanism.OPEN_BOLT;
+        }
+        if ((spec.archetype == 2 || spec.archetype == 3) && !spec.fullAuto && spec.rpm <= 95 && spec.magSize > 1) {
+            return BoltMechanism.MANUAL_ACTION;
+        }
+        return BoltMechanism.CLOSED_BOLT;
+    }
+
+    private static boolean isDestinyScopedSniper(WeaponSpec spec) {
+        return switch (spec.id) {
+            case "izanagis_burden", "cloudstrike", "whisper_of_the_worm",
+                 "darci", "ice_breaker", "praedyths_revenge", "wire_rifle" -> true;
+            default -> false;
+        };
+    }
+
+    private static float resolveDestinyMagnification(WeaponSpec spec) {
+        return switch (spec.id) {
+            case "whisper_of_the_worm" -> 5.8f;
+            case "izanagis_burden" -> 5.0f;
+            case "ice_breaker" -> 4.8f;
+            case "darci" -> 4.6f;
+            case "cloudstrike" -> 4.5f;
+            case "praedyths_revenge" -> 4.2f;
+            case "wire_rifle" -> 3.6f;
+            default -> 1.0f / Math.clamp(spec.fovZoom, 0.25f, 0.95f);
+        };
+    }
+}
