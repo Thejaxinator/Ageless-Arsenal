@@ -44,7 +44,7 @@ public final class FrontierAmmo {
         boolean changed = false;
         for (int i = 0; i < 36; i++) {
             ItemStack s = p.getInventory().getItem(i);
-            if (!(s.getItem() instanceof DestinyGunItem g) || !g.spec.usesSpecialAmmo || g.spec.perkId == 17 || !acceptsBrick(g.spec)) {
+            if (!(s.getItem() instanceof DestinyGunItem g) || com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver.of(g.spec) != com.jax.destiny2mc.cleanroom.ammo.AmmoTier.SPECIAL || g.spec.perkId == 17 || !acceptsBrick(g.spec)) {
                 continue;
             }
             int cap = capacity(g.spec);

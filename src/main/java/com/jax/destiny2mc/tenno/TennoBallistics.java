@@ -48,10 +48,30 @@ public final class TennoBallistics {
         if(action==2&&!spec.alternate())return;
         var stats=TennoGunStats.of(p,stack);
         if(action==2&&spec.family==Family.CEDO){
+            // Cedo Glaive: strict 50-tick (2.5s) cooldown, consumes ZERO ammo!
             if(now<t.nextDisc)return;
-            t.nextDisc=now+stats.shotTicks(36); t.ready=stats.nextShot(now,t.ready,5);
+            t.nextDisc=now+stats.shotTicks(50);
+            t.ready=stats.nextShot(now,t.ready,4);
             TennoFlights.launch(p,stack,stats,TennoFlights.Type.GLAIVE);
-            sound(p,spec,true);return;
+            sound(p,spec,true);
+            return;
+        }
+        if(action==2&&spec.family==Family.BUBONICO){
+            // Bubonico Viral Salvo: full-auto while held (5-tick cadence), consumes 9 battery rounds upfront!
+            int curMag=TennoGunItem.loaded(stack,stats);
+            if(!p.isCreative() && curMag<9)return;
+            if(!p.isCreative()){
+                final int nextMag=Math.max(0,curMag-9);
+                com.jax.destiny2mc.cleanroom.component.GunStateAccess.updateHeld(
+                        p,stack,prev->prev.withShotRecorded(nextMag,false,prev.heat(),false,now));
+                GunDataHelper.setInt(stack,"wf_mag",nextMag);
+            }
+            t.ready=stats.nextShot(now,t.ready,5);
+            for(int b=0;b<3;b++){
+                TennoFlights.launch(p,stack,stats,TennoFlights.Type.VIRAL);
+            }
+            sound(p,spec,true);
+            return;
         }
         int minimum=action==2?3:1;
         if(TennoGunItem.loaded(stack,stats)<minimum){startReload(p,stack,spec,now);return;}

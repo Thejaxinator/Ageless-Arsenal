@@ -225,10 +225,12 @@ public final class CleanroomProfileResolver {
         int defaultRes = !spec.usesSpecialAmmo ? 999 : (spec.archetype == 6 ? 300 : spec.archetype == 7 ? 6 : 21);
         boolean holdR = (spec.perkId == 5 || spec.perkId == 20 || spec.perkId == 36);
 
+        boolean destinyDual = "first_and_last".equals(spec.id);
         return new CleanroomGunProfile(
                 ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id),
                 spec.archetype,
                 false,
+                destinyDual,
                 fireMech,
                 bolt,
                 feed,
@@ -370,6 +372,7 @@ public final class CleanroomProfileResolver {
                 ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id()),
                 sniper ? 2 : (spec.family == TennoGunSpec.Family.TORID ? 8 : (fireMech == FireMechanism.BEAM_CONTINUOUS ? 6 : (pellets > 1 ? 3 : 0))),
                 true,
+                spec.dual(),
                 fireMech,
                 (feed == FeedMechanism.CAPACITOR || fireMech == FireMechanism.BEAM_CONTINUOUS)
                         ? BoltMechanism.OPEN_BOLT : BoltMechanism.CLOSED_BOLT,

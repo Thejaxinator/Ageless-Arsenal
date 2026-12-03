@@ -1,0 +1,979 @@
+From ff1c10657c030718a6e2163181113227b9e3d54d Mon Sep 17 00:00:00 2001
+From: Ageless Arsenal Architect <architect@ageless-arsenal.local>
+Date: Thu, 3 Dec 2026 20:28:06 +0000
+Subject: [PATCH] feat(cleanroom): finalize Cedo/Bubonico alt-fire, dual-barrel
+ trail alignment, The First Curse, and dual First & Last
+
+---
+ ...8-DUAL-BARRELS-ALT-FIRE-AND-FIRST-CURSE.md |  22 +++++
+ .../ageless/fx/client/WorldEffects.java       |  39 +++++---
+ .../ballistics/CleanroomBallistics.java       |  38 ++++++--
+ .../client/CleanroomClientController.java     |  49 +++++++++-
+ .../cleanroom/spec/CleanroomGunProfile.java   |   1 +
+ .../spec/CleanroomProfileResolver.java        |   3 +
+ .../cleanroom/state/ShooterRuntimeState.java  |   2 +
+ .../client/FirstPersonGunRenderer.java        |  85 +++++++++++++++++-
+ .../com/jax/destiny2mc/client/SightFit.java   |  12 +--
+ .../client/ThirdPersonGunRenderer.java        |  22 ++++-
+ .../jax/destiny2mc/client/WeaponHandFit.java  |   2 +
+ .../jax/destiny2mc/tenno/TennoBallistics.java |  24 ++++-
+ .../tenno/client/TennoTwinLayer.java          |   5 +-
+ .../assets/destiny2mc/lang/en_us.json         |   4 +-
+ .../models/armory/first_and_last/action.json  |   1 +
+ .../models/armory/first_and_last/body.json    |   1 +
+ .../models/armory/first_and_last/load.json    |   1 +
+ .../models/armory/the_first_curse/action.json |   1 +
+ .../models/armory/the_first_curse/body.json   |   1 +
+ .../models/armory/the_first_curse/load.json   |   1 +
+ .../models/item/first_and_last.json           |   1 +
+ .../models/item/the_first_curse.json          |   1 +
+ .../textures/item/the_first_curse.png         | Bin 0 -> 4204 bytes
+ .../textures/item/the_first_curse_finish.png  | Bin 0 -> 1985 bytes
+ .../data/destiny2mc/armory_manifest.json      |  50 +++++++++++
+ .../destiny2mc/recipe/first_and_last.json     |  13 +++
+ .../recipe/gunsmith/first_and_last.json       |   9 ++
+ .../recipe/gunsmith/the_first_curse.json      |   9 ++
+ .../destiny2mc/recipe/the_first_curse.json    |  19 ++++
+ .../weapon_programs/first_and_last.json       |   8 ++
+ .../weapon_programs/the_first_curse.json      |   8 ++
+ 31 files changed, 388 insertions(+), 44 deletions(-)
+ create mode 100644 docs/cleanroom/08-DUAL-BARRELS-ALT-FIRE-AND-FIRST-CURSE.md
+ create mode 100644 src/main/resources/assets/destiny2mc/models/armory/first_and_last/action.json
+ create mode 100644 src/main/resources/assets/destiny2mc/models/armory/first_and_last/body.json
+ create mode 100644 src/main/resources/assets/destiny2mc/models/armory/first_and_last/load.json
+ create mode 100644 src/main/resources/assets/destiny2mc/models/armory/the_first_curse/action.json
+ create mode 100644 src/main/resources/assets/destiny2mc/models/armory/the_first_curse/body.json
+ create mode 100644 src/main/resources/assets/destiny2mc/models/armory/the_first_curse/load.json
+ create mode 100644 src/main/resources/assets/destiny2mc/models/item/first_and_last.json
+ create mode 100644 src/main/resources/assets/destiny2mc/models/item/the_first_curse.json
+ create mode 100644 src/main/resources/assets/destiny2mc/textures/item/the_first_curse.png
+ create mode 100644 src/main/resources/assets/destiny2mc/textures/item/the_first_curse_finish.png
+ create mode 100644 src/main/resources/data/destiny2mc/recipe/first_and_last.json
+ create mode 100644 src/main/resources/data/destiny2mc/recipe/gunsmith/first_and_last.json
+ create mode 100644 src/main/resources/data/destiny2mc/recipe/gunsmith/the_first_curse.json
+ create mode 100644 src/main/resources/data/destiny2mc/recipe/the_first_curse.json
+ create mode 100644 src/main/resources/data/destiny2mc/weapon_programs/first_and_last.json
+ create mode 100644 src/main/resources/data/destiny2mc/weapon_programs/the_first_curse.json
+
+diff --git a/docs/cleanroom/08-DUAL-BARRELS-ALT-FIRE-AND-FIRST-CURSE.md b/docs/cleanroom/08-DUAL-BARRELS-ALT-FIRE-AND-FIRST-CURSE.md
+new file mode 100644
+index 0000000..3bdca2c
+--- /dev/null
++++ b/docs/cleanroom/08-DUAL-BARRELS-ALT-FIRE-AND-FIRST-CURSE.md
+@@ -0,0 +1,22 @@
++# 08 — Tenno `[G]` Alt-Fire Rules, Dual-Barrel Trail Alignment & *The First Curse*
++
++## 1. Tenno `[G]` Alt-Fire Cadence & Ammo Contract
++- **`Cedo` & `Cedo Prime` (`Family.CEDO` — Glaive Shotgun):**
++  - Launches the ricocheting elemental Glaive at **zero (`0`) ammo cost** (`take up none`).
++  - Enforces a strict **`2500 ms` (`50`-tick / `rateFactor`) cooldown** on both client (`CleanroomClientController.nextTennoAltWallMs`) and server (`TennoBallistics.Trigger.nextDisc`) so `[G]` cannot be spammed.
++- **`Bubonico` & `Coda Bubonico` (`Family.BUBONICO` — Infested Shotgun):**
++  - Fires **full-auto** while `[G]` is held (`250 ms` / `5`-tick interval scaled by `rateFactor`).
++  - Consumes **`9` battery rounds upfront** per 3-bomb viral burst (`take up more ammo`), latching a single dry-fire click once battery drops below `9`.
++
++## 2. Symmetrical Dual-Wield Barrel Trail Alignment (`1P` & `3P`)
++- `CleanroomGunProfile.dualWield` marks `twin_grakatas`, `aksondol`, `cantare`, and `first_and_last`.
++- **Server (`CleanroomBallistics.emitRound`):**
++  - `TWIN_PARALLEL` (`twin_grakatas`) spawns pellet `0` from the Right Barrel (`+barrelSpread`) and pellet `1` from the Left Barrel (`-barrelSpread`) symmetrically around the eye axis.
++  - Alternating dual weapons (`aksondol`, `cantare`, `first_and_last`) flip `ShooterRuntimeState.dualBarrelSide` every shot between `+barrelSpread` and `-barrelSpread`.
++- **Client 1P (`WorldEffects.render`):** Projects each near-camera trace onto `camRight` to detect whether the shot originated from the left or right barrel and snaps the 1P trace start to `±lerp(adsX, 0.31, 0.20)` so trails exit both physical barrels cleanly.
++
++## 3. *The First Curse* (`the_first_curse`) & Dual-Wield *The Last Word & The First Curse* (`first_and_last`)
++- **Assets & Models:** `the_first_curse.png` and `the_first_curse_finish.png` re-palette *The Last Word*'s warm brass/gold filigree and walnut grip into brushed platinum/silver and sleek obsidian; `models/item/first_and_last.json` pairs both gold and silver revolvers in the inventory icon, while `FirstPersonGunRenderer` and `ThirdPersonGunRenderer` + `TennoTwinLayer` render *The Last Word* in the main hand and *The First Curse* in the off-hand.
++- **Crafting Recipes:**
++  - `data/destiny2mc/recipe/the_first_curse.json` (Shaped Crafting Table) & `data/destiny2mc/recipe/gunsmith/the_first_curse.json` (Gunsmith Workbench).
++  - `data/destiny2mc/recipe/first_and_last.json` (Shapeless Crafting Table: `the_last_word` + `the_first_curse` + `plundered_ether_alloy`) & `data/destiny2mc/recipe/gunsmith/first_and_last.json` (Gunsmith Workbench).
+diff --git a/src/main/java/com/jax/destiny2mc/ageless/fx/client/WorldEffects.java b/src/main/java/com/jax/destiny2mc/ageless/fx/client/WorldEffects.java
+index a58f17e..af12e2f 100644
+--- a/src/main/java/com/jax/destiny2mc/ageless/fx/client/WorldEffects.java
++++ b/src/main/java/com/jax/destiny2mc/ageless/fx/client/WorldEffects.java
+@@ -1,8 +1,10 @@
+ package com.jax.destiny2mc.ageless.fx.client;
+ 
+ import com.jax.destiny2mc.ageless.fx.*;
+-import com.jax.destiny2mc.client.ClientWeaponState;
+-import com.jax.destiny2mc.client.gunfeel.WeaponSwayController;
++import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
++import com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve;
++import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
++import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
+ import net.minecraft.client.Minecraft;
+ import net.minecraft.client.multiplayer.ClientLevel;
+ import net.minecraft.util.Mth;
+@@ -60,18 +62,27 @@ public final class WorldEffects {
+             Vec3 a=cue.start().subtract(eye),b=cue.end().subtract(eye);EffectProfile p=cue.profile();
+             switch(cue.kind()){
+                 case TRACE ->{
+-                    // Align eye-origin traces to the actual first-person barrel tip in camera space,
+-                    // interpolating cleanly to center during ADS and skipping already-offset Tenno muzzles.
+-                    if(a.lengthSqr()<.18*.18 && mc.options.getCameraType().isFirstPerson() && mc.player!=null){
+-                        Vec3 dir=b.subtract(a).normalize();
+-                        Vec3 left=VoxelMesh.side(dir);
+-                        Vec3 up=dir.cross(left).normalize();
+-                        int hand=mc.player.getMainArm()==HumanoidArm.RIGHT?1:-1;
+-                        float aim=ClientWeaponState.getSmoothAds(partial);
+-                        double forward=Mth.lerp(aim,0.62,0.56);
+-                        double rightOff=Mth.lerp(WeaponSwayController.adsX(aim),0.105,0.0)*hand;
+-                        double upOff=Mth.lerp(WeaponSwayController.adsY(aim),-0.115,-0.045);
+-                        a=a.add(dir.scale(forward)).add(left.scale(-rightOff)).add(up.scale(upOff));
++                    if(a.lengthSqr()<.72*.72 && mc.options.getCameraType().isFirstPerson() && mc.player!=null){
++                        Vec3 camFwd=mc.player.getViewVector(partial).normalize();
++                        Vec3 camLeft=VoxelMesh.side(camFwd);
++                        Vec3 camRight=camLeft.scale(-1.0);
++                        Vec3 camUp=camFwd.cross(camLeft).normalize();
++                        float aim=CleanroomClientController.smoothedAim();
++                        CleanroomGunProfile prof=CleanroomProfileResolver.resolve(mc.player.getMainHandItem(),mc.player);
++                        if(prof!=null && prof.dualWield()){
++                            // Snap each tracer cleanly to whichever actual 1P barrel (Left or Right) emitted it!
++                            int barrelSign=a.dot(camRight)>=0.0?1:-1;
++                            double forward=Mth.lerp(aim,0.68,0.62);
++                            double rightOff=Mth.lerp(AdsChannelCurve.DEFAULT_X.evaluate(aim),0.31,0.20)*barrelSign;
++                            double upOff=Mth.lerp(AdsChannelCurve.DEFAULT_Y.evaluate(aim),-0.105,-0.072);
++                            a=camFwd.scale(forward).add(camRight.scale(rightOff)).add(camUp.scale(upOff));
++                        } else if(a.lengthSqr()<.52*.52){
++                            int hand=mc.player.getMainArm()==HumanoidArm.RIGHT?1:-1;
++                            double forward=Mth.lerp(aim,0.62,0.56);
++                            double rightOff=Mth.lerp(AdsChannelCurve.DEFAULT_X.evaluate(aim),0.165,0.0)*hand;
++                            double upOff=Mth.lerp(AdsChannelCurve.DEFAULT_Y.evaluate(aim),-0.115,-0.045);
++                            a=camFwd.scale(forward).add(camRight.scale(rightOff)).add(camUp.scale(upOff));
++                        }
+                     }
+                     EffectShapes.trace(mesh,p,a,b,t,cue.seed());
+                 }
+diff --git a/src/main/java/com/jax/destiny2mc/cleanroom/ballistics/CleanroomBallistics.java b/src/main/java/com/jax/destiny2mc/cleanroom/ballistics/CleanroomBallistics.java
+index 5af3552..caedcf2 100644
+--- a/src/main/java/com/jax/destiny2mc/cleanroom/ballistics/CleanroomBallistics.java
++++ b/src/main/java/com/jax/destiny2mc/cleanroom/ballistics/CleanroomBallistics.java
+@@ -94,12 +94,21 @@ public final class CleanroomBallistics {
+         Vec3 up = right.cross(forward).normalize();
+ 
+         Vec3 eye = shooter.getEyePosition();
+-        double sideShift = (shooter.getMainArm() == HumanoidArm.RIGHT ? 1 : -1)
+-                * Mth.lerp(aim, 0.11, 0.0);
+-        double downShift = Mth.lerp(aim, -0.09, -0.03);
+-        Vec3 muzzle = eye.add(right.scale(sideShift)).add(up.scale(downShift)).add(forward.scale(0.38));
+-        if (level.clip(new ClipContext(eye, muzzle, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() != HitResult.Type.MISS) {
+-            muzzle = eye;
++        int mainSign = shooter.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
++        double singleSideShift = mainSign * Mth.lerp(aim, 0.14, 0.0);
++        double dualBarrelSpread = Mth.lerp(aim, 0.28, 0.19);
++        double downShift = profile.dualWield() ? Mth.lerp(aim, -0.11, -0.075) : Mth.lerp(aim, -0.09, -0.03);
++
++        Vec3 centerMuzzle = eye.add(up.scale(downShift)).add(forward.scale(0.42));
++        Vec3 singleMuzzle = centerMuzzle.add(right.scale(singleSideShift));
++        if (level.clip(new ClipContext(eye, singleMuzzle, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() != HitResult.Type.MISS) {
++            singleMuzzle = eye;
++        }
++
++        int alternatingDualSign = mainSign;
++        if (profile.dualWield() && profile.shotPattern() != ShotPattern.TWIN_PARALLEL) {
++            alternatingDualSign = state.dualBarrelSide * mainSign;
++            state.dualBarrelSide = -state.dualBarrelSide;
+         }
+ 
+         int count = Math.max(1, profile.pelletsPerShot());
+@@ -112,12 +121,23 @@ public final class CleanroomBallistics {
+ 
+         double slope = Math.tan(Math.toRadians(Math.max(0.05f, profile.patternHalfAngleDeg())));
+         for (int i = 0; i < count; i++) {
+-            Vec3 pelletOrigin = muzzle;
++            Vec3 pelletOrigin = singleMuzzle;
++            if (profile.dualWield() && profile.shotPattern() != ShotPattern.TWIN_PARALLEL) {
++                Vec3 candidate = centerMuzzle.add(right.scale(alternatingDualSign * dualBarrelSpread));
++                pelletOrigin = level.clip(new ClipContext(eye, candidate, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() == HitResult.Type.MISS
++                        ? candidate : eye;
++            }
+             Vec3 pelletDir = switch (profile.shotPattern()) {
+                 case SINGLE -> forward;
+                 case TWIN_PARALLEL -> {
+-                    double sign = (i % 2 == 0) ? 1.0 : -1.0;
+-                    pelletOrigin = muzzle.add(right.scale(sign * 0.14));
++                    double sign = (i % 2 == 0) ? mainSign : -mainSign;
++                    if (profile.dualWield()) {
++                        Vec3 candidate = centerMuzzle.add(right.scale(sign * dualBarrelSpread));
++                        pelletOrigin = level.clip(new ClipContext(eye, candidate, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() == HitResult.Type.MISS
++                                ? candidate : eye;
++                    } else {
++                        pelletOrigin = singleMuzzle.add(right.scale(sign * 0.14));
++                    }
+                     yield forward;
+                 }
+                 case HORIZONTAL_FAN -> {
+diff --git a/src/main/java/com/jax/destiny2mc/cleanroom/client/CleanroomClientController.java b/src/main/java/com/jax/destiny2mc/cleanroom/client/CleanroomClientController.java
+index 37bc13f..a194145 100644
+--- a/src/main/java/com/jax/destiny2mc/cleanroom/client/CleanroomClientController.java
++++ b/src/main/java/com/jax/destiny2mc/cleanroom/client/CleanroomClientController.java
+@@ -85,6 +85,9 @@ public final class CleanroomClientController {
+     private static boolean chargeCuePlaying = false;
+     private static float spoolProgress = 0.0f;
+     private static boolean continuousBeamActive = false;
++    private static long nextTennoAltWallMs = 0L;
++    private static boolean tennoAltDryLatched = false;
++    private static int dualMuzzleToggle = -1;
+ 
+     private static int pendingVisualPulses = 0;
+     private static long nextVisualPulseWallMs = 0L;
+@@ -152,6 +155,10 @@ public final class CleanroomClientController {
+         return continuousBeamActive;
+     }
+ 
++    public static int dualMuzzleSide() {
++        return dualMuzzleToggle;
++    }
++
+     public static float reloadNormalized(long nowWallMs) {
+         if (!reloadingClient || reloadStartWallMs < 0L || reloadFinishDurationMs <= 0L) {
+             return 0.0f;
+@@ -377,16 +384,49 @@ public final class CleanroomClientController {
+ 
+     private static void handleTennoAltFireKey(Minecraft mc, LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
+         if (!(held.getItem() instanceof TennoGunItem tenno) || !tenno.profile().alternate()) {
++            tennoAltDryLatched = false;
+             return;
+         }
++        var spec = tenno.profile();
++        var stats = com.jax.destiny2mc.tenno.TennoGunStats.of(player, held);
+         for (var km : mc.options.keyMappings) {
+-            if ("key.destiny2mc.tenno_alt".equals(km.getName()) && km.consumeClick()) {
+-                if (!reloadingClient && nowMs >= drawReadyAtMs) {
++            if (!"key.destiny2mc.tenno_alt".equals(km.getName())) {
++                continue;
++            }
++            boolean altDown = km.isDown();
++            boolean altEdge = km.consumeClick();
++            if (!altDown) {
++                tennoAltDryLatched = false;
++            }
++            if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || nowMs < nextTennoAltWallMs) {
++                return;
++            }
++            if (spec.family == com.jax.destiny2mc.tenno.TennoGunSpec.Family.CEDO) {
++                // Cedo Glaive: press/hold fires once per cooldown (2.5s base, scaled by rateFactor), costs ZERO ammo!
++                if (altEdge || altDown) {
++                    long cdMs = Math.max(800L, stats.shotTicks(50) * 50L);
++                    nextTennoAltWallMs = nowMs + cdMs;
++                    PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
++                    triggerClientShotVisualsAndSpline(player, held, profile);
++                }
++            } else if (spec.family == com.jax.destiny2mc.tenno.TennoGunSpec.Family.BUBONICO) {
++                // Bubonico Shotgun: full-auto while [G] is held, consumes 9 battery rounds per salvo!
++                if (altDown || altEdge) {
++                    GunStateComponent gs = GunStateAccess.getOrInit(held, player);
++                    if (!player.isCreative() && gs.magazineAmmo() < 9) {
++                        if (!tennoAltDryLatched) {
++                            tennoAltDryLatched = true;
++                            CleanroomSoundEngine.playDryFireOnce(player);
++                        }
++                        return;
++                    }
++                    long intervalMs = Math.max(150L, stats.shotTicks(5) * 50L);
++                    nextTennoAltWallMs = nowMs + intervalMs;
+                     PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
+                     triggerClientShotVisualsAndSpline(player, held, profile);
+                 }
+-                break;
+             }
++            return;
+         }
+     }
+ 
+@@ -558,6 +598,9 @@ public final class CleanroomClientController {
+             ClientWeaponState.muzzleFlashTicks = 2;
+             return;
+         }
++        if (profile.dualWield()) {
++            dualMuzzleToggle = -dualMuzzleToggle;
++        }
+         WeaponSwayController.onShotFired();
+         CleanroomSoundEngine.playFirstPersonFire(player, profile, smoothedAimProgress);
+ 
+diff --git a/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomGunProfile.java b/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomGunProfile.java
+index e0ae853..32f75d0 100644
+--- a/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomGunProfile.java
++++ b/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomGunProfile.java
+@@ -11,6 +11,7 @@ public record CleanroomGunProfile(
+         ResourceLocation weaponId,
+         int archetypeCode,
+         boolean tennoWeapon,
++        boolean dualWield,
+         FireMechanism fireMechanism,
+         BoltMechanism bolt,
+         FeedMechanism feed,
+diff --git a/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomProfileResolver.java b/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomProfileResolver.java
+index bbe6466..2ab97b5 100644
+--- a/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomProfileResolver.java
++++ b/src/main/java/com/jax/destiny2mc/cleanroom/spec/CleanroomProfileResolver.java
+@@ -225,10 +225,12 @@ public final class CleanroomProfileResolver {
+         int defaultRes = !spec.usesSpecialAmmo ? 999 : (spec.archetype == 6 ? 300 : spec.archetype == 7 ? 6 : 21);
+         boolean holdR = (spec.perkId == 5 || spec.perkId == 20 || spec.perkId == 36);
+ 
++        boolean destinyDual = "first_and_last".equals(spec.id);
+         return new CleanroomGunProfile(
+                 ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id),
+                 spec.archetype,
+                 false,
++                destinyDual,
+                 fireMech,
+                 bolt,
+                 feed,
+@@ -370,6 +372,7 @@ public final class CleanroomProfileResolver {
+                 ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id()),
+                 sniper ? 2 : (spec.family == TennoGunSpec.Family.TORID ? 8 : (fireMech == FireMechanism.BEAM_CONTINUOUS ? 6 : (pellets > 1 ? 3 : 0))),
+                 true,
++                spec.dual(),
+                 fireMech,
+                 (feed == FeedMechanism.CAPACITOR || fireMech == FireMechanism.BEAM_CONTINUOUS)
+                         ? BoltMechanism.OPEN_BOLT : BoltMechanism.CLOSED_BOLT,
+diff --git a/src/main/java/com/jax/destiny2mc/cleanroom/state/ShooterRuntimeState.java b/src/main/java/com/jax/destiny2mc/cleanroom/state/ShooterRuntimeState.java
+index 5020c63..2aebd35 100644
+--- a/src/main/java/com/jax/destiny2mc/cleanroom/state/ShooterRuntimeState.java
++++ b/src/main/java/com/jax/destiny2mc/cleanroom/state/ShooterRuntimeState.java
+@@ -33,6 +33,7 @@ public final class ShooterRuntimeState {
+ 
+     public float validatedCharge = 0.0f;
+     public float spoolProgress = 0.0f;
++    public int dualBarrelSide = 1;
+     public int dynamicBloomUnits = 0;
+     public long lastBloomUpdateMs = CleanroomClock.nowMillis();
+ 
+@@ -54,6 +55,7 @@ public final class ShooterRuntimeState {
+         this.aimProgress = 0.0f;
+         this.validatedCharge = 0.0f;
+         this.spoolProgress = 0.0f;
++        this.dualBarrelSide = 1;
+         this.dynamicBloomUnits = 0;
+     }
+ }
+diff --git a/src/main/java/com/jax/destiny2mc/client/FirstPersonGunRenderer.java b/src/main/java/com/jax/destiny2mc/client/FirstPersonGunRenderer.java
+index d16f826..aae0346 100644
+--- a/src/main/java/com/jax/destiny2mc/client/FirstPersonGunRenderer.java
++++ b/src/main/java/com/jax/destiny2mc/client/FirstPersonGunRenderer.java
+@@ -8,34 +8,56 @@ import com.jax.destiny2mc.client.gunfeel.SniperScopeOverlay;
+ import com.jax.destiny2mc.client.gunfeel.WeaponSwayController;
+ import com.jax.destiny2mc.item.DestinyGunItem;
+ import com.jax.destiny2mc.weapon.WeaponSpec;
++import com.mojang.blaze3d.vertex.PoseStack;
+ import com.mojang.math.Axis;
+ import net.minecraft.client.Minecraft;
++import net.minecraft.client.player.LocalPlayer;
+ import net.minecraft.client.renderer.LightTexture;
++import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+ import net.minecraft.util.Mth;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.entity.HumanoidArm;
++import net.minecraft.world.item.ItemStack;
+ import net.neoforged.neoforge.client.event.RenderHandEvent;
+ 
+ public class FirstPersonGunRenderer {
++    private static int findSpecIndex(String id, int fallback) {
++        for (WeaponSpec s : WeaponSpec.ALL) {
++            if (s != null && s.id.equals(id)) return s.index;
++        }
++        return fallback;
++    }
++
+     public static void onRenderHand(RenderHandEvent event) {
+         var mc = Minecraft.getInstance();
+         var player = mc.player;
+         if (player == null || !(player.getMainHandItem().getItem() instanceof DestinyGunItem gun)) return;
++        boolean dualTex = "first_and_last".equals(gun.spec.id);
+         float partial = event.getPartialTick();
+         float aim = CleanroomClientController.smoothedAim();
+         if (event.getHand() == InteractionHand.OFF_HAND) {
+-            if (aim > 0.12f) event.setCanceled(true);
++            if (dualTex || aim > 0.12f) event.setCanceled(true);
+             return;
+         }
+         event.setCanceled(true);
+         var stack = player.getMainHandItem();
+-        int index = gun.spec.index;
+-        float size = SightFit.SCALE[index];
+-        float sign = player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
+         float recoil = ClientWeaponState.getSmoothRecoil(partial);
+         float reload = GunMechanism.progress(stack, gun.spec, player.level().getGameTime(), partial);
+         float tilt = GunMechanism.envelope(reload);
+ 
++        if (dualTex) {
++            HumanoidArm mainArm = player.getMainArm();
++            WeaponSpec lwSpec = WeaponSpec.ALL[9]; // The Last Word (Main Hand)
++            WeaponSpec fcSpec = WeaponSpec.ALL[findSpecIndex("the_first_curse", 9)]; // The First Curse (Off-Hand)
++            renderDualRevolverHand(event, player, stack, lwSpec, mainArm, aim, reload, tilt, recoil, partial, true);
++            renderDualRevolverHand(event, player, stack, fcSpec, mainArm.getOpposite(), aim, reload, tilt, recoil, partial, false);
++            return;
++        }
++
++        int index = gun.spec.index;
++        float size = SightFit.SCALE[index];
++        float sign = player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
++
+         var pose = event.getPoseStack();
+         pose.pushPose();
+         try {
+@@ -81,6 +103,61 @@ public class FirstPersonGunRenderer {
+         }
+     }
+ 
++    private static void renderDualRevolverHand(
++            RenderHandEvent event,
++            LocalPlayer player,
++            ItemStack stack,
++            WeaponSpec renderSpec,
++            HumanoidArm side,
++            float aim,
++            float reload,
++            float tilt,
++            float rawRecoil,
++            float partial,
++            boolean stepSway
++    ) {
++        Minecraft mc = Minecraft.getInstance();
++        PoseStack pose = event.getPoseStack();
++        int sign = side == HumanoidArm.RIGHT ? 1 : -1;
++        boolean mainSide = side == player.getMainArm();
++        int activeSide = CleanroomClientController.dualMuzzleSide() * (player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1);
++        float handKick = (sign == activeSide) ? rawRecoil : rawRecoil * 0.12f;
++        float size = 0.72f;
++
++        pose.pushPose();
++        try {
++            if (stepSway) {
++                WeaponSwayController.applySway(pose, player, aim, tilt, partial, sign, 0.80f);
++            }
++            float ax = AdsChannelCurve.DEFAULT_X.evaluate(aim);
++            float ay = AdsChannelCurve.DEFAULT_Y.evaluate(aim);
++            float az = AdsChannelCurve.DEFAULT_Z.evaluate(aim);
++            float ar = AdsChannelCurve.DEFAULT_ROT.evaluate(aim);
++
++            pose.translate(
++                    sign * Mth.lerp(ax, 0.34f, 0.21f),
++                    Mth.lerp(ay, -0.33f, -0.27f) - tilt * 0.09f,
++                    Mth.lerp(az, -0.96f, -0.84f) + handKick * 0.048f
++            );
++            pose.mulPose(Axis.YP.rotationDegrees(sign * 12.0f * (1.0f - ar)));
++            pose.mulPose(Axis.XP.rotationDegrees(handKick * 5.2f + 2.2f * (1.0f - ar)));
++            pose.mulPose(Axis.ZP.rotationDegrees(sign * tilt * 22.0f));
++            pose.scale(size, size, size);
++
++            if (!player.isInvisible() && !player.isSpectator()
++                    && mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer) {
++                FirstPersonWeaponHands.arm(pose, event.getMultiBufferSource(), renderer, player, side,
++                        event.getPackedLight(), sign * 0.045f, -0.16f, 0.28f, sign * 23.0f, -58.0f, sign * 8.0f);
++            }
++            int light = (ClientWeaponState.muzzleFlashTicks > 0 && sign == activeSide)
++                    ? LightTexture.FULL_BRIGHT : event.getPackedLight();
++            MechanismPose mp = new MechanismPose(reload, Math.min(1.0f, handKick * 0.85f), 0.0f, 0.0f, 0.0f);
++            GunMechanism.renderPose(pose, event.getMultiBufferSource(), stack, renderSpec, light, mp);
++        } finally {
++            pose.popPose();
++        }
++    }
++
+     private static float weaponWeight(WeaponSpec spec) {
+         return switch (spec.archetype) {
+             case 1 -> spec.rpm >= 200 ? 0.78f : 0.90f;
+diff --git a/src/main/java/com/jax/destiny2mc/client/SightFit.java b/src/main/java/com/jax/destiny2mc/client/SightFit.java
+index 1102602..8e89110 100644
+--- a/src/main/java/com/jax/destiny2mc/client/SightFit.java
++++ b/src/main/java/com/jax/destiny2mc/client/SightFit.java
+@@ -2,10 +2,10 @@ package com.jax.destiny2mc.client;
+ 
+ // Generated from Ageless Arsenals model geometry in weapon registry order.
+ final class SightFit {
+-    static final float[] AXIS={11.52f,11.92f,11.92f,11.52f,11.52f,11.52f,11.52f,11.52f,11.52f,11.52f,12.41f,12.41f,12.41f,12.41f,12.41f,11.52f,11.92f,12.62f,11.92f,11.52f,12.62f,12.62f,12.62f,12.62f,11.92f,11.52f,12.41f,11.52f,11.92f,11.52f,12.41f,11.92f,11.52f,11.52f,11.92f,12.62f,11.52f,11.92f,12.41f,11.52f,11.92f,11.52f,11.92f,11.92f,12.41f,12.41f,11.92f,11.92f,12.41f,11.92f,11.52f,12.35f,12.55f,12.02f,12.02f,12.02f,12.15f,12.55f,12.02f,12.15f,12.15f,12.02f,12.02f,12.02f,12.15f,12.15f,12.02f,12.15f,12.15f,12.55f};
+-    static final float[] LENGTH={30.0f,26.0f,29.0f,27.0f,25.0f,18.0f,19.0f,19.0f,18.0f,16.0f,35.0f,34.0f,34.0f,32.0f,32.0f,29.0f,26.0f,23.0f,25.0f,23.0f,20.0f,15.0f,30.0f,27.0f,28.0f,18.0f,34.0f,26.0f,27.0f,29.0f,30.0f,27.0f,17.0f,25.0f,30.0f,28.0f,17.0f,30.0f,33.0f,26.0f,26.0f,18.0f,26.0f,24.0f,30.0f,31.0f,29.0f,28.0f,29.0f,26.0f,25.0f,24.0f,34f,23f,24f,23f,25f,28f,35f,28f,29f,23f,33f,17f,30f,30f,18f,23f,28f,30f};
+-    static final GunMechanism.Action[] ACTION={GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.SPIN,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.HAMMER,GunMechanism.Action.SLIDE,GunMechanism.Action.SLIDE,GunMechanism.Action.HAMMER,GunMechanism.Action.HAMMER,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.LEVER,GunMechanism.Action.PUMP,GunMechanism.Action.LATCH,GunMechanism.Action.CHARGE,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.SLIDE,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.SLIDE,GunMechanism.Action.BOLT,GunMechanism.Action.LATCH,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.HAMMER,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.HAMMER,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.LATCH,GunMechanism.Action.LATCH,GunMechanism.Action.LATCH,GunMechanism.Action.DRAW,GunMechanism.Action.BOLT,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.LEVER,GunMechanism.Action.SLIDE,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.HAMMER,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT};
+-    static final GunMechanism.Load[] LOAD={GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.GATE,GunMechanism.Load.BREAK,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.BREAK,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.PORT,GunMechanism.Load.PORT,GunMechanism.Load.BREAK,GunMechanism.Load.NOCK,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL};
+-    static final float[] SCALE={0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.76f,0.76f,0.76f,0.76f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.67f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f};
+-    static final float[] ADS_Z={-0.84734f,-0.59001f,-0.61654f,-0.80661f,-0.77945f,-0.66087f,-0.67315f,-0.67315f,-0.66087f,-0.63633f,-0.56962f,-0.56078f,-0.56078f,-0.54308f,-0.54308f,-0.83377f,-0.59001f,-0.7523f,-0.58116f,-0.7523f,-0.71156f,-0.62406f,-0.62539f,-0.80661f,-0.6077f,-0.66087f,-0.56078f,-0.79303f,-0.59885f,-0.83377f,-0.52539f,-0.59885f,-0.6486f,-0.77945f,-0.62539f,-0.6077f,-0.6486f,-0.62539f,-0.55193f,-0.79303f,-0.59001f,-0.68441f,-0.59001f,-0.57231f,-0.52539f,-0.53424f,-0.61654f,-0.6077f,-0.51654f,-0.59001f,-0.77945f,-0.43119f,-0.56078f,-0.7523f,-0.76588f,-0.7523f,-0.58116f,-0.5077f,-0.91523f,-0.6077f,-0.61654f,-0.7523f,-0.88808f,-0.66206f,-0.62539f,-0.62539f,-0.67513f,-0.56347f,-0.6077f,-0.52539f};
++    static final float[] AXIS={11.52f,11.92f,11.92f,11.52f,11.52f,11.52f,11.52f,11.52f,11.52f,11.52f,12.41f,12.41f,12.41f,12.41f,12.41f,11.52f,11.92f,12.62f,11.92f,11.52f,12.62f,12.62f,12.62f,12.62f,11.92f,11.52f,12.41f,11.52f,11.92f,11.52f,12.41f,11.92f,11.52f,11.52f,11.92f,12.62f,11.52f,11.92f,12.41f,11.52f,11.92f,11.52f,11.92f,11.92f,12.41f,12.41f,11.92f,11.92f,12.41f,11.92f,11.52f,12.35f,12.55f,12.02f,12.02f,12.02f,12.15f,12.55f,12.02f,12.15f,12.15f,12.02f,12.02f,12.02f,12.15f,12.15f,12.02f,12.15f,12.15f,12.55f,11.52f,11.52f};
++    static final float[] LENGTH={30.0f,26.0f,29.0f,27.0f,25.0f,18.0f,19.0f,19.0f,18.0f,16.0f,35.0f,34.0f,34.0f,32.0f,32.0f,29.0f,26.0f,23.0f,25.0f,23.0f,20.0f,15.0f,30.0f,27.0f,28.0f,18.0f,34.0f,26.0f,27.0f,29.0f,30.0f,27.0f,17.0f,25.0f,30.0f,28.0f,17.0f,30.0f,33.0f,26.0f,26.0f,18.0f,26.0f,24.0f,30.0f,31.0f,29.0f,28.0f,29.0f,26.0f,25.0f,24.0f,34f,23f,24f,23f,25f,28f,35f,28f,29f,23f,33f,17f,30f,30f,18f,23f,28f,30f,16.0f,16.0f};
++    static final GunMechanism.Action[] ACTION={GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.SPIN,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.HAMMER,GunMechanism.Action.SLIDE,GunMechanism.Action.SLIDE,GunMechanism.Action.HAMMER,GunMechanism.Action.HAMMER,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.LEVER,GunMechanism.Action.PUMP,GunMechanism.Action.LATCH,GunMechanism.Action.CHARGE,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.SLIDE,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.SLIDE,GunMechanism.Action.BOLT,GunMechanism.Action.LATCH,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.HAMMER,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.HAMMER,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.LATCH,GunMechanism.Action.LATCH,GunMechanism.Action.LATCH,GunMechanism.Action.DRAW,GunMechanism.Action.BOLT,GunMechanism.Action.CHARGE,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.PUMP,GunMechanism.Action.BOLT,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.LEVER,GunMechanism.Action.SLIDE,GunMechanism.Action.CHARGE,GunMechanism.Action.BOLT,GunMechanism.Action.HAMMER,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.BOLT,GunMechanism.Action.HAMMER,GunMechanism.Action.HAMMER};
++    static final GunMechanism.Load[] LOAD={GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.GATE,GunMechanism.Load.BREAK,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.BREAK,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.PORT,GunMechanism.Load.PORT,GunMechanism.Load.BREAK,GunMechanism.Load.NOCK,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.GATE,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CELL,GunMechanism.Load.CYLINDER,GunMechanism.Load.CYLINDER};
++    static final float[] SCALE={0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.76f,0.76f,0.76f,0.76f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.67f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.79f,0.76f,0.79f,0.79f,0.76f,0.79f,0.79f,0.79f,0.76f,0.76f};
++    static final float[] ADS_Z={-0.84734f,-0.59001f,-0.61654f,-0.80661f,-0.77945f,-0.66087f,-0.67315f,-0.67315f,-0.66087f,-0.63633f,-0.56962f,-0.56078f,-0.56078f,-0.54308f,-0.54308f,-0.83377f,-0.59001f,-0.7523f,-0.58116f,-0.7523f,-0.71156f,-0.62406f,-0.62539f,-0.80661f,-0.6077f,-0.66087f,-0.56078f,-0.79303f,-0.59885f,-0.83377f,-0.52539f,-0.59885f,-0.6486f,-0.77945f,-0.62539f,-0.6077f,-0.6486f,-0.62539f,-0.55193f,-0.79303f,-0.59001f,-0.68441f,-0.59001f,-0.57231f,-0.52539f,-0.53424f,-0.61654f,-0.6077f,-0.51654f,-0.59001f,-0.77945f,-0.43119f,-0.56078f,-0.7523f,-0.76588f,-0.7523f,-0.58116f,-0.5077f,-0.91523f,-0.6077f,-0.61654f,-0.7523f,-0.88808f,-0.66206f,-0.62539f,-0.62539f,-0.67513f,-0.56347f,-0.6077f,-0.52539f,-0.63633f,-0.63633f};
+ }
+diff --git a/src/main/java/com/jax/destiny2mc/client/ThirdPersonGunRenderer.java b/src/main/java/com/jax/destiny2mc/client/ThirdPersonGunRenderer.java
+index 582a341..3900203 100644
+--- a/src/main/java/com/jax/destiny2mc/client/ThirdPersonGunRenderer.java
++++ b/src/main/java/com/jax/destiny2mc/client/ThirdPersonGunRenderer.java
+@@ -86,9 +86,15 @@ public final class ThirdPersonGunRenderer {
+         primary.yRot=model.head.yRot-side*(.13f+.13f*aim+reach*.14f);
+         primary.zRot=side*(.035f+reach*.24f);
+         if(player.getOffhandItem().isEmpty()){
+-            support.xRot=model.head.xRot-1.28f-.23f*aim+.61f*reach;
+-            support.yRot=model.head.yRot+side*(.38f+.10f*aim+.18f*reach);
+-            support.zRot=side*(.07f+.17f*reach);
++            if("first_and_last".equals(gun.spec.id)){
++                support.xRot=model.head.xRot-1.18f-.37f*aim+reach*.29f-state.stroke()*.09f;
++                support.yRot=model.head.yRot+side*(.13f+.13f*aim+reach*.14f);
++                support.zRot=-side*(.035f+reach*.24f);
++            } else {
++                support.xRot=model.head.xRot-1.28f-.23f*aim+.61f*reach;
++                support.yRot=model.head.yRot+side*(.38f+.10f*aim+.18f*reach);
++                support.zRot=side*(.07f+.17f*reach);
++            }
+         }
+         model.leftSleeve.copyFrom(model.leftArm);
+         model.rightSleeve.copyFrom(model.rightArm);
+@@ -109,7 +115,15 @@ public final class ThirdPersonGunRenderer {
+                 p.mulPose(Axis.XP.rotationDegrees(-73f));
+                 p.translate(0,.10f,-.17f);
+             }
+-            GunMechanism.renderPose(p,out,stack,gun.spec,light,state);
++            WeaponSpec visualSpec = gun.spec;
++            if ("first_and_last".equals(gun.spec.id)) {
++                boolean offSide = (left && player.getMainArm() == HumanoidArm.RIGHT)
++                        || (!left && player.getMainArm() == HumanoidArm.LEFT);
++                int fcIdx = 9;
++                for (WeaponSpec s : WeaponSpec.ALL) if (s != null && "the_first_curse".equals(s.id)) { fcIdx = s.index; break; }
++                visualSpec = offSide ? WeaponSpec.ALL[fcIdx] : WeaponSpec.ALL[9];
++            }
++            GunMechanism.renderPose(p,out,stack,visualSpec,light,state);
+         } finally {p.popPose();}
+     }
+ }
+diff --git a/src/main/java/com/jax/destiny2mc/client/WeaponHandFit.java b/src/main/java/com/jax/destiny2mc/client/WeaponHandFit.java
+index d70e8ac..a88fc78 100644
+--- a/src/main/java/com/jax/destiny2mc/client/WeaponHandFit.java
++++ b/src/main/java/com/jax/destiny2mc/client/WeaponHandFit.java
+@@ -75,5 +75,7 @@ final class WeaponHandFit {
+         new Mounts(new Point(0.00000f, -0.13750f, 0.34141f), new Point(0.00000f, -0.06000f, -0.13177f), new Point(0.00000f, -0.16125f, -0.01258f)), // the_recluse
+         new Mounts(new Point(0.00000f, -0.13750f, 0.39958f), new Point(0.00000f, -0.06750f, -0.27708f), new Point(0.00000f, -0.13375f, 0.05542f)), // hung_jury_sr4
+         new Mounts(new Point(0.00000f, -0.13750f, 0.14531f), new Point(0.00000f, -0.06938f, -0.18203f), new Point(0.00000f, -0.14000f, 0.64766f)), // bxr_55_battler
++        new Mounts(new Point(0.00000f, -0.15625f, 0.29167f), new Point(0.00000f, -0.18750f, 0.25104f), new Point(0.00000f, 0.03313f, 0.08750f)), // the_first_curse
++        new Mounts(new Point(0.00000f, -0.15625f, 0.29167f), new Point(0.00000f, -0.18750f, 0.25104f), new Point(0.00000f, 0.03313f, 0.08750f)), // first_and_last
+     };
+ }
+diff --git a/src/main/java/com/jax/destiny2mc/tenno/TennoBallistics.java b/src/main/java/com/jax/destiny2mc/tenno/TennoBallistics.java
+index 8568352..8e286f9 100644
+--- a/src/main/java/com/jax/destiny2mc/tenno/TennoBallistics.java
++++ b/src/main/java/com/jax/destiny2mc/tenno/TennoBallistics.java
+@@ -48,10 +48,30 @@ public final class TennoBallistics {
+         if(action==2&&!spec.alternate())return;
+         var stats=TennoGunStats.of(p,stack);
+         if(action==2&&spec.family==Family.CEDO){
++            // Cedo Glaive: strict 50-tick (2.5s) cooldown, consumes ZERO ammo!
+             if(now<t.nextDisc)return;
+-            t.nextDisc=now+stats.shotTicks(36); t.ready=stats.nextShot(now,t.ready,5);
++            t.nextDisc=now+stats.shotTicks(50);
++            t.ready=stats.nextShot(now,t.ready,4);
+             TennoFlights.launch(p,stack,stats,TennoFlights.Type.GLAIVE);
+-            sound(p,spec,true);return;
++            sound(p,spec,true);
++            return;
++        }
++        if(action==2&&spec.family==Family.BUBONICO){
++            // Bubonico Viral Salvo: full-auto while held (5-tick cadence), consumes 9 battery rounds upfront!
++            int curMag=TennoGunItem.loaded(stack,stats);
++            if(!p.isCreative() && curMag<9)return;
++            if(!p.isCreative()){
++                final int nextMag=Math.max(0,curMag-9);
++                com.jax.destiny2mc.cleanroom.component.GunStateAccess.updateHeld(
++                        p,stack,prev->prev.withShotRecorded(nextMag,false,prev.heat(),false,now));
++                GunDataHelper.setInt(stack,"wf_mag",nextMag);
++            }
++            t.ready=stats.nextShot(now,t.ready,5);
++            for(int b=0;b<3;b++){
++                TennoFlights.launch(p,stack,stats,TennoFlights.Type.VIRAL);
++            }
++            sound(p,spec,true);
++            return;
+         }
+         int minimum=action==2?3:1;
+         if(TennoGunItem.loaded(stack,stats)<minimum){startReload(p,stack,spec,now);return;}
+diff --git a/src/main/java/com/jax/destiny2mc/tenno/client/TennoTwinLayer.java b/src/main/java/com/jax/destiny2mc/tenno/client/TennoTwinLayer.java
+index 3ed9168..2f932fb 100644
+--- a/src/main/java/com/jax/destiny2mc/tenno/client/TennoTwinLayer.java
++++ b/src/main/java/com/jax/destiny2mc/tenno/client/TennoTwinLayer.java
+@@ -31,7 +31,10 @@ public final class TennoTwinLayer extends ItemInHandLayer<AbstractClientPlayer,P
+     @Override public void render(PoseStack pose,MultiBufferSource out,int light,AbstractClientPlayer player,
+          float limb,float speed,float partial,float age,float yaw,float pitch){
+         var stack=player.getMainHandItem();
+-        if(!player.getOffhandItem().isEmpty()||!(stack.getItem() instanceof TennoGunItem gun)||!gun.profile().dual())return;
++        boolean tennoDual = stack.getItem() instanceof TennoGunItem gun && gun.profile().dual();
++        boolean destinyDual = stack.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dgun
++                && "first_and_last".equals(dgun.spec.id);
++        if(!player.getOffhandItem().isEmpty()||(!tennoDual && !destinyDual))return;
+         var hand=player.getMainArm().getOpposite();
+         var context=hand==HumanoidArm.RIGHT?ItemDisplayContext.THIRD_PERSON_RIGHT_HAND:ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+         renderArmWithItem(player,stack,context,hand,pose,out,light);
+diff --git a/src/main/resources/assets/destiny2mc/lang/en_us.json b/src/main/resources/assets/destiny2mc/lang/en_us.json
+index 2f07cfa..c69c999 100644
+--- a/src/main/resources/assets/destiny2mc/lang/en_us.json
++++ b/src/main/resources/assets/destiny2mc/lang/en_us.json
+@@ -400,5 +400,7 @@
+   "biome.destiny2mc.fallen_timberland": "Fallen Timberland",
+   "biome.destiny2mc.hive_crags": "Hive Crags",
+   "biome.destiny2mc.vex_expanse": "Radiolarian Expanse",
+-  "biome.destiny2mc.cabal_barrens": "Cabal Barrens"
++  "biome.destiny2mc.cabal_barrens": "Cabal Barrens",
++  "item.destiny2mc.the_first_curse": "The First Curse",
++  "item.destiny2mc.first_and_last": "The Last Word & The First Curse"
+ }
+diff --git a/src/main/resources/assets/destiny2mc/models/armory/first_and_last/action.json b/src/main/resources/assets/destiny2mc/models/armory/first_and_last/action.json
+new file mode 100644
+index 0000000..35b894c
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/armory/first_and_last/action.json
+@@ -0,0 +1 @@
++{"textures":{"all":"destiny2mc:item/the_last_word","particle":"destiny2mc:item/the_last_word","detail":"destiny2mc:item/the_last_word_finish"},"elements":[{"name":"hammer","from":[7.6,9.61,13.05],"to":[8.4,10.59,13.8833],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.8272]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]}},"rotation":{"origin":[8,10.1,13.4667],"axis":"x","angle":22.5,"rescale":false}}],"ambientocclusion":false}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/models/armory/first_and_last/body.json b/src/main/resources/assets/destiny2mc/models/armory/first_and_last/body.json
+new file mode 100644
+index 0000000..ea52251
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/armory/first_and_last/body.json
+@@ -0,0 +1 @@
++{"textures":{"all":"destiny2mc:item/the_last_word","particle":"destiny2mc:item/the_last_word","detail":"destiny2mc:item/the_last_word_finish"},"elements":[{"name":"raked grip","from":[7.135,3.275,11.8833],"to":[8.865,7.725,13.45],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"south":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"up":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"down":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[8,5.5,12.6667],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip shoe","from":[7.025,3.205,12.25],"to":[8.975,3.895,13.8167],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"south":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"up":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"down":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"east":{"texture":"#all","uv":[12.5687,0.2,12.13,0.6416]},"west":{"texture":"#all","uv":[12.13,0.2,12.5687,0.6416]}}},{"name":"guard","from":[7.69,5.28,10.3333],"to":[8.31,5.72,12.2667],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"east":{"texture":"#all","uv":[12.6713,0.2,12.13,0.52]},"west":{"texture":"#all","uv":[12.13,0.2,12.6713,0.52]}}},{"name":"finger bow","from":[7.685,5.29,10.3067],"to":[8.315,6.99,10.6267],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.288]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]}},"rotation":{"origin":[8,6.14,10.4667],"axis":"x","angle":-22.5,"rescale":false}},{"name":"frame","from":[6.8,6.775,5.8],"to":[9.2,8.825,13.6667],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"south":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"up":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"down":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"east":{"texture":"#all","uv":[6.3327,0.2,4.13,1.512]},"west":{"texture":"#all","uv":[4.13,0.2,6.3327,1.512]}}},{"name":"upper barrel","from":[6.985,8.215,0.4],"to":[9.015,10.265,10.9333],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"south":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"up":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"down":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"east":{"texture":"#all","uv":[7.0793,0.2,4.13,1.512]},"west":{"texture":"#all","uv":[4.13,0.2,7.0793,1.512]}}},{"name":"underlug","from":[7.135,7.135,0.6],"to":[8.865,8.305,7.9333],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"south":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"up":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"down":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"east":{"texture":"#all","uv":[10.1833,0.2,8.13,0.9488]},"west":{"texture":"#all","uv":[8.13,0.2,10.1833,0.9488]}}},{"name":"crown","from":[6.9,8.08,0.3167],"to":[9.1,10.28,1.0167],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"south":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"up":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"down":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.608]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.608]}}},{"name":"bore","from":[7.54,8.755,0.22],"to":[8.46,9.705,0.34],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.808]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]}}},{"name":"rear shoulder","from":[6.875,7.895,10.8333],"to":[9.125,10.045,14.1],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"south":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"up":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"down":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"east":{"texture":"#all","uv":[13.0447,0.2,12.13,1.576]},"west":{"texture":"#all","uv":[12.13,0.2,13.0447,1.576]}}},{"name":"gold barrel rib","from":[7.105,10.01,0.2667],"to":[8.895,10.59,11.8],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"south":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"up":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"down":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"east":{"texture":"#all","uv":[11.3593,0.2,8.13,0.5712]},"west":{"texture":"#all","uv":[8.13,0.2,11.3593,0.5712]}}},{"name":"walnut backstrap","from":[7.04,3.59,12.7633],"to":[8.96,7.21,13.6367],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"south":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"up":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"down":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"east":{"texture":"#all","uv":[4.48,0.2,4.13,2.5168]},"west":{"texture":"#all","uv":[4.13,0.2,4.48,2.5168]}},"rotation":{"origin":[8,5.4,13.2],"axis":"x","angle":22.5,"rescale":false}},{"name":"rear notch ear","from":[6.8225,10.3775,11.8533],"to":[7.2575,11.4725,12.4133],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"rear notch ear","from":[8.7425,10.3775,11.8533],"to":[9.1775,11.4725,12.4133],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"notch bridge","from":[6.8938,10.2325,11.84],"to":[9.1062,10.4875,12.4267],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"south":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"up":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"down":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.5264]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.5264]}}},{"name":"rear dovetail","from":[7.55,8.9,11.83],"to":[8.45,10.26,12.4367],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.2624]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]}}},{"name":"front blade","from":[7.865,10.005,1.3067],"to":[8.135,11.045,1.76],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.5312]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]}}},{"name":"front bead","from":[7.8425,11.01,1.3133],"to":[8.1575,11.14,1.7533],"faces":{"north":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"south":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"up":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"down":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"east":{"texture":"#all","uv":[0.48,8.2,0.13,8.52]},"west":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]}}},{"name":"front saddle","from":[7.73,8.9,1.27],"to":[8.27,10.345,1.7967],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,1.352]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]}}},{"name":"grip panel","from":[6.915,3.76,12.06],"to":[7.265,6.7,13.34],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[7.09,5.23,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip panel","from":[8.735,3.76,12.06],"to":[9.085,6.7,13.34],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[8.91,5.23,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip pin","from":[6.82,5.405,12.52],"to":[6.94,5.695,12.7333],"faces":{"north":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"grip pin","from":[9.06,5.405,12.52],"to":[9.18,5.695,12.7333],"faces":{"north":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]}}}],"ambientocclusion":false}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/models/armory/first_and_last/load.json b/src/main/resources/assets/destiny2mc/models/armory/first_and_last/load.json
+new file mode 100644
+index 0000000..6c1dd4f
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/armory/first_and_last/load.json
+@@ -0,0 +1 @@
++{"textures":{"all":"destiny2mc:item/the_last_word","particle":"destiny2mc:item/the_last_word","detail":"destiny2mc:item/the_last_word_finish"},"elements":[{"name":"cylinder body","from":[6.33,7.43,7.7333],"to":[9.67,9.63,11.0667],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"south":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"up":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"down":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"east":{"texture":"#detail","uv":[15.8,6.09,0.2,7.9]},"west":{"texture":"#detail","uv":[0.2,6.09,15.8,7.9]}}},{"name":"cylinder flats","from":[6.685,7.065,7.7667],"to":[9.315,10.015,11.0333],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"south":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"up":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"down":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"east":{"texture":"#all","uv":[9.0447,0.2,8.13,2.088]},"west":{"texture":"#all","uv":[8.13,0.2,9.0447,2.088]}}},{"name":"flutes","from":[6.235,8.45,8.36],"to":[6.365,8.85,10.44],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"flutes","from":[9.635,8.45,8.36],"to":[9.765,8.85,10.44],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"cylinder bevel","from":[6.285,8.8,7.7633],"to":[6.815,9.5,11.0367],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[6.55,9.15,9.4],"axis":"z","angle":45,"rescale":false}},{"name":"cylinder bevel","from":[9.185,8.8,7.7633],"to":[9.715,9.5,11.0367],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[9.45,9.15,9.4],"axis":"z","angle":45,"rescale":false}}],"ambientocclusion":false}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/action.json b/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/action.json
+new file mode 100644
+index 0000000..0afa180
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/action.json
+@@ -0,0 +1 @@
++{"textures":{"all":"destiny2mc:item/the_first_curse","particle":"destiny2mc:item/the_first_curse","detail":"destiny2mc:item/the_first_curse_finish"},"elements":[{"name":"hammer","from":[7.6,9.61,13.05],"to":[8.4,10.59,13.8833],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.8272]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]}},"rotation":{"origin":[8,10.1,13.4667],"axis":"x","angle":22.5,"rescale":false}}],"ambientocclusion":false}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/body.json b/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/body.json
+new file mode 100644
+index 0000000..4bce06c
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/body.json
+@@ -0,0 +1 @@
++{"textures":{"all":"destiny2mc:item/the_first_curse","particle":"destiny2mc:item/the_first_curse","detail":"destiny2mc:item/the_first_curse_finish"},"elements":[{"name":"raked grip","from":[7.135,3.275,11.8833],"to":[8.865,7.725,13.45],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"south":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"up":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"down":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[8,5.5,12.6667],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip shoe","from":[7.025,3.205,12.25],"to":[8.975,3.895,13.8167],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"south":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"up":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"down":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"east":{"texture":"#all","uv":[12.5687,0.2,12.13,0.6416]},"west":{"texture":"#all","uv":[12.13,0.2,12.5687,0.6416]}}},{"name":"guard","from":[7.69,5.28,10.3333],"to":[8.31,5.72,12.2667],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"east":{"texture":"#all","uv":[12.6713,0.2,12.13,0.52]},"west":{"texture":"#all","uv":[12.13,0.2,12.6713,0.52]}}},{"name":"finger bow","from":[7.685,5.29,10.3067],"to":[8.315,6.99,10.6267],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.288]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]}},"rotation":{"origin":[8,6.14,10.4667],"axis":"x","angle":-22.5,"rescale":false}},{"name":"frame","from":[6.8,6.775,5.8],"to":[9.2,8.825,13.6667],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"south":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"up":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"down":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"east":{"texture":"#all","uv":[6.3327,0.2,4.13,1.512]},"west":{"texture":"#all","uv":[4.13,0.2,6.3327,1.512]}}},{"name":"upper barrel","from":[6.985,8.215,0.4],"to":[9.015,10.265,10.9333],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"south":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"up":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"down":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"east":{"texture":"#all","uv":[7.0793,0.2,4.13,1.512]},"west":{"texture":"#all","uv":[4.13,0.2,7.0793,1.512]}}},{"name":"underlug","from":[7.135,7.135,0.6],"to":[8.865,8.305,7.9333],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"south":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"up":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"down":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"east":{"texture":"#all","uv":[10.1833,0.2,8.13,0.9488]},"west":{"texture":"#all","uv":[8.13,0.2,10.1833,0.9488]}}},{"name":"crown","from":[6.9,8.08,0.3167],"to":[9.1,10.28,1.0167],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"south":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"up":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"down":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.608]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.608]}}},{"name":"bore","from":[7.54,8.755,0.22],"to":[8.46,9.705,0.34],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.808]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]}}},{"name":"rear shoulder","from":[6.875,7.895,10.8333],"to":[9.125,10.045,14.1],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"south":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"up":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"down":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"east":{"texture":"#all","uv":[13.0447,0.2,12.13,1.576]},"west":{"texture":"#all","uv":[12.13,0.2,13.0447,1.576]}}},{"name":"gold barrel rib","from":[7.105,10.01,0.2667],"to":[8.895,10.59,11.8],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"south":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"up":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"down":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"east":{"texture":"#all","uv":[11.3593,0.2,8.13,0.5712]},"west":{"texture":"#all","uv":[8.13,0.2,11.3593,0.5712]}}},{"name":"walnut backstrap","from":[7.04,3.59,12.7633],"to":[8.96,7.21,13.6367],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"south":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"up":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"down":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"east":{"texture":"#all","uv":[4.48,0.2,4.13,2.5168]},"west":{"texture":"#all","uv":[4.13,0.2,4.48,2.5168]}},"rotation":{"origin":[8,5.4,13.2],"axis":"x","angle":22.5,"rescale":false}},{"name":"rear notch ear","from":[6.8225,10.3775,11.8533],"to":[7.2575,11.4725,12.4133],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"rear notch ear","from":[8.7425,10.3775,11.8533],"to":[9.1775,11.4725,12.4133],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"notch bridge","from":[6.8938,10.2325,11.84],"to":[9.1062,10.4875,12.4267],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"south":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"up":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"down":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.5264]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.5264]}}},{"name":"rear dovetail","from":[7.55,8.9,11.83],"to":[8.45,10.26,12.4367],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.2624]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]}}},{"name":"front blade","from":[7.865,10.005,1.3067],"to":[8.135,11.045,1.76],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.5312]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]}}},{"name":"front bead","from":[7.8425,11.01,1.3133],"to":[8.1575,11.14,1.7533],"faces":{"north":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"south":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"up":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"down":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"east":{"texture":"#all","uv":[0.48,8.2,0.13,8.52]},"west":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]}}},{"name":"front saddle","from":[7.73,8.9,1.27],"to":[8.27,10.345,1.7967],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,1.352]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]}}},{"name":"grip panel","from":[6.915,3.76,12.06],"to":[7.265,6.7,13.34],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[7.09,5.23,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip panel","from":[8.735,3.76,12.06],"to":[9.085,6.7,13.34],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[8.91,5.23,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip pin","from":[6.82,5.405,12.52],"to":[6.94,5.695,12.7333],"faces":{"north":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"grip pin","from":[9.06,5.405,12.52],"to":[9.18,5.695,12.7333],"faces":{"north":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]}}}],"ambientocclusion":false}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/load.json b/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/load.json
+new file mode 100644
+index 0000000..366610c
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/armory/the_first_curse/load.json
+@@ -0,0 +1 @@
++{"textures":{"all":"destiny2mc:item/the_first_curse","particle":"destiny2mc:item/the_first_curse","detail":"destiny2mc:item/the_first_curse_finish"},"elements":[{"name":"cylinder body","from":[6.33,7.43,7.7333],"to":[9.67,9.63,11.0667],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"south":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"up":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"down":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"east":{"texture":"#detail","uv":[15.8,6.09,0.2,7.9]},"west":{"texture":"#detail","uv":[0.2,6.09,15.8,7.9]}}},{"name":"cylinder flats","from":[6.685,7.065,7.7667],"to":[9.315,10.015,11.0333],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"south":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"up":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"down":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"east":{"texture":"#all","uv":[9.0447,0.2,8.13,2.088]},"west":{"texture":"#all","uv":[8.13,0.2,9.0447,2.088]}}},{"name":"flutes","from":[6.235,8.45,8.36],"to":[6.365,8.85,10.44],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"flutes","from":[9.635,8.45,8.36],"to":[9.765,8.85,10.44],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"cylinder bevel","from":[6.285,8.8,7.7633],"to":[6.815,9.5,11.0367],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[6.55,9.15,9.4],"axis":"z","angle":45,"rescale":false}},{"name":"cylinder bevel","from":[9.185,8.8,7.7633],"to":[9.715,9.5,11.0367],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[9.45,9.15,9.4],"axis":"z","angle":45,"rescale":false}}],"ambientocclusion":false}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/models/item/first_and_last.json b/src/main/resources/assets/destiny2mc/models/item/first_and_last.json
+new file mode 100644
+index 0000000..f0e693d
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/item/first_and_last.json
+@@ -0,0 +1 @@
++{"credit":"Ageless Arsenals / Twin Tex Legends","ambientocclusion":false,"textures":{"lw_all":"destiny2mc:item/the_last_word","lw_detail":"destiny2mc:item/the_last_word_finish","fc_all":"destiny2mc:item/the_first_curse","fc_detail":"destiny2mc:item/the_first_curse_finish","particle":"destiny2mc:item/the_last_word"},"display":{"gui":{"rotation":[11,68,-13],"translation":[0,-0.2,0],"scale":[0.86,0.86,0.86]},"ground":{"rotation":[0,0,0],"translation":[0,3,0],"scale":[0.48,0.48,0.48]},"fixed":{"rotation":[0,90,0],"translation":[0,0,0],"scale":[0.86,0.86,0.86]},"thirdperson_righthand":{"rotation":[74,0,0],"translation":[0,1,1.8],"scale":[0.65,0.65,0.65]},"thirdperson_lefthand":{"rotation":[74,0,0],"translation":[0,1,1.8],"scale":[0.65,0.65,0.65]},"firstperson_righthand":{"rotation":[0,0,0],"translation":[0,-1,0],"scale":[0.7,0.7,0.7]},"firstperson_lefthand":{"rotation":[0,0,0],"translation":[0,-1,0],"scale":[0.7,0.7,0.7]}},"elements":[{"name":"raked grip","from":[9.335,4.175,11.8833],"to":[11.065,8.625,13.45],"faces":{"north":{"texture":"#lw_all","uv":[4.13,8.2,4.6144,11.048]},"south":{"texture":"#lw_all","uv":[4.13,8.2,4.6144,11.048]},"up":{"texture":"#lw_all","uv":[4.13,8.2,4.6144,11.048]},"down":{"texture":"#lw_all","uv":[4.13,8.2,4.6144,11.048]},"east":{"texture":"#lw_detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#lw_detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[10.2,6.4,12.6667],"axis":"x","angle":22.5,"rescale":false}},{"name":"raked grip","from":[4.935,2.375,12.6833],"to":[6.665,6.825,14.25],"faces":{"north":{"texture":"#fc_all","uv":[4.13,8.2,4.6144,11.048]},"south":{"texture":"#fc_all","uv":[4.13,8.2,4.6144,11.048]},"up":{"texture":"#fc_all","uv":[4.13,8.2,4.6144,11.048]},"down":{"texture":"#fc_all","uv":[4.13,8.2,4.6144,11.048]},"east":{"texture":"#fc_detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#fc_detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[5.8,4.6,13.4667],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip shoe","from":[9.225,4.105,12.25],"to":[11.175,4.795,13.8167],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.676,0.6416]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.676,0.6416]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.676,0.6416]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.676,0.6416]},"east":{"texture":"#lw_all","uv":[12.5687,0.2,12.13,0.6416]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.5687,0.6416]}}},{"name":"grip shoe","from":[4.825,2.305,13.05],"to":[6.775,2.995,14.6167],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.676,0.6416]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.676,0.6416]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.676,0.6416]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.676,0.6416]},"east":{"texture":"#fc_all","uv":[12.5687,0.2,12.13,0.6416]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.5687,0.6416]}}},{"name":"guard","from":[9.89,6.18,10.3333],"to":[10.51,6.62,12.2667],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.48,0.52]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.48,0.52]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.48,0.52]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.48,0.52]},"east":{"texture":"#lw_all","uv":[12.6713,0.2,12.13,0.52]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.6713,0.52]}}},{"name":"guard","from":[5.49,4.38,11.1333],"to":[6.11,4.82,13.0667],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.48,0.52]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.48,0.52]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.48,0.52]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.48,0.52]},"east":{"texture":"#fc_all","uv":[12.6713,0.2,12.13,0.52]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.6713,0.52]}}},{"name":"finger bow","from":[9.885,6.19,10.3067],"to":[10.515,7.89,10.6267],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.288]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.288]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.288]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.288]},"east":{"texture":"#lw_all","uv":[12.48,0.2,12.13,1.288]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.288]}},"rotation":{"origin":[10.2,7.04,10.4667],"axis":"x","angle":-22.5,"rescale":false}},{"name":"finger bow","from":[5.485,4.39,11.1067],"to":[6.115,6.09,11.4267],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.288]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.288]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.288]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.288]},"east":{"texture":"#fc_all","uv":[12.48,0.2,12.13,1.288]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.288]}},"rotation":{"origin":[5.8,5.24,11.2667],"axis":"x","angle":-22.5,"rescale":false}},{"name":"frame","from":[9.0,7.675,5.8],"to":[11.4,9.725,13.6667],"faces":{"north":{"texture":"#lw_all","uv":[4.13,0.2,4.802,1.512]},"south":{"texture":"#lw_all","uv":[4.13,0.2,4.802,1.512]},"up":{"texture":"#lw_all","uv":[4.13,0.2,4.802,1.512]},"down":{"texture":"#lw_all","uv":[4.13,0.2,4.802,1.512]},"east":{"texture":"#lw_all","uv":[6.3327,0.2,4.13,1.512]},"west":{"texture":"#lw_all","uv":[4.13,0.2,6.3327,1.512]}}},{"name":"frame","from":[4.6,5.875,6.6],"to":[7.0,7.925,14.4667],"faces":{"north":{"texture":"#fc_all","uv":[4.13,0.2,4.802,1.512]},"south":{"texture":"#fc_all","uv":[4.13,0.2,4.802,1.512]},"up":{"texture":"#fc_all","uv":[4.13,0.2,4.802,1.512]},"down":{"texture":"#fc_all","uv":[4.13,0.2,4.802,1.512]},"east":{"texture":"#fc_all","uv":[6.3327,0.2,4.13,1.512]},"west":{"texture":"#fc_all","uv":[4.13,0.2,6.3327,1.512]}}},{"name":"upper barrel","from":[9.185,9.115,0.4],"to":[11.215,11.165,10.9333],"faces":{"north":{"texture":"#lw_all","uv":[4.13,0.2,4.6984,1.512]},"south":{"texture":"#lw_all","uv":[4.13,0.2,4.6984,1.512]},"up":{"texture":"#lw_all","uv":[4.13,0.2,4.6984,1.512]},"down":{"texture":"#lw_all","uv":[4.13,0.2,4.6984,1.512]},"east":{"texture":"#lw_all","uv":[7.0793,0.2,4.13,1.512]},"west":{"texture":"#lw_all","uv":[4.13,0.2,7.0793,1.512]}}},{"name":"upper barrel","from":[4.785,7.315,1.2],"to":[6.815,9.365,11.7333],"faces":{"north":{"texture":"#fc_all","uv":[4.13,0.2,4.6984,1.512]},"south":{"texture":"#fc_all","uv":[4.13,0.2,4.6984,1.512]},"up":{"texture":"#fc_all","uv":[4.13,0.2,4.6984,1.512]},"down":{"texture":"#fc_all","uv":[4.13,0.2,4.6984,1.512]},"east":{"texture":"#fc_all","uv":[7.0793,0.2,4.13,1.512]},"west":{"texture":"#fc_all","uv":[4.13,0.2,7.0793,1.512]}}},{"name":"underlug","from":[9.335,8.035,0.6],"to":[11.065,9.205,7.9333],"faces":{"north":{"texture":"#lw_all","uv":[8.13,0.2,8.6144,0.9488]},"south":{"texture":"#lw_all","uv":[8.13,0.2,8.6144,0.9488]},"up":{"texture":"#lw_all","uv":[8.13,0.2,8.6144,0.9488]},"down":{"texture":"#lw_all","uv":[8.13,0.2,8.6144,0.9488]},"east":{"texture":"#lw_all","uv":[10.1833,0.2,8.13,0.9488]},"west":{"texture":"#lw_all","uv":[8.13,0.2,10.1833,0.9488]}}},{"name":"underlug","from":[4.935,6.235,1.4],"to":[6.665,7.405,8.7333],"faces":{"north":{"texture":"#fc_all","uv":[8.13,0.2,8.6144,0.9488]},"south":{"texture":"#fc_all","uv":[8.13,0.2,8.6144,0.9488]},"up":{"texture":"#fc_all","uv":[8.13,0.2,8.6144,0.9488]},"down":{"texture":"#fc_all","uv":[8.13,0.2,8.6144,0.9488]},"east":{"texture":"#fc_all","uv":[10.1833,0.2,8.13,0.9488]},"west":{"texture":"#fc_all","uv":[8.13,0.2,10.1833,0.9488]}}},{"name":"crown","from":[9.1,8.98,0.3167],"to":[11.3,11.18,1.0167],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.746,1.608]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.746,1.608]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.746,1.608]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.746,1.608]},"east":{"texture":"#lw_all","uv":[12.48,0.2,12.13,1.608]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.608]}}},{"name":"crown","from":[4.7,7.18,1.1167],"to":[6.9,9.38,1.8167],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.746,1.608]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.746,1.608]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.746,1.608]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.746,1.608]},"east":{"texture":"#fc_all","uv":[12.48,0.2,12.13,1.608]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.608]}}},{"name":"bore","from":[9.74,9.655,0.22],"to":[10.66,10.605,0.34],"faces":{"north":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.808]},"south":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.808]},"up":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.808]},"down":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.808]},"east":{"texture":"#lw_all","uv":[0.48,0.2,0.13,0.808]},"west":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.808]}}},{"name":"bore","from":[5.34,7.855,1.02],"to":[6.26,8.805,1.14],"faces":{"north":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.808]},"south":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.808]},"up":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.808]},"down":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.808]},"east":{"texture":"#fc_all","uv":[0.48,0.2,0.13,0.808]},"west":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.808]}}},{"name":"rear shoulder","from":[9.075,8.795,10.8333],"to":[11.325,10.945,14.1],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.76,1.576]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.76,1.576]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.76,1.576]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.76,1.576]},"east":{"texture":"#lw_all","uv":[13.0447,0.2,12.13,1.576]},"west":{"texture":"#lw_all","uv":[12.13,0.2,13.0447,1.576]}}},{"name":"rear shoulder","from":[4.675,6.995,11.6333],"to":[6.925,9.145,14.9],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.76,1.576]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.76,1.576]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.76,1.576]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.76,1.576]},"east":{"texture":"#fc_all","uv":[13.0447,0.2,12.13,1.576]},"west":{"texture":"#fc_all","uv":[12.13,0.2,13.0447,1.576]}}},{"name":"hammer","from":[9.8,10.51,13.05],"to":[10.6,11.49,13.8833],"faces":{"north":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.8272]},"south":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.8272]},"up":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.8272]},"down":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.8272]},"east":{"texture":"#lw_all","uv":[0.48,0.2,0.13,0.8272]},"west":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.8272]}},"rotation":{"origin":[10.2,11.0,13.4667],"axis":"x","angle":22.5,"rescale":false}},{"name":"hammer","from":[5.4,8.71,13.85],"to":[6.2,9.69,14.6833],"faces":{"north":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.8272]},"south":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.8272]},"up":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.8272]},"down":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.8272]},"east":{"texture":"#fc_all","uv":[0.48,0.2,0.13,0.8272]},"west":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.8272]}},"rotation":{"origin":[5.8,9.2,14.2667],"axis":"x","angle":22.5,"rescale":false}},{"name":"cylinder body","from":[8.53,8.33,7.7333],"to":[11.87,10.53,11.0667],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,13.0652,1.608]},"south":{"texture":"#lw_all","uv":[12.13,0.2,13.0652,1.608]},"up":{"texture":"#lw_all","uv":[12.13,0.2,13.0652,1.608]},"down":{"texture":"#lw_all","uv":[12.13,0.2,13.0652,1.608]},"east":{"texture":"#lw_detail","uv":[15.8,6.09,0.2,7.9]},"west":{"texture":"#lw_detail","uv":[0.2,6.09,15.8,7.9]}}},{"name":"cylinder body","from":[4.13,6.53,8.5333],"to":[7.47,8.73,11.8667],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,13.0652,1.608]},"south":{"texture":"#fc_all","uv":[12.13,0.2,13.0652,1.608]},"up":{"texture":"#fc_all","uv":[12.13,0.2,13.0652,1.608]},"down":{"texture":"#fc_all","uv":[12.13,0.2,13.0652,1.608]},"east":{"texture":"#fc_detail","uv":[15.8,6.09,0.2,7.9]},"west":{"texture":"#fc_detail","uv":[0.2,6.09,15.8,7.9]}}},{"name":"cylinder flats","from":[8.885,7.965,7.7667],"to":[11.515,10.915,11.0333],"faces":{"north":{"texture":"#lw_all","uv":[8.13,0.2,8.8664,2.088]},"south":{"texture":"#lw_all","uv":[8.13,0.2,8.8664,2.088]},"up":{"texture":"#lw_all","uv":[8.13,0.2,8.8664,2.088]},"down":{"texture":"#lw_all","uv":[8.13,0.2,8.8664,2.088]},"east":{"texture":"#lw_all","uv":[9.0447,0.2,8.13,2.088]},"west":{"texture":"#lw_all","uv":[8.13,0.2,9.0447,2.088]}}},{"name":"cylinder flats","from":[4.485,6.165,8.5667],"to":[7.115,9.115,11.8333],"faces":{"north":{"texture":"#fc_all","uv":[8.13,0.2,8.8664,2.088]},"south":{"texture":"#fc_all","uv":[8.13,0.2,8.8664,2.088]},"up":{"texture":"#fc_all","uv":[8.13,0.2,8.8664,2.088]},"down":{"texture":"#fc_all","uv":[8.13,0.2,8.8664,2.088]},"east":{"texture":"#fc_all","uv":[9.0447,0.2,8.13,2.088]},"west":{"texture":"#fc_all","uv":[8.13,0.2,9.0447,2.088]}}},{"name":"flutes","from":[8.435,9.35,8.36],"to":[8.565,9.75,10.44],"faces":{"north":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#lw_all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#lw_all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"flutes","from":[4.035,7.55,9.16],"to":[4.165,7.95,11.24],"faces":{"north":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#fc_all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#fc_all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"flutes","from":[11.835,9.35,8.36],"to":[11.965,9.75,10.44],"faces":{"north":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#lw_all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#lw_all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"flutes","from":[7.435,7.55,9.16],"to":[7.565,7.95,11.24],"faces":{"north":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#fc_all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#fc_all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"gold barrel rib","from":[9.305,10.91,0.2667],"to":[11.095,11.49,11.8],"faces":{"north":{"texture":"#lw_all","uv":[8.13,0.2,8.6312,0.5712]},"south":{"texture":"#lw_all","uv":[8.13,0.2,8.6312,0.5712]},"up":{"texture":"#lw_all","uv":[8.13,0.2,8.6312,0.5712]},"down":{"texture":"#lw_all","uv":[8.13,0.2,8.6312,0.5712]},"east":{"texture":"#lw_all","uv":[11.3593,0.2,8.13,0.5712]},"west":{"texture":"#lw_all","uv":[8.13,0.2,11.3593,0.5712]}}},{"name":"gold barrel rib","from":[4.905,9.11,1.0667],"to":[6.695,9.69,12.6],"faces":{"north":{"texture":"#fc_all","uv":[8.13,0.2,8.6312,0.5712]},"south":{"texture":"#fc_all","uv":[8.13,0.2,8.6312,0.5712]},"up":{"texture":"#fc_all","uv":[8.13,0.2,8.6312,0.5712]},"down":{"texture":"#fc_all","uv":[8.13,0.2,8.6312,0.5712]},"east":{"texture":"#fc_all","uv":[11.3593,0.2,8.13,0.5712]},"west":{"texture":"#fc_all","uv":[8.13,0.2,11.3593,0.5712]}}},{"name":"walnut backstrap","from":[9.24,4.49,12.7633],"to":[11.16,8.11,13.6367],"faces":{"north":{"texture":"#lw_all","uv":[4.13,0.2,4.6676,2.5168]},"south":{"texture":"#lw_all","uv":[4.13,0.2,4.6676,2.5168]},"up":{"texture":"#lw_all","uv":[4.13,0.2,4.6676,2.5168]},"down":{"texture":"#lw_all","uv":[4.13,0.2,4.6676,2.5168]},"east":{"texture":"#lw_all","uv":[4.48,0.2,4.13,2.5168]},"west":{"texture":"#lw_all","uv":[4.13,0.2,4.48,2.5168]}},"rotation":{"origin":[10.2,6.3,13.2],"axis":"x","angle":22.5,"rescale":false}},{"name":"walnut backstrap","from":[4.84,2.69,13.5633],"to":[6.76,6.31,14.4367],"faces":{"north":{"texture":"#fc_all","uv":[4.13,0.2,4.6676,2.5168]},"south":{"texture":"#fc_all","uv":[4.13,0.2,4.6676,2.5168]},"up":{"texture":"#fc_all","uv":[4.13,0.2,4.6676,2.5168]},"down":{"texture":"#fc_all","uv":[4.13,0.2,4.6676,2.5168]},"east":{"texture":"#fc_all","uv":[4.48,0.2,4.13,2.5168]},"west":{"texture":"#fc_all","uv":[4.13,0.2,4.48,2.5168]}},"rotation":{"origin":[5.8,4.5,14.0],"axis":"x","angle":22.5,"rescale":false}},{"name":"rear notch ear","from":[9.0225,11.2775,11.8533],"to":[9.4575,12.3725,12.4133],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#lw_all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"rear notch ear","from":[4.6225,9.4775,12.6533],"to":[5.0575,10.5725,13.2133],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#fc_all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"rear notch ear","from":[10.9425,11.2775,11.8533],"to":[11.3775,12.3725,12.4133],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#lw_all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"rear notch ear","from":[6.5425,9.4775,12.6533],"to":[6.9775,10.5725,13.2133],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#fc_all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"notch bridge","from":[9.0938,11.1325,11.84],"to":[11.3062,11.3875,12.4267],"faces":{"north":{"texture":"#lw_all","uv":[0.13,0.2,0.956,0.5264]},"south":{"texture":"#lw_all","uv":[0.13,0.2,0.956,0.5264]},"up":{"texture":"#lw_all","uv":[0.13,0.2,0.956,0.5264]},"down":{"texture":"#lw_all","uv":[0.13,0.2,0.956,0.5264]},"east":{"texture":"#lw_all","uv":[0.48,0.2,0.13,0.5264]},"west":{"texture":"#lw_all","uv":[0.13,0.2,0.48,0.5264]}}},{"name":"notch bridge","from":[4.6938,9.3325,12.64],"to":[6.9062,9.5875,13.2267],"faces":{"north":{"texture":"#fc_all","uv":[0.13,0.2,0.956,0.5264]},"south":{"texture":"#fc_all","uv":[0.13,0.2,0.956,0.5264]},"up":{"texture":"#fc_all","uv":[0.13,0.2,0.956,0.5264]},"down":{"texture":"#fc_all","uv":[0.13,0.2,0.956,0.5264]},"east":{"texture":"#fc_all","uv":[0.48,0.2,0.13,0.5264]},"west":{"texture":"#fc_all","uv":[0.13,0.2,0.48,0.5264]}}},{"name":"rear dovetail","from":[9.75,9.8,11.83],"to":[10.65,11.16,12.4367],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.2624]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.2624]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.2624]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.2624]},"east":{"texture":"#lw_all","uv":[12.48,0.2,12.13,1.2624]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.2624]}}},{"name":"rear dovetail","from":[5.35,8.0,12.63],"to":[6.25,9.36,13.2367],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.2624]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.2624]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.2624]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.2624]},"east":{"texture":"#fc_all","uv":[12.48,0.2,12.13,1.2624]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.2624]}}},{"name":"front blade","from":[10.065,10.905,1.3067],"to":[10.335,11.945,1.76],"faces":{"north":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.5312]},"south":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.5312]},"up":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.5312]},"down":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.5312]},"east":{"texture":"#lw_all","uv":[12.48,0.2,12.13,1.5312]},"west":{"texture":"#lw_all","uv":[12.13,0.2,12.48,1.5312]}}},{"name":"front blade","from":[5.665,9.105,2.1067],"to":[5.935,10.145,2.56],"faces":{"north":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.5312]},"south":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.5312]},"up":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.5312]},"down":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.5312]},"east":{"texture":"#fc_all","uv":[12.48,0.2,12.13,1.5312]},"west":{"texture":"#fc_all","uv":[12.13,0.2,12.48,1.5312]}}},{"name":"front bead","from":[10.0425,11.91,1.3133],"to":[10.3575,12.04,1.7533],"faces":{"north":{"texture":"#lw_all","uv":[0.13,8.2,0.48,8.52]},"south":{"texture":"#lw_all","uv":[0.13,8.2,0.48,8.52]},"up":{"texture":"#lw_all","uv":[0.13,8.2,0.48,8.52]},"down":{"texture":"#lw_all","uv":[0.13,8.2,0.48,8.52]},"east":{"texture":"#lw_all","uv":[0.48,8.2,0.13,8.52]},"west":{"texture":"#lw_all","uv":[0.13,8.2,0.48,8.52]}}},{"name":"front bead","from":[5.6425,10.11,2.1133],"to":[5.9575,10.24,2.5533],"faces":{"north":{"texture":"#fc_all","uv":[0.13,8.2,0.48,8.52]},"south":{"texture":"#fc_all","uv":[0.13,8.2,0.48,8.52]},"up":{"texture":"#fc_all","uv":[0.13,8.2,0.48,8.52]},"down":{"texture":"#fc_all","uv":[0.13,8.2,0.48,8.52]},"east":{"texture":"#fc_all","uv":[0.48,8.2,0.13,8.52]},"west":{"texture":"#fc_all","uv":[0.13,8.2,0.48,8.52]}}},{"name":"front saddle","from":[9.93,9.8,1.27],"to":[10.47,11.245,1.7967],"faces":{"north":{"texture":"#lw_all","uv":[0.13,0.2,0.48,1.352]},"south":{"texture":"#lw_all","uv":[0.13,0.2,0.48,1.352]},"up":{"texture":"#lw_all","uv":[0.13,0.2,0.48,1.352]},"down":{"texture":"#lw_all","uv":[0.13,0.2,0.48,1.352]},"east":{"texture":"#lw_all","uv":[0.48,0.2,0.13,1.352]},"west":{"texture":"#lw_all","uv":[0.13,0.2,0.48,1.352]}}},{"name":"front saddle","from":[5.53,8.0,2.07],"to":[6.07,9.445,2.5967],"faces":{"north":{"texture":"#fc_all","uv":[0.13,0.2,0.48,1.352]},"south":{"texture":"#fc_all","uv":[0.13,0.2,0.48,1.352]},"up":{"texture":"#fc_all","uv":[0.13,0.2,0.48,1.352]},"down":{"texture":"#fc_all","uv":[0.13,0.2,0.48,1.352]},"east":{"texture":"#fc_all","uv":[0.48,0.2,0.13,1.352]},"west":{"texture":"#fc_all","uv":[0.13,0.2,0.48,1.352]}}},{"name":"grip panel","from":[9.115,4.66,12.06],"to":[9.465,7.6,13.34],"faces":{"north":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#lw_detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#lw_detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[9.29,6.13,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip panel","from":[4.715,2.86,12.86],"to":[5.065,5.8,14.14],"faces":{"north":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#fc_detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#fc_detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[4.89,4.33,13.5],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip panel","from":[10.935,4.66,12.06],"to":[11.285,7.6,13.34],"faces":{"north":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#lw_all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#lw_detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#lw_detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[11.11,6.13,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip panel","from":[6.535,2.86,12.86],"to":[6.885,5.8,14.14],"faces":{"north":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#fc_all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#fc_detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#fc_detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[6.71,4.33,13.5],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip pin","from":[9.02,6.305,12.52],"to":[9.14,6.595,12.7333],"faces":{"north":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#lw_all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"grip pin","from":[4.62,4.505,13.32],"to":[4.74,4.795,13.5333],"faces":{"north":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#fc_all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"grip pin","from":[11.26,6.305,12.52],"to":[11.38,6.595,12.7333],"faces":{"north":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#lw_all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#lw_all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"grip pin","from":[6.86,4.505,13.32],"to":[6.98,4.795,13.5333],"faces":{"north":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#fc_all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#fc_all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"cylinder bevel","from":[8.485,9.7,7.7633],"to":[9.015,10.4,11.0367],"faces":{"north":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#lw_all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#lw_all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[8.75,10.05,9.4],"axis":"z","angle":45,"rescale":false}},{"name":"cylinder bevel","from":[4.085,7.9,8.5633],"to":[4.615,8.6,11.8367],"faces":{"north":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#fc_all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#fc_all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[4.35,8.25,10.2],"axis":"z","angle":45,"rescale":false}},{"name":"cylinder bevel","from":[11.385,9.7,7.7633],"to":[11.915,10.4,11.0367],"faces":{"north":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#lw_all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#lw_all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#lw_all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[11.65,10.05,9.4],"axis":"z","angle":45,"rescale":false}},{"name":"cylinder bevel","from":[6.985,7.9,8.5633],"to":[7.515,8.6,11.8367],"faces":{"north":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#fc_all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#fc_all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#fc_all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[7.25,8.25,10.2],"axis":"z","angle":45,"rescale":false}}]}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/models/item/the_first_curse.json b/src/main/resources/assets/destiny2mc/models/item/the_first_curse.json
+new file mode 100644
+index 0000000..da4c7a9
+--- /dev/null
++++ b/src/main/resources/assets/destiny2mc/models/item/the_first_curse.json
+@@ -0,0 +1 @@
++{"credit":"Ageless Arsenals / Armory sculpt","ambientocclusion":false,"textures":{"all":"destiny2mc:item/the_first_curse","particle":"destiny2mc:item/the_first_curse","detail":"destiny2mc:item/the_first_curse_finish"},"display":{"gui":{"rotation":[11,68,-13],"translation":[0,-0.2,0],"scale":[0.86,0.86,0.86]},"ground":{"rotation":[0,0,0],"translation":[0,3,0],"scale":[0.48,0.48,0.48]},"fixed":{"rotation":[0,90,0],"translation":[0,0,0],"scale":[0.86,0.86,0.86]},"thirdperson_righthand":{"rotation":[74,0,0],"translation":[0,1,1.8],"scale":[0.65,0.65,0.65]},"thirdperson_lefthand":{"rotation":[74,0,0],"translation":[0,1,1.8],"scale":[0.65,0.65,0.65]},"firstperson_righthand":{"rotation":[0,0,0],"translation":[0,-1,0],"scale":[0.7,0.7,0.7]},"firstperson_lefthand":{"rotation":[0,0,0],"translation":[0,-1,0],"scale":[0.7,0.7,0.7]}},"elements":[{"name":"raked grip","from":[7.135,3.275,11.8833],"to":[8.865,7.725,13.45],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"south":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"up":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"down":{"texture":"#all","uv":[4.13,8.2,4.6144,11.048]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[8,5.5,12.6667],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip shoe","from":[7.025,3.205,12.25],"to":[8.975,3.895,13.8167],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"south":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"up":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"down":{"texture":"#all","uv":[12.13,0.2,12.676,0.6416]},"east":{"texture":"#all","uv":[12.5687,0.2,12.13,0.6416]},"west":{"texture":"#all","uv":[12.13,0.2,12.5687,0.6416]}}},{"name":"guard","from":[7.69,5.28,10.3333],"to":[8.31,5.72,12.2667],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,0.52]},"east":{"texture":"#all","uv":[12.6713,0.2,12.13,0.52]},"west":{"texture":"#all","uv":[12.13,0.2,12.6713,0.52]}}},{"name":"finger bow","from":[7.685,5.29,10.3067],"to":[8.315,6.99,10.6267],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.288]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.288]}},"rotation":{"origin":[8,6.14,10.4667],"axis":"x","angle":-22.5,"rescale":false}},{"name":"frame","from":[6.8,6.775,5.8],"to":[9.2,8.825,13.6667],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"south":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"up":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"down":{"texture":"#all","uv":[4.13,0.2,4.802,1.512]},"east":{"texture":"#all","uv":[6.3327,0.2,4.13,1.512]},"west":{"texture":"#all","uv":[4.13,0.2,6.3327,1.512]}}},{"name":"upper barrel","from":[6.985,8.215,0.4],"to":[9.015,10.265,10.9333],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"south":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"up":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"down":{"texture":"#all","uv":[4.13,0.2,4.6984,1.512]},"east":{"texture":"#all","uv":[7.0793,0.2,4.13,1.512]},"west":{"texture":"#all","uv":[4.13,0.2,7.0793,1.512]}}},{"name":"underlug","from":[7.135,7.135,0.6],"to":[8.865,8.305,7.9333],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"south":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"up":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"down":{"texture":"#all","uv":[8.13,0.2,8.6144,0.9488]},"east":{"texture":"#all","uv":[10.1833,0.2,8.13,0.9488]},"west":{"texture":"#all","uv":[8.13,0.2,10.1833,0.9488]}}},{"name":"crown","from":[6.9,8.08,0.3167],"to":[9.1,10.28,1.0167],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"south":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"up":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"down":{"texture":"#all","uv":[12.13,0.2,12.746,1.608]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.608]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.608]}}},{"name":"bore","from":[7.54,8.755,0.22],"to":[8.46,9.705,0.34],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.808]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.808]}}},{"name":"rear shoulder","from":[6.875,7.895,10.8333],"to":[9.125,10.045,14.1],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"south":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"up":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"down":{"texture":"#all","uv":[12.13,0.2,12.76,1.576]},"east":{"texture":"#all","uv":[13.0447,0.2,12.13,1.576]},"west":{"texture":"#all","uv":[12.13,0.2,13.0447,1.576]}}},{"name":"hammer","from":[7.6,9.61,13.05],"to":[8.4,10.59,13.8833],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.8272]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.8272]}},"rotation":{"origin":[8,10.1,13.4667],"axis":"x","angle":22.5,"rescale":false}},{"name":"cylinder body","from":[6.33,7.43,7.7333],"to":[9.67,9.63,11.0667],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"south":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"up":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"down":{"texture":"#all","uv":[12.13,0.2,13.0652,1.608]},"east":{"texture":"#detail","uv":[15.8,6.09,0.2,7.9]},"west":{"texture":"#detail","uv":[0.2,6.09,15.8,7.9]}}},{"name":"cylinder flats","from":[6.685,7.065,7.7667],"to":[9.315,10.015,11.0333],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"south":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"up":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"down":{"texture":"#all","uv":[8.13,0.2,8.8664,2.088]},"east":{"texture":"#all","uv":[9.0447,0.2,8.13,2.088]},"west":{"texture":"#all","uv":[8.13,0.2,9.0447,2.088]}}},{"name":"flutes","from":[6.235,8.45,8.36],"to":[6.365,8.85,10.44],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"flutes","from":[9.635,8.45,8.36],"to":[9.765,8.85,10.44],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,0.52]},"east":{"texture":"#all","uv":[0.7124,0.2,0.13,0.52]},"west":{"texture":"#all","uv":[0.13,0.2,0.7124,0.52]}}},{"name":"gold barrel rib","from":[7.105,10.01,0.2667],"to":[8.895,10.59,11.8],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"south":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"up":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"down":{"texture":"#all","uv":[8.13,0.2,8.6312,0.5712]},"east":{"texture":"#all","uv":[11.3593,0.2,8.13,0.5712]},"west":{"texture":"#all","uv":[8.13,0.2,11.3593,0.5712]}}},{"name":"walnut backstrap","from":[7.04,3.59,12.7633],"to":[8.96,7.21,13.6367],"faces":{"north":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"south":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"up":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"down":{"texture":"#all","uv":[4.13,0.2,4.6676,2.5168]},"east":{"texture":"#all","uv":[4.48,0.2,4.13,2.5168]},"west":{"texture":"#all","uv":[4.13,0.2,4.48,2.5168]}},"rotation":{"origin":[8,5.4,13.2],"axis":"x","angle":22.5,"rescale":false}},{"name":"rear notch ear","from":[6.8225,10.3775,11.8533],"to":[7.2575,11.4725,12.4133],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"rear notch ear","from":[8.7425,10.3775,11.8533],"to":[9.1775,11.4725,12.4133],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.6016]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.6016]}}},{"name":"notch bridge","from":[6.8938,10.2325,11.84],"to":[9.1062,10.4875,12.4267],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"south":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"up":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"down":{"texture":"#all","uv":[0.13,0.2,0.956,0.5264]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,0.5264]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,0.5264]}}},{"name":"rear dovetail","from":[7.55,8.9,11.83],"to":[8.45,10.26,12.4367],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.2624]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.2624]}}},{"name":"front blade","from":[7.865,10.005,1.3067],"to":[8.135,11.045,1.76],"faces":{"north":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"south":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"up":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"down":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]},"east":{"texture":"#all","uv":[12.48,0.2,12.13,1.5312]},"west":{"texture":"#all","uv":[12.13,0.2,12.48,1.5312]}}},{"name":"front bead","from":[7.8425,11.01,1.3133],"to":[8.1575,11.14,1.7533],"faces":{"north":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"south":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"up":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"down":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]},"east":{"texture":"#all","uv":[0.48,8.2,0.13,8.52]},"west":{"texture":"#all","uv":[0.13,8.2,0.48,8.52]}}},{"name":"front saddle","from":[7.73,8.9,1.27],"to":[8.27,10.345,1.7967],"faces":{"north":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"south":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"up":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"down":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]},"east":{"texture":"#all","uv":[0.48,0.2,0.13,1.352]},"west":{"texture":"#all","uv":[0.13,0.2,0.48,1.352]}}},{"name":"grip panel","from":[6.915,3.76,12.06],"to":[7.265,6.7,13.34],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[7.09,5.23,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip panel","from":[8.735,3.76,12.06],"to":[9.085,6.7,13.34],"faces":{"north":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"south":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"up":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"down":{"texture":"#all","uv":[4.13,8.2,4.48,10.0816]},"east":{"texture":"#detail","uv":[15.8,10.09,0.2,11.9]},"west":{"texture":"#detail","uv":[0.2,10.09,15.8,11.9]}},"rotation":{"origin":[8.91,5.23,12.7],"axis":"x","angle":22.5,"rescale":false}},{"name":"grip pin","from":[6.82,5.405,12.52],"to":[6.94,5.695,12.7333],"faces":{"north":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"grip pin","from":[9.06,5.405,12.52],"to":[9.18,5.695,12.7333],"faces":{"north":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"south":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"up":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"down":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]},"east":{"texture":"#all","uv":[12.48,8.2,12.13,8.52]},"west":{"texture":"#all","uv":[12.13,8.2,12.48,8.52]}}},{"name":"cylinder bevel","from":[6.285,8.8,7.7633],"to":[6.815,9.5,11.0367],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[6.55,9.15,9.4],"axis":"z","angle":45,"rescale":false}},{"name":"cylinder bevel","from":[9.185,8.8,7.7633],"to":[9.715,9.5,11.0367],"faces":{"north":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"south":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"up":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"down":{"texture":"#all","uv":[8.13,0.2,8.48,0.648]},"east":{"texture":"#all","uv":[9.0465,0.2,8.13,0.648]},"west":{"texture":"#all","uv":[8.13,0.2,9.0465,0.648]}},"rotation":{"origin":[9.45,9.15,9.4],"axis":"z","angle":45,"rescale":false}}]}
+\ No newline at end of file
+diff --git a/src/main/resources/assets/destiny2mc/textures/item/the_first_curse.png b/src/main/resources/assets/destiny2mc/textures/item/the_first_curse.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..582676e2d5c87ad691ad9ed070e740fa496295a9
+GIT binary patch
+literal 4204
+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
+C;69`P
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/main/resources/assets/destiny2mc/textures/item/the_first_curse_finish.png b/src/main/resources/assets/destiny2mc/textures/item/the_first_curse_finish.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..9004f7d5df18de0708b0000262ede1716696aae1
+GIT binary patch
+literal 1985
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/src/main/resources/data/destiny2mc/armory_manifest.json b/src/main/resources/data/destiny2mc/armory_manifest.json
+index d4d2ce3..9619509 100644
+--- a/src/main/resources/data/destiny2mc/armory_manifest.json
++++ b/src/main/resources/data/destiny2mc/armory_manifest.json
+@@ -451,6 +451,56 @@
+       "ads_spread": 0.1,
+       "trait": "Legacy PR-55",
+       "description": "Delivers a tightly spaced, three-round Solar burst."
++    },
++    {
++      "id": "the_first_curse",
++      "name": "The First Curse",
++      "frame": "Exotic Kinetic Precision Hand Cannon",
++      "archetype": 1,
++      "element": 0,
++      "exotic": true,
++      "special": false,
++      "magazine": 8,
++      "reload": 34,
++      "damage": 8.6,
++      "precision": 1.75,
++      "range": 74,
++      "zoom": 0.72,
++      "kick": 3.4,
++      "automatic": false,
++      "rpm": 120,
++      "cadence": 10,
++      "burst": 1,
++      "pellets": 1,
++      "hip_spread": 1.45,
++      "ads_spread": 0.015,
++      "trait": "Dead Eye & The First Curse",
++      "description": "Aiming grants pinpoint accuracy, range & precision damage. First precision kill refills the cylinder and empowers the gun until reload."
++    },
++    {
++      "id": "first_and_last",
++      "name": "The Last Word & The First Curse",
++      "frame": "Exotic Dual Tex Mechanica Hand Cannons",
++      "archetype": 1,
++      "element": 0,
++      "exotic": true,
++      "special": false,
++      "magazine": 16,
++      "reload": 40,
++      "damage": 7.4,
++      "precision": 1.7,
++      "range": 68,
++      "zoom": 0.78,
++      "kick": 2.9,
++      "automatic": true,
++      "rpm": 200,
++      "cadence": 6,
++      "burst": 1,
++      "pellets": 1,
++      "hip_spread": 0.52,
++      "ads_spread": 0.025,
++      "trait": "Twin Tex Legends",
++      "description": "Alternates between The Last Word (hip fan-fire) and The First Curse (aimed precision). Precision kills refill and empower both cylinders."
+     }
+   ]
+ }
+diff --git a/src/main/resources/data/destiny2mc/recipe/first_and_last.json b/src/main/resources/data/destiny2mc/recipe/first_and_last.json
+new file mode 100644
+index 0000000..3d6e74d
+--- /dev/null
++++ b/src/main/resources/data/destiny2mc/recipe/first_and_last.json
+@@ -0,0 +1,13 @@
++{
++  "type": "minecraft:crafting_shapeless",
++  "category": "equipment",
++  "ingredients": [
++    { "item": "destiny2mc:the_last_word" },
++    { "item": "destiny2mc:the_first_curse" },
++    { "item": "destiny2mc:plundered_ether_alloy" }
++  ],
++  "result": {
++    "id": "destiny2mc:first_and_last",
++    "count": 1
++  }
++}
+diff --git a/src/main/resources/data/destiny2mc/recipe/gunsmith/first_and_last.json b/src/main/resources/data/destiny2mc/recipe/gunsmith/first_and_last.json
+new file mode 100644
+index 0000000..5fab46b
+--- /dev/null
++++ b/src/main/resources/data/destiny2mc/recipe/gunsmith/first_and_last.json
+@@ -0,0 +1,9 @@
++{
++  "type": "destiny2mc:gunsmith",
++  "result": "destiny2mc:first_and_last",
++  "costs": [
++    { "item": "destiny2mc:the_last_word", "count": 1 },
++    { "item": "destiny2mc:the_first_curse", "count": 1 },
++    { "item": "destiny2mc:plundered_ether_alloy", "count": 2 }
++  ]
++}
+diff --git a/src/main/resources/data/destiny2mc/recipe/gunsmith/the_first_curse.json b/src/main/resources/data/destiny2mc/recipe/gunsmith/the_first_curse.json
+new file mode 100644
+index 0000000..0380982
+--- /dev/null
++++ b/src/main/resources/data/destiny2mc/recipe/gunsmith/the_first_curse.json
+@@ -0,0 +1,9 @@
++{
++  "type": "destiny2mc:gunsmith",
++  "result": "destiny2mc:the_first_curse",
++  "costs": [
++    { "item": "minecraft:iron_ingot", "count": 12 },
++    { "item": "minecraft:quartz", "count": 10 },
++    { "item": "destiny2mc:plundered_ether_alloy", "count": 4 }
++  ]
++}
+diff --git a/src/main/resources/data/destiny2mc/recipe/the_first_curse.json b/src/main/resources/data/destiny2mc/recipe/the_first_curse.json
+new file mode 100644
+index 0000000..ddf9b73
+--- /dev/null
++++ b/src/main/resources/data/destiny2mc/recipe/the_first_curse.json
+@@ -0,0 +1,19 @@
++{
++  "type": "minecraft:crafting_shaped",
++  "category": "equipment",
++  "pattern": [
++    "QIQ",
++    "ILI",
++    " A "
++  ],
++  "key": {
++    "Q": { "item": "minecraft:quartz" },
++    "I": { "item": "minecraft:iron_ingot" },
++    "L": { "item": "destiny2mc:the_last_word" },
++    "A": { "item": "destiny2mc:plundered_ether_alloy" }
++  },
++  "result": {
++    "id": "destiny2mc:the_first_curse",
++    "count": 1
++  }
++}
+diff --git a/src/main/resources/data/destiny2mc/weapon_programs/first_and_last.json b/src/main/resources/data/destiny2mc/weapon_programs/first_and_last.json
+new file mode 100644
+index 0000000..7fc7ab8
+--- /dev/null
++++ b/src/main/resources/data/destiny2mc/weapon_programs/first_and_last.json
+@@ -0,0 +1,8 @@
++{
++  "version": 1,
++  "trigger": "automatic",
++  "delivery": "ray",
++  "fx": "kinetic",
++  "cooldown": 6,
++  "on_hit": "refund"
++}
+diff --git a/src/main/resources/data/destiny2mc/weapon_programs/the_first_curse.json b/src/main/resources/data/destiny2mc/weapon_programs/the_first_curse.json
+new file mode 100644
+index 0000000..37359a5
+--- /dev/null
++++ b/src/main/resources/data/destiny2mc/weapon_programs/the_first_curse.json
+@@ -0,0 +1,8 @@
++{
++  "version": 1,
++  "trigger": "press",
++  "delivery": "ray",
++  "fx": "kinetic",
++  "cooldown": 10,
++  "on_hit": "precision_stack"
++}
+-- 
+2.39.5
+

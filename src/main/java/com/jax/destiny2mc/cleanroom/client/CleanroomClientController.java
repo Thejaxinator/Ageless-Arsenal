@@ -85,6 +85,9 @@ public final class CleanroomClientController {
     private static boolean chargeCuePlaying = false;
     private static float spoolProgress = 0.0f;
     private static boolean continuousBeamActive = false;
+    private static long nextTennoAltWallMs = 0L;
+    private static boolean tennoAltDryLatched = false;
+    private static int dualMuzzleToggle = -1;
 
     private static int pendingVisualPulses = 0;
     private static long nextVisualPulseWallMs = 0L;
@@ -150,6 +153,10 @@ public final class CleanroomClientController {
 
     public static boolean isContinuousBeamActive() {
         return continuousBeamActive;
+    }
+
+    public static int dualMuzzleSide() {
+        return dualMuzzleToggle;
     }
 
     public static float reloadNormalized(long nowWallMs) {
@@ -377,16 +384,49 @@ public final class CleanroomClientController {
 
     private static void handleTennoAltFireKey(Minecraft mc, LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
         if (!(held.getItem() instanceof TennoGunItem tenno) || !tenno.profile().alternate()) {
+            tennoAltDryLatched = false;
             return;
         }
+        var spec = tenno.profile();
+        var stats = com.jax.destiny2mc.tenno.TennoGunStats.of(player, held);
         for (var km : mc.options.keyMappings) {
-            if ("key.destiny2mc.tenno_alt".equals(km.getName()) && km.consumeClick()) {
-                if (!reloadingClient && nowMs >= drawReadyAtMs) {
+            if (!"key.destiny2mc.tenno_alt".equals(km.getName())) {
+                continue;
+            }
+            boolean altDown = km.isDown();
+            boolean altEdge = km.consumeClick();
+            if (!altDown) {
+                tennoAltDryLatched = false;
+            }
+            if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || nowMs < nextTennoAltWallMs) {
+                return;
+            }
+            if (spec.family == com.jax.destiny2mc.tenno.TennoGunSpec.Family.CEDO) {
+                // Cedo Glaive: press/hold fires once per cooldown (2.5s base, scaled by rateFactor), costs ZERO ammo!
+                if (altEdge || altDown) {
+                    long cdMs = Math.max(800L, stats.shotTicks(50) * 50L);
+                    nextTennoAltWallMs = nowMs + cdMs;
                     PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
                     triggerClientShotVisualsAndSpline(player, held, profile);
                 }
-                break;
+            } else if (spec.family == com.jax.destiny2mc.tenno.TennoGunSpec.Family.BUBONICO) {
+                // Bubonico Shotgun: full-auto while [G] is held, consumes 9 battery rounds per salvo!
+                if (altDown || altEdge) {
+                    GunStateComponent gs = GunStateAccess.getOrInit(held, player);
+                    if (!player.isCreative() && gs.magazineAmmo() < 9) {
+                        if (!tennoAltDryLatched) {
+                            tennoAltDryLatched = true;
+                            CleanroomSoundEngine.playDryFireOnce(player);
+                        }
+                        return;
+                    }
+                    long intervalMs = Math.max(150L, stats.shotTicks(5) * 50L);
+                    nextTennoAltWallMs = nowMs + intervalMs;
+                    PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
+                    triggerClientShotVisualsAndSpline(player, held, profile);
+                }
             }
+            return;
         }
     }
 
@@ -399,9 +439,23 @@ public final class CleanroomClientController {
                 && (profile.bolt() == BoltMechanism.OPEN_BOLT || gs.chambered())) {
             return;
         }
-        if (!profile.infiniteReserve() && !player.isCreative() && gs.reserveAmmo() <= 0) {
-            CleanroomSoundEngine.playDryFireOnce(player);
-            return;
+        if (!profile.infiniteReserve() && !player.isCreative()) {
+            int availRes = held.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dg
+                    ? com.jax.destiny2mc.weapon.GunDataHelper.getReserve(held, dg.spec)
+                    : gs.reserveAmmo();
+            boolean hasMatchingBrick = false;
+            if (availRes <= 0 && held.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dg) {
+                boolean heavy = com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver.of(dg.spec) == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.HEAVY;
+                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                    ItemStack inv = player.getInventory().getItem(i);
+                    if (heavy && inv.getItem() instanceof com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoItem) { hasMatchingBrick = true; break; }
+                    if (!heavy && inv.getItem() instanceof com.jax.destiny2mc.item.SpecialAmmoItem) { hasMatchingBrick = true; break; }
+                }
+            }
+            if (availRes <= 0 && !hasMatchingBrick) {
+                CleanroomSoundEngine.playDryFireOnce(player);
+                return;
+            }
         }
         boolean empty = gs.magazineAmmo() <= 0 && (profile.bolt() == BoltMechanism.OPEN_BOLT || !gs.chambered());
         reloadingClient = true;
@@ -557,6 +611,9 @@ public final class CleanroomClientController {
             ClientWeaponState.recoil = Math.max(ClientWeaponState.recoil, 0.14f);
             ClientWeaponState.muzzleFlashTicks = 2;
             return;
+        }
+        if (profile.dualWield()) {
+            dualMuzzleToggle = -dualMuzzleToggle;
         }
         WeaponSwayController.onShotFired();
         CleanroomSoundEngine.playFirstPersonFire(player, profile, smoothedAimProgress);

@@ -1,5 +1,8 @@
 package com.jax.destiny2mc.cleanroom.state;
 
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTier;
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver;
+import com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoSystem;
 import com.jax.destiny2mc.cleanroom.api.WeaponCombatHook;
 import com.jax.destiny2mc.cleanroom.ballistics.CleanroomBallistics;
 import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
@@ -122,6 +125,11 @@ public final class CleanroomServerEngine {
         if (stack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get()) == null) {
             GunStateAccess.updateHeld(player, stack, prev -> current);
         }
+        if (stack.getItem() instanceof DestinyGunItem dg
+                && AmmoTierResolver.of(dg.spec) == AmmoTier.HEAVY
+                && stack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.HEAVY_AMMO.get()) == null) {
+            HeavyAmmoSystem.updateHeldHeavy(player, stack, dg.spec, AmmoTierResolver.defaultHeavyReserve(dg.spec));
+        }
         if (profile.feed() == FeedMechanism.CAPACITOR && current.magazineAmmo() < profile.magazineCapacity()) {
             long gameTick = level.getGameTime();
             long delayTicks = Math.max(2L, profile.capacitorDelayMs() / 50L);
@@ -227,7 +235,17 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        if (!profile.infiniteReserve() && !player.isCreative() && gs.reserveAmmo() <= 0) {
+        AmmoTier tier = AmmoTierResolver.of(held);
+        if (tier == AmmoTier.HEAVY && !player.isCreative() && held.getItem() instanceof DestinyGunItem dg) {
+            int heavyRes = HeavyAmmoSystem.getReserve(held, dg.spec);
+            if (heavyRes <= 0) {
+                int gained = HeavyAmmoSystem.consumeBrickFromInventory(player, dg.spec);
+                if (gained <= 0) {
+                    return;
+                }
+                HeavyAmmoSystem.updateHeldHeavy(player, held, dg.spec, gained);
+            }
+        } else if (tier == AmmoTier.SPECIAL && !profile.infiniteReserve() && !player.isCreative() && gs.reserveAmmo() <= 0) {
             int brickRounds = (held.getItem() instanceof DestinyGunItem dg)
                     ? FrontierAmmo.consume(player, dg.spec)
                     : 0;
@@ -560,10 +578,23 @@ public final class CleanroomServerEngine {
         if (needed <= 0 && (profile.bolt() == BoltMechanism.OPEN_BOLT || gs.chambered())) {
             return;
         }
-        if (profile.infiniteReserve() || player.isCreative()) {
+        AmmoTier tier = AmmoTierResolver.of(held);
+        if (tier == AmmoTier.PRIMARY || profile.infiniteReserve() || player.isCreative()) {
             boolean chamber = profile.bolt() != BoltMechanism.OPEN_BOLT;
             GunStateAccess.updateHeld(player, held, prev ->
                     prev.withAmmoAndReload(maxMag, prev.reserveAmmo(), chamber, prev.reloadEndGameTick(), prev.reloadDurationTicks()));
+        } else if (tier == AmmoTier.HEAVY && held.getItem() instanceof DestinyGunItem dg) {
+            int available = Math.max(0, HeavyAmmoSystem.getReserve(held, dg.spec));
+            if (available < needed) {
+                available += HeavyAmmoSystem.consumeBrickFromInventory(player, dg.spec);
+            }
+            int loaded = Math.min(needed, available);
+            int nextMag = gs.magazineAmmo() + loaded;
+            int nextHeavyRes = Math.max(0, available - loaded);
+            boolean chamber = profile.bolt() != BoltMechanism.OPEN_BOLT && nextMag > 0;
+            HeavyAmmoSystem.updateHeldHeavy(player, held, dg.spec, nextHeavyRes);
+            GunStateAccess.updateHeld(player, held, prev ->
+                    prev.withAmmoAndReload(nextMag, prev.reserveAmmo(), chamber, prev.reloadEndGameTick(), prev.reloadDurationTicks()));
         } else {
             int available = Math.max(0, gs.reserveAmmo());
             if (available < needed && held.getItem() instanceof DestinyGunItem dg) {

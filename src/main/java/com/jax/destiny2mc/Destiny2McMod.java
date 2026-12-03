@@ -1,5 +1,6 @@
 package com.jax.destiny2mc;
 
+import com.jax.destiny2mc.cleanroom.arsenal.ArsenalCombatHook;
 import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
 import com.jax.destiny2mc.client.ClientForgeEvents;
 import com.jax.destiny2mc.client.ClientModEvents;
@@ -18,6 +19,7 @@ public class Destiny2McMod {
         ModRegistries.ENTITIES.register(iEventBus);
         ModRegistries.TABS.register(iEventBus);
         CleanroomRegistries.register(iEventBus);
+        ArsenalCombatHook.install();
         iEventBus.register(ModBusEvents.class);
         NeoForge.EVENT_BUS.register(CommonForgeEvents.class);
 

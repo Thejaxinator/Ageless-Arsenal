@@ -78,13 +78,7 @@ public class DestinyHudRenderer {
     }
 
     private static boolean isHeavyWeapon(WeaponSpec spec) {
-        return spec.archetype == 7
-                || spec.id.equals("whisper_of_the_worm")
-                || spec.id.equals("darci")
-                || spec.id.equals("sleeper_simulant")
-                || spec.id.equals("taipan_4fr")
-                || spec.id.equals("hammerhead")
-                || spec.id.equals("tractor_cannon");
+        return com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver.of(spec) == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.HEAVY;
     }
 
     private static void drawTintedIcon(GuiGraphics gui, ResourceLocation tex, int x, int y, int size, int argb) {
@@ -398,7 +392,7 @@ public class DestinyHudRenderer {
                 guiGraphics.fill(132, -30, 134, 0, -1);
                 drawTintedIcon(guiGraphics, AMMO_PRIMARY, 118, -14, 10, 0xFFEAEAEA);
             } else {
-                guiGraphics.drawString(font, Integer.toString(reserve), 105, -25, -591617, true);
+                guiGraphics.drawString(font, Integer.toString(reserve), 105, -25, heavy ? 0xFFD8B0FF : -591617, true);
                 int ammoStrip = heavy ? 0xFFB066FF : -11870616;
                 guiGraphics.fill(132, -30, 134, 0, ammoStrip);
                 drawTintedIcon(guiGraphics, heavy ? AMMO_HEAVY : AMMO_SPECIAL, 118, -14, 10, heavy ? 0xFFC58CFF : 0xFF7BE88C);
@@ -418,7 +412,7 @@ public class DestinyHudRenderer {
             if (!weaponSpec.usesSpecialAmmo) {
                 DestinyHudRenderer.drawInfinityGlyph(guiGraphics, 70, -16, -2236963);
             } else {
-                guiGraphics.drawString(font, "/ ".concat(Integer.toString(reserve)), 64, -17, -11141291, true);
+                guiGraphics.drawString(font, "/ ".concat(Integer.toString(reserve)), 64, -17, isHeavyWeapon(weaponSpec) ? 0xFFC58CFF : -11141291, true);
             }
         } else if (n3 == 2) {
             guiGraphics.fill(0, -18, 3, -5, elemColor);
@@ -427,7 +421,7 @@ public class DestinyHudRenderer {
             if (!weaponSpec.usesSpecialAmmo) {
                 DestinyHudRenderer.drawInfinityGlyph(guiGraphics, 44, -14, -2236963);
             } else {
-                guiGraphics.drawString(font, "/ ".concat(Integer.toString(reserve)), 42, -15, -7342680, true);
+                guiGraphics.drawString(font, "/ ".concat(Integer.toString(reserve)), 42, -15, isHeavyWeapon(weaponSpec) ? 0xFFC58CFF : -7342680, true);
             }
         } else if (n3 == 3) {
             int bar = !(reloadFrac < 0.0f) ? (int) (reloadFrac * 118.0f) : mag * 118 / maxMag;
@@ -459,7 +453,7 @@ public class DestinyHudRenderer {
             if (!weaponSpec.usesSpecialAmmo) {
                 DestinyHudRenderer.drawInfinityGlyph(guiGraphics, 96, -40, -4461834);
             } else {
-                DestinyHudRenderer.drawScaledText(guiGraphics, font, Integer.toString(reserve), 88, -42, 1.35f, -4461834);
+                DestinyHudRenderer.drawScaledText(guiGraphics, font, Integer.toString(reserve), 88, -42, 1.35f, isHeavyWeapon(weaponSpec) ? 0xFFC58CFF : -4461834);
             }
             guiGraphics.fill(0, -15, 78, -1, -586607845);
             guiGraphics.drawString(font, DestinyHudRenderer.getBl4ModeLabel(itemStack, weaponSpec), 5, -12, -2823950, true);
@@ -493,7 +487,16 @@ public class DestinyHudRenderer {
     public static void renderActivePerkBanner(GuiGraphics guiGraphics, Font font, ItemStack itemStack, WeaponSpec weaponSpec, long l, int n, int n2) {
         String label = null;
         int color = -2047399;
-        if (GunDataHelper.getLong(itemStack, "d2_kc_exp") > l) {
+        if (GunDataHelper.getInt(itemStack, "d2_fc_active", 0) > 0) {
+            label = "THE FIRST CURSE";
+            color = 0xFFE6F2FF;
+        } else if (GunDataHelper.getLong(itemStack, "d2_twin_exp") > l) {
+            label = "TWIN CURSES";
+            color = 0xFFFFD86B;
+        } else if (GunDataHelper.getLong(itemStack, "d2_desp_exp") > l) {
+            label = "DESPERATION (900 RPM)";
+            color = 0xFF85CF83;
+        } else if (GunDataHelper.getLong(itemStack, "d2_kc_exp") > l) {
             label = "KILL CLIP (+25%)";
             color = -9910798;
         } else if (GunDataHelper.getLong(itemStack, "d2_rmp_exp") > l && GunDataHelper.getInt(itemStack, "d2_rmp_stk", 0) > 0) {

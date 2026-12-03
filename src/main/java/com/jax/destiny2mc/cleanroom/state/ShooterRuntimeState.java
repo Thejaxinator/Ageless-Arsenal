@@ -33,6 +33,7 @@ public final class ShooterRuntimeState {
 
     public float validatedCharge = 0.0f;
     public float spoolProgress = 0.0f;
+    public int dualBarrelSide = 1;
     public int dynamicBloomUnits = 0;
     public long lastBloomUpdateMs = CleanroomClock.nowMillis();
 
@@ -54,6 +55,7 @@ public final class ShooterRuntimeState {
         this.aimProgress = 0.0f;
         this.validatedCharge = 0.0f;
         this.spoolProgress = 0.0f;
+        this.dualBarrelSide = 1;
         this.dynamicBloomUnits = 0;
     }
 }

@@ -11,6 +11,7 @@ public record CleanroomGunProfile(
         ResourceLocation weaponId,
         int archetypeCode,
         boolean tennoWeapon,
+        boolean dualWield,
         FireMechanism fireMechanism,
         BoltMechanism bolt,
         FeedMechanism feed,

@@ -399,5 +399,8 @@
   "biome.destiny2mc.fallen_timberland": "Fallen Timberland",
   "biome.destiny2mc.hive_crags": "Hive Crags",
   "biome.destiny2mc.vex_expanse": "Radiolarian Expanse",
-  "biome.destiny2mc.cabal_barrens": "Cabal Barrens"
+  "biome.destiny2mc.cabal_barrens": "Cabal Barrens",
+  "item.destiny2mc.the_first_curse": "The First Curse",
+  "item.destiny2mc.first_and_last": "The Last Word & The First Curse",
+  "item.destiny2mc.heavy_ammo": "Heavy Ammo Brick"
 }

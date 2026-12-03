@@ -1,8 +1,10 @@
 package com.jax.destiny2mc.ageless.fx.client;
 
 import com.jax.destiny2mc.ageless.fx.*;
-import com.jax.destiny2mc.client.ClientWeaponState;
-import com.jax.destiny2mc.client.gunfeel.WeaponSwayController;
+import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
+import com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve;
+import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
+import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
@@ -60,18 +62,27 @@ public final class WorldEffects {
             Vec3 a=cue.start().subtract(eye),b=cue.end().subtract(eye);EffectProfile p=cue.profile();
             switch(cue.kind()){
                 case TRACE ->{
-                    // Align eye-origin traces to the actual first-person barrel tip in camera space,
-                    // interpolating cleanly to center during ADS and skipping already-offset Tenno muzzles.
-                    if(a.lengthSqr()<.18*.18 && mc.options.getCameraType().isFirstPerson() && mc.player!=null){
-                        Vec3 dir=b.subtract(a).normalize();
-                        Vec3 left=VoxelMesh.side(dir);
-                        Vec3 up=dir.cross(left).normalize();
-                        int hand=mc.player.getMainArm()==HumanoidArm.RIGHT?1:-1;
-                        float aim=ClientWeaponState.getSmoothAds(partial);
-                        double forward=Mth.lerp(aim,0.62,0.56);
-                        double rightOff=Mth.lerp(WeaponSwayController.adsX(aim),0.105,0.0)*hand;
-                        double upOff=Mth.lerp(WeaponSwayController.adsY(aim),-0.115,-0.045);
-                        a=a.add(dir.scale(forward)).add(left.scale(-rightOff)).add(up.scale(upOff));
+                    if(a.lengthSqr()<.72*.72 && mc.options.getCameraType().isFirstPerson() && mc.player!=null){
+                        Vec3 camFwd=mc.player.getViewVector(partial).normalize();
+                        Vec3 camLeft=VoxelMesh.side(camFwd);
+                        Vec3 camRight=camLeft.scale(-1.0);
+                        Vec3 camUp=camFwd.cross(camLeft).normalize();
+                        float aim=CleanroomClientController.smoothedAim();
+                        CleanroomGunProfile prof=CleanroomProfileResolver.resolve(mc.player.getMainHandItem(),mc.player);
+                        if(prof!=null && prof.dualWield()){
+                            // Snap each tracer cleanly to whichever actual 1P barrel (Left or Right) emitted it!
+                            int barrelSign=a.dot(camRight)>=0.0?1:-1;
+                            double forward=Mth.lerp(aim,0.68,0.62);
+                            double rightOff=Mth.lerp(AdsChannelCurve.DEFAULT_X.evaluate(aim),0.31,0.20)*barrelSign;
+                            double upOff=Mth.lerp(AdsChannelCurve.DEFAULT_Y.evaluate(aim),-0.105,-0.072);
+                            a=camFwd.scale(forward).add(camRight.scale(rightOff)).add(camUp.scale(upOff));
+                        } else if(a.lengthSqr()<.52*.52){
+                            int hand=mc.player.getMainArm()==HumanoidArm.RIGHT?1:-1;
+                            double forward=Mth.lerp(aim,0.62,0.56);
+                            double rightOff=Mth.lerp(AdsChannelCurve.DEFAULT_X.evaluate(aim),0.165,0.0)*hand;
+                            double upOff=Mth.lerp(AdsChannelCurve.DEFAULT_Y.evaluate(aim),-0.115,-0.045);
+                            a=camFwd.scale(forward).add(camRight.scale(rightOff)).add(camUp.scale(upOff));
+                        }
                     }
                     EffectShapes.trace(mesh,p,a,b,t,cue.seed());
                 }

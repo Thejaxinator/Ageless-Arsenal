@@ -1,5 +1,8 @@
 package com.jax.destiny2mc.weapon;
 
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTier;
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver;
+import com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoSystem;
 import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
 import com.jax.destiny2mc.cleanroom.component.GunStateComponent;
 import net.minecraft.core.component.DataComponents;
@@ -58,25 +61,29 @@ public class GunDataHelper {
     }
 
     public static int getReserve(ItemStack itemStack, WeaponSpec weaponSpec) {
-        if (!weaponSpec.usesSpecialAmmo) {
+        AmmoTier tier = AmmoTierResolver.of(weaponSpec);
+        if (tier == AmmoTier.PRIMARY) {
             return 999;
         }
         if (weaponSpec.perkId == 17) {
             return 0;
         }
+        if (tier == AmmoTier.HEAVY) {
+            return HeavyAmmoSystem.getReserve(itemStack, weaponSpec);
+        }
         GunStateComponent gs = itemStack.get(CleanroomRegistries.GUN_STATE.get());
         if (gs != null && gs.reserveAmmo() >= 0) {
             return gs.reserveAmmo();
-        }
-        if (weaponSpec.index >= 40) {
-            return GunDataHelper.getInt(itemStack, "d2_res",
-                    weaponSpec.archetype == 6 ? 300 : weaponSpec.archetype == 7 ? 6 : weaponSpec.archetype == 8 ? 12 : 24);
         }
         if (weaponSpec.perkId == 35) {
             return GunDataHelper.getInt(itemStack, "d2_res", 144);
         }
         if (weaponSpec.perkId == 20) {
             return GunDataHelper.getInt(itemStack, "d2_res", 90);
+        }
+        if (weaponSpec.index >= 40) {
+            return GunDataHelper.getInt(itemStack, "d2_res",
+                    weaponSpec.archetype == 6 ? 300 : weaponSpec.archetype == 8 ? 16 : 24);
         }
         return GunDataHelper.getInt(itemStack, "d2_res", 21);
     }

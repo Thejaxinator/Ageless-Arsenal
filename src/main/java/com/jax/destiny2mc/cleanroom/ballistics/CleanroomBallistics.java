@@ -94,12 +94,21 @@ public final class CleanroomBallistics {
         Vec3 up = right.cross(forward).normalize();
 
         Vec3 eye = shooter.getEyePosition();
-        double sideShift = (shooter.getMainArm() == HumanoidArm.RIGHT ? 1 : -1)
-                * Mth.lerp(aim, 0.11, 0.0);
-        double downShift = Mth.lerp(aim, -0.09, -0.03);
-        Vec3 muzzle = eye.add(right.scale(sideShift)).add(up.scale(downShift)).add(forward.scale(0.38));
-        if (level.clip(new ClipContext(eye, muzzle, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() != HitResult.Type.MISS) {
-            muzzle = eye;
+        int mainSign = shooter.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
+        double singleSideShift = mainSign * Mth.lerp(aim, 0.14, 0.0);
+        double dualBarrelSpread = Mth.lerp(aim, 0.28, 0.19);
+        double downShift = profile.dualWield() ? Mth.lerp(aim, -0.11, -0.075) : Mth.lerp(aim, -0.09, -0.03);
+
+        Vec3 centerMuzzle = eye.add(up.scale(downShift)).add(forward.scale(0.42));
+        Vec3 singleMuzzle = centerMuzzle.add(right.scale(singleSideShift));
+        if (level.clip(new ClipContext(eye, singleMuzzle, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() != HitResult.Type.MISS) {
+            singleMuzzle = eye;
+        }
+
+        int alternatingDualSign = mainSign;
+        if (profile.dualWield() && profile.shotPattern() != ShotPattern.TWIN_PARALLEL) {
+            alternatingDualSign = state.dualBarrelSide * mainSign;
+            state.dualBarrelSide = -state.dualBarrelSide;
         }
 
         int count = Math.max(1, profile.pelletsPerShot());
@@ -112,12 +121,23 @@ public final class CleanroomBallistics {
 
         double slope = Math.tan(Math.toRadians(Math.max(0.05f, profile.patternHalfAngleDeg())));
         for (int i = 0; i < count; i++) {
-            Vec3 pelletOrigin = muzzle;
+            Vec3 pelletOrigin = singleMuzzle;
+            if (profile.dualWield() && profile.shotPattern() != ShotPattern.TWIN_PARALLEL) {
+                Vec3 candidate = centerMuzzle.add(right.scale(alternatingDualSign * dualBarrelSpread));
+                pelletOrigin = level.clip(new ClipContext(eye, candidate, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() == HitResult.Type.MISS
+                        ? candidate : eye;
+            }
             Vec3 pelletDir = switch (profile.shotPattern()) {
                 case SINGLE -> forward;
                 case TWIN_PARALLEL -> {
-                    double sign = (i % 2 == 0) ? 1.0 : -1.0;
-                    pelletOrigin = muzzle.add(right.scale(sign * 0.14));
+                    double sign = (i % 2 == 0) ? mainSign : -mainSign;
+                    if (profile.dualWield()) {
+                        Vec3 candidate = centerMuzzle.add(right.scale(sign * dualBarrelSpread));
+                        pelletOrigin = level.clip(new ClipContext(eye, candidate, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter)).getType() == HitResult.Type.MISS
+                                ? candidate : eye;
+                    } else {
+                        pelletOrigin = singleMuzzle.add(right.scale(sign * 0.14));
+                    }
                     yield forward;
                 }
                 case HORIZONTAL_FAN -> {
