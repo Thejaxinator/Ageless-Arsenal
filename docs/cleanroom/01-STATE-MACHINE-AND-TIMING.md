@@ -1,44 +1,33 @@
-# 01 — Sub-Tick State Machine & Two-Stage Reload Cadence
+# 01 — Sub-Tick State Machine, Two-Stage Reloads & Honed Edge Compression
 
 **Packages:** `com.jax.destiny2mc.cleanroom.state`, `com.jax.destiny2mc.cleanroom.spec`
 
-## 1. Why Millisecond Scheduling Replaces Tick Counters
+## 1. Millisecond Cadence Scheduling (`CleanroomClock`)
 
-Minecraft's 20 Hz server tick (`50 ms` quantum) quantizes legacy tick-delay fire rates into coarse buckets (`1200`, `600`, `400`, `300`, `240` RPM). Under the clean-room engine, fire cadence is governed by monotonic wall-clock milliseconds (`CleanroomClock.nowMillis()`):
+Fire cadence is governed by monotonic wall-clock milliseconds rather than quantized 20 Hz server ticks:
 
-$$\Delta t_{	ext{shot}} = \operatorname{round}\!\left(rac{60\,000}{	ext{RPM}}ight)	ext{ ms}$$
+$$\Delta t_{\text{shot}} = \operatorname{round}\!\left(\frac{60\,000}{\text{RPM}}\right)\text{ ms}$$
 
-- A `900 RPM` SMG (`the_recluse`, `riskrunner`, `oversoul_edict` burst) fires every `67 ms` instead of rounding to `50 ms` or `100 ms`.
-- A `720 RPM` Auto Rifle (` sweet_business` mid-spool, `khvostov_7g_0x`) fires every `83 ms`.
-- Server validation (`CleanroomServerEngine.handleShootIntent`) tracks each shooter's relative timestamp `clientRelMs` against `ShooterRuntimeState.baseClockMs`. If clock drift exceeds $\pm 2500	ext{ ms} + 2 \cdot 	ext{serverTickMs}$, the server re-anchors `baseClockMs`, emits `ClockSyncPayload`, and rejects the out-of-window shot. Within window, shots arriving within a `5 ms` jitter margin (`CleanroomConfig.COOLDOWN_JITTER_MARGIN_MS`) of `requiredIntervalMs` are accepted.
+- `CleanroomServerEngine.handleShootIntent` validates relative client shot timestamps (`clientRelMs`) against `ShooterRuntimeState.baseClockMs` within $\pm 2500\text{ ms} + 2\cdot\text{serverTickMs}$ and a `5 ms` jitter margin.
 
 ## 2. Two-Stage Reload State Machine (`ReloadPhase`)
 
-Legacy reload code wrote a single `d2_rel_end` tick and refilled the magazine only at the final tick—or lost progress inconsistently on hotbar swap. `CleanroomServerEngine.tickTwoStageReload` separates every non-capacitor reload into two deterministic windows:
+Every magazine reload separates into two deterministic windows:
+1. **`TACTICAL_FEEDING` / `EMPTY_FEEDING` ($0 \le t < t_{\text{feed}}$):** Sprinting is suppressed; hotbar swapping cancels the reload cleanly without refilling rounds.
+2. **Ammo Commit ($t = t_{\text{feed}} \approx 0.76 \cdot t_{\text{finish}}$):** Transfers reserve rounds into `GunStateComponent`.
+3. **`TACTICAL_FINISHING` / `EMPTY_FINISHING` ($t_{\text{feed}} \le t < t_{\text{finish}}$):** Completes bolt/handle recovery while preserving the newly committed magazine if swapped.
 
-1. **Stage 1 — `TACTICAL_FEEDING` / `EMPTY_FEEDING` ($0 \le t < t_{	ext{feed}}$):**
-   - Sprinting is suppressed (`player.setSprinting(false)`).
-   - Hotbar swap or `RELOAD_CANCEL` aborts the reload cleanly **without** transferring rounds; the partially spent magazine remains untouched.
-2. **Ammo Commit Boundary ($t = t_{	ext{feed}} pprox 0.76 \cdot t_{	ext{finish}}$):**
-   - `commitReloadAmmo` executes once on the exact `FEEDING -> FINISHING` transition.
-   - Closed-bolt tactical reloads (`chambered == true` or `magazineAmmo > 0`) retain chamber readiness; open-bolt weapons (`BoltMechanism.OPEN_BOLT`) load directly into the feed tray.
-3. **Stage 2 — `TACTICAL_FINISHING` / `EMPTY_FINISHING` ($t_{	ext{feed}} \le t < t_{	ext{finish}}$):**
-   - Bolt-release / handle-return animation completes while firing remains locked until $t_{	ext{finish}}$.
-   - Swapping weapons during `FINISHING` preserves the newly loaded magazine because the physical magazine insertion already completed at $t_{	ext{feed}}$.
+## 3. Bolt Mechanisms & Semi-Auto Sniper Parity
 
-## 3. Bolt Mechanisms (`BoltMechanism`)
-
-| Mode | Archetypes | Chamber Behavior |
+| Mode | Archetypes | Behavior |
 | :--- | :--- | :--- |
-| `OPEN_BOLT` | Fusion Rifles, Trace Rifles, Rocket Launchers, Bows, High-Cap LMGs (`mag >= 55`), Capacitor weapons | Fires directly from magazine; `chambered` flag unused |
-| `CLOSED_BOLT` | Auto Rifles, Pulse Rifles, Scout Rifles, Hand Cannons, SMGs, Sidearms, Semi-Auto Shotguns/Snipers | Tracks `chambered` round; tactical vs. empty reload timings differ (`tacticalFinishMs = 0.82 * emptyFinishMs`) |
-| `MANUAL_ACTION` | Low-RPM (`<= 95 RPM`) Bolt-Action Snipers & Pump/Lever Shotguns (`mag > 1`) | Shot sets `chambered = false`; next trigger press or bolt cycle runs `boltFeedMs` -> `boltActionMs` before re-chambering |
+| `OPEN_BOLT` | Fusion Rifles, Trace/Microwave/Flame Beams, Rocket Launchers, Combat Bows, High-Cap LMGs (`mag >= 55`), Capacitor weapons | Feeds directly from battery/magazine |
+| `CLOSED_BOLT` | **All Destiny Snipers** (`izanagis_burden`, `whisper_of_the_worm`, `cloudstrike`, `darci`, `praedyths_revenge`, `wire_rifle`), Auto/Pulse/Scout Rifles, Hand Cannons, SMGs, Sidearms, Shotguns | Fires semi-automatically at RPM cadence while remaining smoothly in scope (`exitAdsOnBolt = false`); tracks chambered round for tactical vs. empty reloads |
+| `MANUAL_ACTION` | Optional clean-room primitive (unused by default Destiny/Tenno snipers) | Supports explicit `boltFeedMs -> boltActionMs` re-chambering if assigned |
 
-## 4. Sub-Tick Salvo & Burst Scheduler (`SubTickSalvoScheduler`)
+## 4. Izanagi's Burden — Hold `[R]` Honed Edge (`tryLoadIzanagiHonedEdge`)
 
-Bursts (`3`-round / `4`-round Pulse Rifles, `Burston`, `Perigale`) and `7`-bolt Fusion Rifle micro-salvos (`salvoSpacingMs = 18 ms`) are queued on `SubTickSalvoScheduler` and drained smoothly across ticks, immediately aborting if the player dies, swaps hotbar slots, or enters `ReloadPhase.FEEDING`.
-
-## 5. Sprint-to-Fire & Weapon Swap Draw Lockouts
-
-- **Draw Lockout:** Changing `selected` hotbar slot or weapon `ResourceLocation` resets active salvos/reloads and enforces `drawMs` (`240 ms` Hand Cannons/Sidearms -> `460–480 ms` Snipers/Rockets/LMGs) before shots or reloads can begin.
-- **Sprint-to-Fire:** Sprinting accumulates `sprintLockSeconds` up to `sprintRecoverySeconds` (`0.14 s – 0.20 s`), decaying back to `0` once sprinting stops (or when crouching/ADS cancels sprint).
+Holding `[R]` (`>= 10` ticks -> `RELOAD_HOLD_ALT`) while wielding `izanagis_burden` (`perkId == 5`):
+- Compresses `2`, `3`, or `4` total rounds (`magazineAmmo + reserveAmmo`, pulling a Special Ammo brick if needed) into `1` chambered round (`magazineAmmo = 1`, `altModeFlag = 2..4`) over a `22`-tick (`1100 ms`) chambering cycle with metallic beacon/anvil cues.
+- Lights up `SniperScopeOverlay` in gold (`HONED EDGE x2..x4`) and updates the HUD mode readout.
+- Multiplies the next fired shot's ballistic damage by **`2.0x` (`x2`), `2.75x` (`x3`), or `3.5x` (`x4`)**, emits a golden `EffectProfile.RESONANCE` shockwave ring + sonic boom, and resets `altModeFlag = 0`. Tap `[R]` is guarded from accidentally overwriting an active Honed Edge round.

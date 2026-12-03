@@ -77,17 +77,21 @@ public final class CleanroomProfileResolver {
             case 2, 5 -> 7.5f;
             case 3 -> 4.8f;
             case 4 -> 3.6f;
-            case 7 -> 2.4f;
-            case 8 -> 1.85f;
+            case 7 -> 2.15f;
+            case 8 -> 1.75f;
             case 9 -> 3.8f;
             default -> 5.8f;
         };
         float gravity = switch (spec.archetype) {
             case 8 -> 0.042f;
             case 9 -> 0.015f;
-            case 7 -> 0.004f;
+            case 7 -> 0.0025f;
             default -> 0.0025f;
         };
+
+        // Resolve innate & socketed explosive detonation radii
+        float explosionRadius = resolveDestinyExplosionRadius(stack, spec);
+        float splashRatio = resolveDestinySplashRatio(spec, explosionRadius);
 
         if (prog != null) {
             if (prog.feed() == WeaponProgram.Feed.CAPACITOR) {
@@ -113,6 +117,12 @@ public final class CleanroomProfileResolver {
                         ? 0.042f
                         : (prog.flight() == WeaponProgram.Flight.ARROW ? 0.015f : 0.002f);
             }
+            if (prog.radius() > 0.0f) {
+                explosionRadius = Math.max(explosionRadius, prog.radius() * 1.15f);
+                if (splashRatio <= 0.0f) {
+                    splashRatio = 0.75f;
+                }
+            }
             fireMech = switch (prog.trigger()) {
                 case CHARGE -> {
                     chargeMs = prog.chargeTicks() * 50L;
@@ -130,7 +140,6 @@ public final class CleanroomProfileResolver {
                 case PRESS -> burstCount > 1 ? FireMechanism.BURST : FireMechanism.SEMI;
             };
         } else if (spec.archetype == 4) {
-            // Fusion Rifles: featherable charge into 7-bolt sequential micro-salvo (Jotunn fires 1 heavy bolt)
             fireMech = FireMechanism.CHARGE_AUTO;
             chargeMs = switch (spec.index) {
                 case 40 -> 900L;
@@ -143,22 +152,19 @@ public final class CleanroomProfileResolver {
             salvoSpacingMs = 18L;
             burstMinMs = 400L;
         } else if (spec.archetype == 5) {
-            // Linear Fusion Rifles
             fireMech = FireMechanism.CHARGE_AUTO;
             chargeMs = (spec.index == 44) ? 1100L : 600L;
             burstMinMs = 450L;
         } else if (spec.archetype == 6) {
-            // Trace Rifles
+            // Trace Rifles: true continuous energy beam
             fireMech = FireMechanism.BEAM_CONTINUOUS;
             rpm = 600;
         } else if (spec.archetype == 9) {
-            // Combat Bow (Le Monarque)
             fireMech = FireMechanism.CHARGE_HOLD_RELEASE;
             chargeMs = 800L;
             chargeThreshold = 0.375f;
             chargeDecay = 0.14f;
         } else if (spec.perkId == 9) {
-            // Sweet Business rotary Gatling spin-up 360 -> 900 RPM
             fireMech = FireMechanism.SPINNER_AUTO;
             maxSpinnerRpm = 900;
         } else if (burstCount > 1) {
@@ -174,15 +180,13 @@ public final class CleanroomProfileResolver {
             pattern = ShotPattern.TWIN_PARALLEL;
         }
 
+        // Destiny snipers (including Izanagi's Burden & Whisper of the Worm) are semi-automatic CLOSED_BOLT, never manual bolt-action.
         BoltMechanism bolt = resolveDestinyBolt(spec, feed);
 
         long emptyFinishMs = Math.max(350L, reloadTicks * 50L);
         long emptyFeedMs = Math.round(emptyFinishMs * 0.76f);
         long tacticalFinishMs = Math.max(280L, Math.round(emptyFinishMs * 0.82f));
         long tacticalFeedMs = Math.round(tacticalFinishMs * 0.76f);
-
-        long boltActionMs = bolt == BoltMechanism.MANUAL_ACTION ? Math.max(350L, Math.round(60_000.0f / rpm * 0.72f)) : 0L;
-        long boltFeedMs = Math.round(boltActionMs * 0.62f);
 
         boolean sniperOptic = isDestinyScopedSniper(spec);
         float opticalMag = resolveDestinyMagnification(spec);
@@ -247,10 +251,10 @@ public final class CleanroomProfileResolver {
                 tacticalFinishMs,
                 emptyFeedMs,
                 emptyFinishMs,
-                boltFeedMs,
-                boltActionMs,
+                0L,
+                0L,
                 sniperOptic,
-                sniperOptic && bolt == BoltMechanism.MANUAL_ACTION,
+                false,
                 drawMs,
                 putAwayMs,
                 aimTimeS,
@@ -266,6 +270,9 @@ public final class CleanroomProfileResolver {
                 pellets,
                 pattern,
                 patternAngle,
+                explosionRadius,
+                splashRatio,
+                spec.element,
                 spread,
                 spec.stability,
                 recoil,
@@ -320,8 +327,10 @@ public final class CleanroomProfileResolver {
         ShotPattern pattern = spec.family == TennoGunSpec.Family.TWINS
                 ? ShotPattern.TWIN_PARALLEL
                 : (pellets > 1 ? ShotPattern.DISK_CONE : ShotPattern.SINGLE);
-        float hipSpread = pellets > 1 ? 4.4f : (spec.dual() || spec.family == TennoGunSpec.Family.GRAKATA ? 2.2f : 1.0f);
-        float adsSpread = pellets > 1 ? 2.4f : 0.08f;
+        float hipSpread = fireMech == FireMechanism.BEAM_CONTINUOUS ? 0.0f
+                : (pellets > 1 ? 4.4f : (spec.dual() || spec.family == TennoGunSpec.Family.GRAKATA ? 2.2f : 1.0f));
+        float adsSpread = fireMech == FireMechanism.BEAM_CONTINUOUS ? 0.0f
+                : (pellets > 1 ? 2.4f : 0.08f);
 
         EnumMap<SpreadStance, Float> spread = new EnumMap<>(SpreadStance.class);
         spread.put(SpreadStance.STAND, hipSpread);
@@ -341,19 +350,29 @@ public final class CleanroomProfileResolver {
         };
         boolean suppressed = spec.family == TennoGunSpec.Family.VESPER;
 
+        float explosionRadius = spec.family == TennoGunSpec.Family.TORID ? 3.2f : 0.0f;
+        float splashRatio = explosionRadius > 0.0f ? 0.80f : 0.0f;
+        int visualElem = switch (spec.family) {
+            case FLAME, MICROWAVE -> 1;
+            case AKSONDOL -> 4;
+            case BUBONICO, TORID -> 5;
+            default -> 0;
+        };
+
         RecoilEnvelope recoil = RecoilEnvelope.fromPitchYaw(
-                sniper ? 3.2f : (pellets > 1 ? 2.6f : 1.35f),
-                spec.dual() ? 0.55f : 0.36f,
+                fireMech == FireMechanism.BEAM_CONTINUOUS ? 0.12f : (sniper ? 3.2f : (pellets > 1 ? 2.6f : 1.35f)),
+                fireMech == FireMechanism.BEAM_CONTINUOUS ? 0.06f : (spec.dual() ? 0.55f : 0.36f),
                 0.0f,
                 0.78f
         );
 
         return new CleanroomGunProfile(
                 ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id()),
-                sniper ? 2 : (pellets > 1 ? 3 : 0),
+                sniper ? 2 : (spec.family == TennoGunSpec.Family.TORID ? 8 : (fireMech == FireMechanism.BEAM_CONTINUOUS ? 6 : (pellets > 1 ? 3 : 0))),
                 true,
                 fireMech,
-                feed == FeedMechanism.CAPACITOR ? BoltMechanism.OPEN_BOLT : BoltMechanism.CLOSED_BOLT,
+                (feed == FeedMechanism.CAPACITOR || fireMech == FireMechanism.BEAM_CONTINUOUS)
+                        ? BoltMechanism.OPEN_BOLT : BoltMechanism.CLOSED_BOLT,
                 feed,
                 rpm,
                 maxSpinRpm,
@@ -393,6 +412,9 @@ public final class CleanroomProfileResolver {
                 pellets,
                 pattern,
                 hipSpread,
+                explosionRadius,
+                splashRatio,
+                visualElem,
                 spread,
                 72,
                 recoil,
@@ -402,13 +424,35 @@ public final class CleanroomProfileResolver {
         );
     }
 
+    private static float resolveDestinyExplosionRadius(ItemStack stack, WeaponSpec spec) {
+        if (spec.index == 48) return 4.5f; // Gjallarhorn
+        if (spec.index == 49) return 3.6f; // Two-Tailed Fox
+        if (spec.archetype == 7) return 4.0f; // Rocket Launchers
+        if (spec.index == 50 || spec.index == 54 || spec.archetype == 8) return 2.8f; // Witherhoard, Hive Boomer, Grenade Launchers
+        if (spec.index == 41) return 3.2f; // Jotunn
+        if (spec.index == 40) return 1.8f; // Telesto bolts
+        // Innate Explosive Payload / Sunshot / Tarnished Mettle / Fatebringer or socketed Explosive Payload (206 / 405)
+        boolean innateExplosiveRounds = (spec.perkId == 4 || spec.perkId == 23 || spec.perkId == 37);
+        boolean socketExplosive = stack != null && (WeaponPerkRegistry.getActivePerk(stack, spec, 1) == 206
+                || WeaponPerkRegistry.getActivePerk(stack, spec, 3) == 405);
+        if (innateExplosiveRounds || socketExplosive) {
+            return 2.4f;
+        }
+        return 0.0f;
+    }
+
+    private static float resolveDestinySplashRatio(WeaponSpec spec, float radius) {
+        if (radius <= 0.0f) return 0.0f;
+        if (spec.archetype == 7) return 0.85f;
+        if (spec.archetype == 8 || spec.index == 41) return 0.78f;
+        if (spec.index == 40) return 0.65f;
+        return 0.45f; // Explosive Payload rounds
+    }
+
     private static BoltMechanism resolveDestinyBolt(WeaponSpec spec, FeedMechanism feed) {
         if (feed == FeedMechanism.CAPACITOR || spec.archetype == 4 || spec.archetype == 6
                 || spec.archetype == 7 || spec.archetype == 9 || spec.magSize >= 55) {
             return BoltMechanism.OPEN_BOLT;
-        }
-        if ((spec.archetype == 2 || spec.archetype == 3) && !spec.fullAuto && spec.rpm <= 95 && spec.magSize > 1) {
-            return BoltMechanism.MANUAL_ACTION;
         }
         return BoltMechanism.CLOSED_BOLT;
     }

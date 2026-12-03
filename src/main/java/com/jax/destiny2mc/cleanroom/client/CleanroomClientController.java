@@ -84,6 +84,7 @@ public final class CleanroomClientController {
     private static float chargeProgress = 0.0f;
     private static boolean chargeCuePlaying = false;
     private static float spoolProgress = 0.0f;
+    private static boolean continuousBeamActive = false;
 
     private static int pendingVisualPulses = 0;
     private static long nextVisualPulseWallMs = 0L;
@@ -145,6 +146,10 @@ public final class CleanroomClientController {
 
     public static float chargeRatio() {
         return chargeProgress;
+    }
+
+    public static boolean isContinuousBeamActive() {
+        return continuousBeamActive;
     }
 
     public static float reloadNormalized(long nowWallMs) {
@@ -289,6 +294,7 @@ public final class CleanroomClientController {
             pendingVisualPulses = 0;
             chargeProgress = 0.0f;
             spoolProgress = 0.0f;
+            continuousBeamActive = false;
             clientAiming = false;
             PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(false));
         }
@@ -347,6 +353,17 @@ public final class CleanroomClientController {
             } else if (reloadHoldTicks >= 10 && !reloadHoldTriggered) {
                 reloadHoldTriggered = true;
                 CleanroomSoundEngine.playModeSwitch(player);
+                if (held.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dg && dg.spec.perkId == 5) {
+                    GunStateComponent gs = GunStateAccess.getOrInit(held, player);
+                    int pool = gs.magazineAmmo() + (player.isCreative() ? 4 : Math.max(0, gs.reserveAmmo()));
+                    if (!reloadingClient && gs.altModeFlag() < 4 && (pool >= 2 || (gs.altModeFlag() >= 2 && gs.reserveAmmo() > 0))) {
+                        reloadingClient = true;
+                        reloadEmptyClient = false;
+                        reloadStartWallMs = nowMs;
+                        reloadFinishDurationMs = 1100L;
+                        prevReloadNorm = 0.0;
+                    }
+                }
                 PacketDistributor.sendToServer(new CleanroomPayloads.ReloadIntentPayload(CleanroomPayloads.RELOAD_HOLD_ALT));
             }
         } else {
@@ -406,6 +423,7 @@ public final class CleanroomClientController {
             long nowMs
     ) {
         if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || (player.isSprinting() && !player.isCrouching())) {
+            continuousBeamActive = false;
             if (chargeProgress > 0.0f) {
                 chargeProgress = Math.max(0.0f, chargeProgress - profile.chargeDecayPerTick());
             }
@@ -474,8 +492,28 @@ public final class CleanroomClientController {
             return;
         }
 
+        if (profile.fireMechanism() == FireMechanism.BEAM_CONTINUOUS) {
+            boolean canBeam = (attackHeld || attackPressed) && (player.isCreative() || readyRounds > 0);
+            continuousBeamActive = canBeam;
+            if (!canBeam) {
+                if ((attackHeld || attackPressed) && !player.isCreative() && readyRounds <= 0) {
+                    CleanroomSoundEngine.playDryFireOnce(player);
+                    if (profile.feed() == FeedMechanism.MAGAZINE) {
+                        tryStartClientReload(player, held, profile, nowMs);
+                    }
+                }
+                return;
+            }
+            CleanroomSoundEngine.tickContinuousBeamHum(player, profile);
+            if (readyToFire) {
+                dispatchClientShot(player, held, profile, 1.0f, nowMs);
+            }
+            return;
+        }
+
+        continuousBeamActive = false;
         boolean triggerActive = switch (profile.fireMechanism()) {
-            case AUTO, BEAM_CONTINUOUS, SPINNER_AUTO -> attackHeld || attackPressed;
+            case AUTO, SPINNER_AUTO -> attackHeld || attackPressed;
             case SEMI, BURST -> attackPressed;
             default -> attackPressed;
         };
@@ -514,6 +552,12 @@ public final class CleanroomClientController {
     }
 
     private static void triggerClientShotVisualsAndSpline(LocalPlayer player, ItemStack held, CleanroomGunProfile profile) {
+        if (profile.fireMechanism() == FireMechanism.BEAM_CONTINUOUS) {
+            // Smooth low-amplitude beam vibration instead of discrete bullet kick/crack
+            ClientWeaponState.recoil = Math.max(ClientWeaponState.recoil, 0.14f);
+            ClientWeaponState.muzzleFlashTicks = 2;
+            return;
+        }
         WeaponSwayController.onShotFired();
         CleanroomSoundEngine.playFirstPersonFire(player, profile, smoothedAimProgress);
 
@@ -651,6 +695,7 @@ public final class CleanroomClientController {
         chargeProgress = 0.0f;
         chargeCuePlaying = false;
         spoolProgress = 0.0f;
+        continuousBeamActive = false;
         pendingVisualPulses = 0;
         activePitchSpline = null;
         activeYawSpline = null;

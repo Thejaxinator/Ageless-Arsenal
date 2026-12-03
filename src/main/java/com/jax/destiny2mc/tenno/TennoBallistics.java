@@ -76,7 +76,11 @@ public final class TennoBallistics {
         GunDataHelper.setInt(stack,"wf_sequence",sequence);
         boolean gale=spec.family==Family.PERIGALE&&GunDataHelper.getLong(stack,"wf_gale")>now;
         boolean hipSaver=spec.family==Family.AX&&!t.ads&&Math.floorMod(sequence,4)!=1;
-        if(!gale&&!hipSaver)GunDataHelper.setInt(stack,"wf_mag",mag-spend);
+        if(!gale&&!hipSaver){
+            final int nextM = Math.max(0, mag - spend);
+            com.jax.destiny2mc.cleanroom.component.GunStateAccess.updateHeld(p, stack, prev -> prev.withShotRecorded(nextM, nextM > 0, prev.heat(), false, now));
+            GunDataHelper.setInt(stack,"wf_mag",nextM);
+        }
         if(spec.family==Family.BUBONICO)GunDataHelper.setLong(stack,"wf_charge_at",now+stats.rechargeTicks(TennoGunItem.magazine(stack)==0?2:30));
         t.remaining--;t.nextRound=stats.nextShot(now,t.nextRound,t.salvo?3:2);t.lastShot=now;
         // Emit both tracers from their own muzzles even when the last cycle contains only one bullet.

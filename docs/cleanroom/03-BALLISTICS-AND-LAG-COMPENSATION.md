@@ -1,33 +1,26 @@
-# 03 — Swept Kinetic Ballistics, Lag-Compensated Hitboxes & Hit Feedback
+# 03 — Kinetic Ballistics, Radial Explosives, Continuous Beams & Lag Compensation
 
 **Packages:** `com.jax.destiny2mc.cleanroom.ballistics`, `com.jax.destiny2mc.cleanroom.client`
 
-## 1. Swept Projectile Stepping (`CleanroomBulletEntity`)
+## 1. Swept Projectile Stepping & 20-Tick Lag Compensation
 
-Every clean-room shot spawns one or more transient `CleanroomBulletEntity` instances (`noSave`, `noSummon`, `0.0625 x 0.0625` bounding box):
+`CleanroomBulletEntity` sweeps block colliders and lag-compensated entity AABBs (`LagCompHitboxTracker`, rewound by `RTT / 2` up to `350 ms`) each tick with distance falloff, weak-point multipliers ($y \ge 0.72 h$), and `pierceLimit` penetration.
 
-1. **Block Clip:** Each tick sweeps `ClipContext(startPos, endPos, COLLIDER, NONE, this)` to find the earliest solid block impact `clippedEnd`.
-2. **Swept Entity Corridor:** Collects candidate `LivingEntity` targets inside `getBoundingBox().expandTowards(vel).inflate(1.25)` filtered by `CombatRules.canDamage`.
-3. **Lag-Compensated Ray-AABB Test:** Rewinds each candidate's bounding box by half the shooter's current RTT (`shooter.connection.latency() / 2`, clamped to `350 ms`) via `LagCompHitboxTracker.resolveRewoundBox(...)` and runs `box.inflate(0.18).clip(startPos, clippedEnd)`.
-4. **Penetration (`pierceLimit`):** Sorts all hit entities along the ray by `startPos.distanceToSqr(hitPoint)` and processes up to `pierceLimit` targets before terminating on solid block impact or max range.
-5. **Velocity & Gravity Integration:**
-   $$ec{v}_{t+1} = (1 - d)\,ec{v}_t - (0, g, 0)$$
-   preserving existing `ServerBallisticsEngine.spawnTracerBeam` calls so `TracerMixin` (`destiny2mc.ageless_fx.mixins.json`) renders stylized voxel/beam tracers without breaking mixin injection targets.
+## 2. Radial Explosive Ordnance & Explosive Payload (`detonateExplosion`)
 
-## 2. 20-Tick Lag-Compensation Ring Buffer (`LagCompHitboxTracker`)
+Every weapon with `explosionRadiusBlocks > 0` triggers a true radial AoE blast on **both entity impact and block/ground/wall impact**:
 
-`LagCompHitboxTracker` subscribes to `EntityTickEvent.Post` on the server and records a zero-allocation `20`-slot circular array of `(gameTick, x, y, z, halfW, height)` per living entity. When a player with `120 ms` ping fires at a strafing Fallen Vandal or Hive Knight, the server interpolates the target's historical AABB `60 ms` (`1.2` ticks) earlier instead of rejecting valid crosshair hits.
+| Weapon Group | Blast Radius | Splash Ratio | In-Flight & Impact Presentation |
+| :--- | :--- | :--- | :--- |
+| Rocket Launchers (`gjallarhorn` `4.5m`, `two_tailed_fox` `3.6m x2`, archetype `7`) | `3.6 – 4.5 m` | `80 – 85%` | 3D glowing warhead (`CleanroomBulletRenderer`), smoke/flame wake, `EXPLOSION_EMITTER`, `VoxelCue` `BURST` + `RING`, radial knockback |
+| Grenade / Siege / Spore Launchers (`witherhoard`, `hive_boomer`, `torid`, archetype `8`) | `2.8 – 3.2 m` | `75 – 80%` | Arcing 3D ordnance shell, `EXPLOSION` + elemental burst particles, `VoxelCue` `BURST` + `RING` |
+| Explosive Fusions (`jotunn` `3.2m`, `telesto` `1.8m x7`) | `1.8 – 3.2 m` | `65 – 78%` | Glowing plasma shell + radial splash detonation |
+| Explosive Payload Rounds (`sunshot`, `tarnished_mettle`, `fatebringer`, Gunsmith sockets `206` / `405`) | `2.4 m` | `45%` | High-velocity tracer + surface/target concussive splash (`VoxelCue` `BURST` + `RING`) |
 
-## 3. Stance Spread & Dynamic Bloom (`CleanroomBallistics`)
+Line-of-sight checks step `0.25 m` off the impact surface normal so ground and wall impacts reliably splash nearby enemies without leaking through solid walls, and every enemy hit in the blast radius emits `HitConfirmPayload` damage numbers and hit/kill markers.
 
-Total shot dispersion combines stance spread (`STAND`, `MOVE`, `CROUCH`, `PRONE`, `AIM`, `AIRBORNE`) with sub-tick recovering dynamic bloom:
+## 3. True Continuous Energy Beams (`CleanroomBeamRenderer` + `emitContinuousBeam`)
 
-$$	ext{bloom}_{	ext{decayed}} = \max\!\left(0,\; 	ext{bloom}_{	ext{prev}} - rac{\Delta t_{	ext{ms}}}{50}\cdot(65 + 	ext{stability})ight)$$
-
-ADS tightens dynamic bloom by `70%` (`lerp(aim, 1.0, 0.30)`). Multi-projectile weapons support five deterministic formations (`ShotPattern`): `SINGLE`, `DISK_CONE`, `HORIZONTAL_FAN`, `CENTERED_RING`, and `TWIN_PARALLEL`.
-
-## 4. Headshot Zone & Hit-Confirmation Feedback
-
-- **Headshot Criterion:** Any hit where $y_{	ext{hit}} - y_{	ext{entity}} \ge 0.72 \cdot h_{	ext{entity}}$ (or precision-only weak-point entities) applies `profile.headshotMultiplier()` and sets `FLAG_HEADSHOT` (`0x01`).
-- **Kill Criterion:** Target health reaching $\le 0$ sets `FLAG_KILL` (`0x02`).
-- **Client Hit-Marker (`HitConfirmPayload`):** Triggers a `300 ms` 4-tick diagonal reticle burst (`White` body hit, `Red #FF3B30` precision hit, `Gold #FFB830` outward-expanding kill burst) plus layered hit/kill confirmation audio.
+`FireMechanism.BEAM_CONTINUOUS` (`nukor`, `kuva_nukor`, `coldheart`, `prometheus_lens`, `ignis`, `ignis_wraith`) never spawns discrete bullet entities or dashed kinetic stripes:
+- **60–240 FPS Client Beam (`CleanroomBeamRenderer`):** Renders a frame-locked 3-layer volumetric beam (outer glow sheath, saturated plasma body, solid white-hot core, animated microwave helix, and contact hotspot) directly from the live weapon muzzle to the live crosshair hit point—plus live chain-beam tendrils to up to **2 nearby targets** on `kuva_nukor` and an expanding thermal cone on `ignis`.
+- **Instantaneous Server Beam (`CleanroomBallistics.emitContinuousBeam`):** Resolves zero-travel-time ray/cone damage at weapon cadence, chains `kuva_nukor` across up to 2 nearby visible enemies (`65%` / `42%` damage), and broadcasts smooth elemental `VoxelCue` traces only to remote 3P observers.

@@ -13,6 +13,7 @@ import com.jax.destiny2mc.cleanroom.spec.FeedMechanism;
 import com.jax.destiny2mc.cleanroom.spec.FireMechanism;
 import com.jax.destiny2mc.frontier.FrontierAmmo;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -34,8 +35,6 @@ import java.util.WeakHashMap;
 
 /**
  * Authoritative NeoForge 1.21.1 server weapon state machine.
- * Enforces sub-tick RPM intervals, network timestamp drift windows, two-stage tactical/empty reloads,
- * manual bolt cycles, sprint-to-fire lockouts, draw cooldowns, and 3P spatial audio broadcasts.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class CleanroomServerEngine {
@@ -93,7 +92,6 @@ public final class CleanroomServerEngine {
         }
         CleanroomGunProfile profile = WeaponCombatHook.Registry.active().modifyProfile(player, held, rawProfile);
 
-        // Detect hotbar slot or weapon identity swap -> cancel active reload/bolt/salvo and start draw timer
         if (slot != st.activeHotbarSlot || !profile.weaponId().equals(st.activeWeaponId)) {
             SubTickSalvoScheduler.cancelFor(player.getUUID());
             if (st.reloadPhase.isReloading()) {
@@ -193,8 +191,14 @@ public final class CleanroomServerEngine {
         CleanroomGunProfile profile = WeaponCombatHook.Registry.active().modifyProfile(player, held, rawProfile);
 
         if (payload.mode() == CleanroomPayloads.RELOAD_HOLD_ALT) {
-            if (!WeaponCombatHook.Registry.active().onAlternateAction(player, held, profile)
-                    && profile.supportsHoldRAltMode()) {
+            if (WeaponCombatHook.Registry.active().onAlternateAction(player, held, profile)) {
+                return;
+            }
+            if (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5) {
+                tryLoadIzanagiHonedEdge(player, held, dg, st, profile);
+                return;
+            }
+            if (profile.supportsHoldRAltMode()) {
                 GunStateAccess.updateHeld(player, held, prev -> prev.withAltMode(1 - prev.altModeFlag()));
             }
             return;
@@ -214,6 +218,10 @@ public final class CleanroomServerEngine {
         }
 
         GunStateComponent gs = GunStateAccess.getOrInit(held, player);
+        // Prevent accidental tap-[R] from wiping an already chambered Honed Edge x2..x4 round!
+        if (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5 && gs.altModeFlag() > 1 && gs.magazineAmmo() > 0) {
+            return;
+        }
         int maxMag = profile.magazineCapacity();
         if (gs.magazineAmmo() >= maxMag && (profile.bolt() == BoltMechanism.OPEN_BOLT || gs.chambered())) {
             return;
@@ -247,6 +255,76 @@ public final class CleanroomServerEngine {
                 profile.weaponId(), 0.85f, 1.0f, CleanroomConfig.FOLEY_SOUND_DISTANCE);
     }
 
+    /**
+     * Izanagi's Burden (perkId == 5): Hold [R] compresses up to 4 rounds (magazine + reserve)
+     * into 1 overcharged Honed Edge round (x2 = 2.0x, x3 = 2.75x, x4 = 3.5x damage).
+     */
+    private static void tryLoadIzanagiHonedEdge(ServerPlayer player, ItemStack held, DestinyGunItem dg,
+                                                ShooterRuntimeState st, CleanroomGunProfile profile) {
+        if (st.reloadPhase.isReloading()) {
+            return;
+        }
+        GunStateComponent gs = GunStateAccess.getOrInit(held, player);
+        int currentHoned = gs.altModeFlag();
+        if (currentHoned >= 4 && gs.magazineAmmo() > 0) {
+            return;
+        }
+
+        int reserve = Math.max(0, gs.reserveAmmo());
+        int mag = Math.max(0, gs.magazineAmmo());
+        if (!player.isCreative() && mag + reserve < 4) {
+            int brickRounds = FrontierAmmo.consume(player, dg.spec);
+            if (brickRounds > 0) {
+                reserve += brickRounds;
+            }
+        }
+
+        int newHoned;
+        int nextReserve;
+        if (player.isCreative()) {
+            newHoned = 4;
+            nextReserve = reserve;
+        } else if (currentHoned >= 2 && mag == 1) {
+            int topUp = Math.min(4 - currentHoned, reserve);
+            if (topUp <= 0) {
+                return;
+            }
+            newHoned = currentHoned + topUp;
+            nextReserve = reserve - topUp;
+        } else {
+            int pool = mag + reserve;
+            if (pool < 2) {
+                return;
+            }
+            newHoned = Math.min(4, pool);
+            nextReserve = pool - newHoned;
+        }
+
+        int durTicks = 22; // 1.1s crisp Honed Edge compression cycle
+        long endTick = player.level().getGameTime() + durTicks;
+        final int finalHoned = newHoned;
+        final int finalRes = nextReserve;
+
+        // Commit compressed round & Honed Edge stack count immediately and run FINISHING animation lock
+        st.reloadPhase = ReloadPhase.TACTICAL_FINISHING;
+        st.reloadStartedMs = CleanroomClock.nowMillis() - profile.tacticalFeedMs();
+        if (profile.exitAdsOnReload()) {
+            st.aiming = false;
+        }
+
+        GunStateAccess.updateHeld(player, held, prev -> new GunStateComponent(
+                1, finalRes, true, prev.fireModeIndex(), finalHoned,
+                prev.heat(), prev.overheated(), prev.lastShotGameTick(), endTick, durTicks
+        ));
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+
+        ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                "block.beacon.activate", 0.78f, 1.85f);
+        ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                "block.anvil.place", 0.55f, 1.75f);
+    }
+
     public static void handleShootIntent(ServerPlayer player, CleanroomPayloads.ShootIntentPayload payload) {
         if (!player.isAlive() || player.isSpectator()
                 || !Float.isFinite(payload.pitch()) || !Float.isFinite(payload.yaw())
@@ -262,7 +340,6 @@ public final class CleanroomServerEngine {
         }
         CleanroomGunProfile profile = WeaponCombatHook.Registry.active().modifyProfile(player, held, rawProfile);
 
-        // 1. Validate relative millisecond timestamp against server base clock + network jitter window
         MinecraftServer server = player.getServer();
         double serverTickMs = server != null
                 ? Math.max(50.0, server.getTickTimesNanos()[server.getTickCount() % 100] * 1.0e-6)
@@ -276,12 +353,10 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        // 2. Enforce state lockouts: reloading, drawing, bolting, sprinting
         if (st.reloadPhase.isReloading() || st.bolting || remainingDrawMs(st) > 0L || st.sprintLockSeconds > 0.01f) {
             return;
         }
 
-        // 3. Enforce sub-tick RPM / burst cooldown with 5 ms jitter margin
         long requiredIntervalMs = (profile.fireMechanism() == FireMechanism.BURST || profile.salvoCount() > 1)
                 ? profile.burstMinIntervalMs()
                 : profile.interShotIntervalMs(st.spoolProgress);
@@ -290,20 +365,17 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        // 4. Validate charge threshold for Fusion Rifles, Linear Fusions, and Combat Bows
         float chargeRatio = Mth.clamp(payload.chargeProgress(), 0.0f, 1.0f);
         if (profile.chargeDurationMs() > 0L && chargeRatio + 0.02f < profile.chargeFireThreshold()) {
             return;
         }
 
-        // 5. Clamp client-reported angles to server player's plausible view cone to prevent silent-aim exploits
         float clampedPitch = Mth.clamp(payload.pitch(), -90.0f, 90.0f);
         float yawDiff = Mth.wrapDegrees(payload.yaw() - player.getYRot());
         float pitchDiff = clampedPitch - player.getXRot();
         float authYaw = Math.abs(yawDiff) <= 35.0f ? payload.yaw() : player.getYRot();
         float authPitch = Math.abs(pitchDiff) <= 35.0f ? clampedPitch : player.getXRot();
 
-        // 6. Check ammunition & chamber state
         GunStateComponent gs = GunStateAccess.getOrInit(held, player);
         if (gs.overheated()) {
             broadcastGunCue(player, CleanroomPayloads.CUE_DRY_FIRE, profile.weaponId(), 0.7f, 1.0f, CleanroomConfig.FOLEY_SOUND_DISTANCE);
@@ -319,6 +391,12 @@ public final class CleanroomServerEngine {
             return;
         }
 
+        // Capture Izanagi's Burden Honed Edge multiplier before spending the round
+        int honedStacks = (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5)
+                ? gs.altModeFlag() : 0;
+        float honedDamageMult = honedStacks >= 4 ? 3.5f
+                : (honedStacks == 3 ? 2.75f : (honedStacks == 2 ? 2.0f : 1.0f));
+
         st.lastAcceptedRelShotMs = payload.clientRelMs();
         st.lastFireWallMs = nowMs;
         st.validatedCharge = chargeRatio;
@@ -326,17 +404,15 @@ public final class CleanroomServerEngine {
             st.spoolProgress = Math.min(1.0f, st.spoolProgress + 0.16f);
         }
 
-        // 7. Execute single round, multi-round burst, or 7-bolt Fusion Rifle micro-salvo
         if (profile.salvoCount() > 1) {
-            // Fusion Rifle: spend 1 round up front, then emit salvoCount bolts spaced by salvoSpacingMs
-            if (!consumeOneRound(player, held, profile)) {
+            if (!consumeOneRound(player, held, profile, honedStacks > 1)) {
                 return;
             }
             SubTickSalvoScheduler.schedule(player.getUUID(), profile.salvoSpacingMs(), profile.salvoCount(), () -> {
                 if (!player.isAlive() || player.getMainHandItem() != held) {
                     return false;
                 }
-                CleanroomBallistics.emitRound(player, held, profile, st, authPitch, authYaw, chargeRatio);
+                CleanroomBallistics.emitRound(player, held, profile, st, authPitch, authYaw, chargeRatio, 1.0f, false);
                 emitThirdPersonFireSound(player, profile);
                 return true;
             });
@@ -345,27 +421,36 @@ public final class CleanroomServerEngine {
                 if (!player.isAlive() || player.getMainHandItem() != held || st.reloadPhase.isReloading()) {
                     return false;
                 }
-                if (!consumeOneRound(player, held, profile)) {
+                if (!consumeOneRound(player, held, profile, false)) {
                     return false;
                 }
-                CleanroomBallistics.emitRound(player, held, profile, st, player.getXRot(), player.getYRot(), 1.0f);
+                CleanroomBallistics.emitRound(player, held, profile, st, player.getXRot(), player.getYRot(), 1.0f, 1.0f, false);
                 emitThirdPersonFireSound(player, profile);
                 return true;
             });
         } else {
-            if (!consumeOneRound(player, held, profile)) {
+            if (!consumeOneRound(player, held, profile, honedStacks > 1)) {
                 return;
             }
-            CleanroomBallistics.emitRound(player, held, profile, st, authPitch, authYaw, chargeRatio);
-            emitThirdPersonFireSound(player, profile);
+            CleanroomBallistics.emitRound(player, held, profile, st, authPitch, authYaw, chargeRatio, honedDamageMult, honedStacks > 1);
+            if (honedStacks > 1) {
+                ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                        "entity.warden.sonic_boom", 0.55f, 1.65f);
+            }
+            if (profile.fireMechanism() != FireMechanism.BEAM_CONTINUOUS || player.tickCount % 5 == 0) {
+                emitThirdPersonFireSound(player, profile);
+            }
         }
     }
 
-    private static boolean consumeOneRound(ServerPlayer player, ItemStack held, CleanroomGunProfile profile) {
+    private static boolean consumeOneRound(ServerPlayer player, ItemStack held, CleanroomGunProfile profile, boolean clearHonedAlt) {
         long gameTick = player.level().getGameTime();
         if (player.isCreative()) {
-            GunStateAccess.updateHeld(player, held, prev ->
-                    prev.withShotRecorded(prev.magazineAmmo(), profile.bolt() != BoltMechanism.MANUAL_ACTION, prev.heat(), false, gameTick));
+            GunStateAccess.updateHeld(player, held, prev -> {
+                GunStateComponent shot = prev.withShotRecorded(
+                        prev.magazineAmmo(), profile.bolt() != BoltMechanism.MANUAL_ACTION, prev.heat(), false, gameTick);
+                return clearHonedAlt ? shot.withAltMode(0) : shot;
+            });
             return true;
         }
         GunStateComponent gs = GunStateAccess.getOrInit(held, player);
@@ -374,22 +459,28 @@ public final class CleanroomServerEngine {
                 return false;
             }
             int nextMag = gs.chambered() ? Math.max(0, gs.magazineAmmo() - 1) : 0;
-            GunStateAccess.updateHeld(player, held, prev ->
-                    prev.withShotRecorded(nextMag, false, prev.heat(), false, gameTick));
+            GunStateAccess.updateHeld(player, held, prev -> {
+                GunStateComponent shot = prev.withShotRecorded(nextMag, false, prev.heat(), false, gameTick);
+                return clearHonedAlt ? shot.withAltMode(0) : shot;
+            });
             return true;
         }
         if (gs.magazineAmmo() <= 0) {
             if (profile.bolt() == BoltMechanism.CLOSED_BOLT && gs.chambered()) {
-                GunStateAccess.updateHeld(player, held, prev ->
-                        prev.withShotRecorded(0, false, prev.heat(), false, gameTick));
+                GunStateAccess.updateHeld(player, held, prev -> {
+                    GunStateComponent shot = prev.withShotRecorded(0, false, prev.heat(), false, gameTick);
+                    return clearHonedAlt ? shot.withAltMode(0) : shot;
+                });
                 return true;
             }
             return false;
         }
         int nextMag = gs.magazineAmmo() - 1;
         boolean stillChambered = profile.bolt() == BoltMechanism.CLOSED_BOLT && nextMag > 0;
-        GunStateAccess.updateHeld(player, held, prev ->
-                prev.withShotRecorded(nextMag, stillChambered, prev.heat(), false, gameTick));
+        GunStateAccess.updateHeld(player, held, prev -> {
+            GunStateComponent shot = prev.withShotRecorded(nextMag, stillChambered, prev.heat(), false, gameTick);
+            return clearHonedAlt ? shot.withAltMode(0) : shot;
+        });
         return true;
     }
 
@@ -400,7 +491,6 @@ public final class CleanroomServerEngine {
                 ? Math.min(1.0f, st.aimProgress + dtAim)
                 : Math.max(0.0f, st.aimProgress - dtAim * 1.12f);
 
-        // Suppress sprinting while ADS or during active reload FEEDING phase (allowed again in FINISHING)
         if (st.aiming || st.reloadPhase.isFeeding()) {
             player.setSprinting(false);
         }
@@ -451,7 +541,6 @@ public final class CleanroomServerEngine {
             newPhase = ReloadPhase.IDLE;
         }
 
-        // Commit ammunition transfer at the exact FEEDING -> FINISHING (or IDLE) boundary
         if (oldPhase.isFeeding() && !newPhase.isFeeding()) {
             commitReloadAmmo(player, held, profile, empty);
         }
@@ -473,7 +562,8 @@ public final class CleanroomServerEngine {
         }
         if (profile.infiniteReserve() || player.isCreative()) {
             boolean chamber = profile.bolt() != BoltMechanism.OPEN_BOLT;
-            GunStateAccess.updateHeld(player, held, prev -> prev.withAmmoAndReload(maxMag, prev.reserveAmmo(), chamber, prev.reloadEndGameTick(), prev.reloadDurationTicks()));
+            GunStateAccess.updateHeld(player, held, prev ->
+                    prev.withAmmoAndReload(maxMag, prev.reserveAmmo(), chamber, prev.reloadEndGameTick(), prev.reloadDurationTicks()));
         } else {
             int available = Math.max(0, gs.reserveAmmo());
             if (available < needed && held.getItem() instanceof DestinyGunItem dg) {
@@ -483,7 +573,8 @@ public final class CleanroomServerEngine {
             int nextMag = gs.magazineAmmo() + loaded;
             int nextRes = Math.max(0, available - loaded);
             boolean chamber = profile.bolt() != BoltMechanism.OPEN_BOLT && nextMag > 0;
-            GunStateAccess.updateHeld(player, held, prev -> prev.withAmmoAndReload(nextMag, nextRes, chamber, prev.reloadEndGameTick(), prev.reloadDurationTicks()));
+            GunStateAccess.updateHeld(player, held, prev ->
+                    prev.withAmmoAndReload(nextMag, nextRes, chamber, prev.reloadEndGameTick(), prev.reloadDurationTicks()));
         }
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();

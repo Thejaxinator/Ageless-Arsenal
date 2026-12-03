@@ -2,12 +2,12 @@
 
 Quick orientation guide for developers navigating the clean-room weapon engine source tree (full deep-dives live in [`docs/cleanroom/README.md`](../../../../../../../docs/cleanroom/README.md)):
 
-- **`api/WeaponCombatHook.java`** — Service-provider hook between Phase 2 (`NOOP` neutral kinetic mechanics) and Phase 3 (`experimental/arsenal-mechanics` elemental damage, perks, Warframe status procs, and 3-tier ammo).
-- **`component/`** — `CleanroomRegistries` (`GUN_STATE`, `OPTIC_MOUNT`, `KINETIC_BULLET`), immutable `GunStateComponent` (`Codec` + `StreamCodec`), and `GunStateAccess` (`stack.copy()` mutation helpers).
-- **`config/CleanroomConfig.java`** — Dedicated-server-safe timing/audio constants and the dormant `ENABLE_OPTIC_MOUNT_SLOT` flag (`false` by default).
-- **`optic/`** — `OpticMountSlot` interface (implemented by `DestinyGunItem` and `TennoGunItem`) and `OpticMountData` record.
-- **`spec/`** — Pure-common mechanical descriptors (`FireMechanism`, `BoltMechanism`, `FeedMechanism`, `SpreadStance`, `ShotPattern`, `RecoilEnvelope`, `CleanroomGunProfile`) and `CleanroomProfileResolver` mapping all 70 Destiny + 27 Tenno weapons.
-- **`state/`** — `CleanroomClock`, `ReloadPhase` (`TACTICAL_FEEDING`/`FINISHING`, `EMPTY_FEEDING`/`FINISHING`), `ShooterRuntimeState`, `SubTickSalvoScheduler`, and authoritative `CleanroomServerEngine`.
-- **`ballistics/`** — 20-tick `LagCompHitboxTracker` ring buffer, swept ray-AABB `CleanroomBulletEntity`, and `CleanroomBallistics` stance/bloom/pattern emitter.
-- **`network/`** — `CleanroomPayloads` (`CustomPacketPayload` + `StreamCodec` on `cleanroom-1` with `IPayloadContext#enqueueWork`) and side-safe `CleanroomClientBridge`.
-- **`client/`** (`Dist.CLIENT` isolated) — `CleanroomClientController`, `CleanroomBulletRenderer`, `gunfeel/CubicRecoilSpline`, `gunfeel/AdsChannelCurve`, and 4-layer `sound/CleanroomSoundEngine`.
+- **`api/WeaponCombatHook.java`** — Service-provider hook between Phase 2 baseline mechanics and Phase 3 (`experimental/arsenal-mechanics` elemental damage, perks, Warframe status procs, and 3-tier ammo).
+- **`component/`** — `CleanroomRegistries` (`GUN_STATE`, `OPTIC_MOUNT`, `KINETIC_BULLET`), immutable `GunStateComponent`, and `GunStateAccess` (`stack.copy()` helpers).
+- **`config/CleanroomConfig.java`** — Timing/audio constants and dormant `ENABLE_OPTIC_MOUNT_SLOT` (`false` by default).
+- **`optic/`** — `OpticMountSlot` interface and `OpticMountData` record.
+- **`spec/`** — Mechanical descriptors (`FireMechanism`, `BoltMechanism`, `FeedMechanism`, `SpreadStance`, `ShotPattern`, `RecoilEnvelope`, `CleanroomGunProfile` including `explosionRadiusBlocks`/`splashDamageRatio`/`visualElement`) and `CleanroomProfileResolver`.
+- **`state/`** — `CleanroomClock`, `ReloadPhase`, `ShooterRuntimeState`, `SubTickSalvoScheduler`, and `CleanroomServerEngine` (including Izanagi's Burden Hold-`[R]` Honed Edge compression).
+- **`ballistics/`** — 20-tick `LagCompHitboxTracker`, swept + radial-explosive `CleanroomBulletEntity`, and `CleanroomBallistics` (including instantaneous continuous beam & Kuva Nukor chain solver).
+- **`network/`** — `CleanroomPayloads` (`cleanroom-1` `CustomPacketPayload` + `StreamCodec` with `enqueueWork`) and side-safe `CleanroomClientBridge`.
+- **`client/`** (`Dist.CLIENT` isolated) — `CleanroomClientController`, 3D ordnance `CleanroomBulletRenderer`, 60+ FPS volumetric `CleanroomBeamRenderer`, `gunfeel/CubicRecoilSpline`, `gunfeel/AdsChannelCurve`, and `sound/CleanroomSoundEngine` (paired with `mixin/GameRendererBobMixin` for ADS/scope walk stabilization).

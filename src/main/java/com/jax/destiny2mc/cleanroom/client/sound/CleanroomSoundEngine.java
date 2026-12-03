@@ -45,6 +45,28 @@ public final class CleanroomSoundEngine {
         dryFireLatched = false;
     }
 
+    private static long lastBeamHumMs = 0L;
+
+    public static void tickContinuousBeamHum(LocalPlayer player, CleanroomGunProfile profile) {
+        if (player == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (now - lastBeamHumMs < 160L) {
+            return;
+        }
+        lastBeamHumMs = now;
+        String path = profile.weaponId().getPath();
+        if (path.startsWith("ignis")) {
+            playLayer(player, mc("item.firecharge.use"), 0.28f, 1.32f, 24, true, 2);
+        } else if (path.contains("nukor")) {
+            playLayer(player, mc("block.beacon.ambient"), 0.42f, 1.85f, 24, true, 2);
+            playLayer(player, mc("block.amethyst_block.chime"), 0.18f, 1.95f, 16, true, 2);
+        } else {
+            playLayer(player, mc("block.beacon.ambient"), 0.36f, 1.72f, 24, true, 2);
+        }
+    }
+
     public static void playDryFireOnce(LocalPlayer player) {
         if (player == null || dryFireLatched) {
             return;

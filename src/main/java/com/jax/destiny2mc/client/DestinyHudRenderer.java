@@ -128,7 +128,9 @@ public class DestinyHudRenderer {
     }
 
     public static String getBl4ModeLabel(ItemStack itemStack, WeaponSpec weaponSpec) {
-        if (weaponSpec.perkId == 5 && GunDataHelper.getInt(itemStack, "d2_honed", 0) > 1) return "Honed Edge";
+        var gsHoned = itemStack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get());
+        int honed = (gsHoned != null && gsHoned.altModeFlag() > 1) ? gsHoned.altModeFlag() : GunDataHelper.getInt(itemStack, "d2_honed", 0);
+        if (weaponSpec.perkId == 5 && honed > 1) return "Honed Edge x" + honed;
         var gsMode = itemStack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get());
         int altFlag = gsMode != null ? gsMode.altModeFlag() : GunDataHelper.getInt(itemStack, "d2_alt", 0);
         if (weaponSpec.perkId == 20 && altFlag > 0) return "Wolves Mode";
