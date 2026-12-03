@@ -1,57 +1,141 @@
 package com.jax.destiny2mc.ageless.fx.client;
 
-import com.jax.destiny2mc.ageless.fx.*;
-import com.jax.destiny2mc.entity.*;
+import com.jax.destiny2mc.ageless.fx.EffectProfile;
+import com.jax.destiny2mc.ageless.fx.ProjectileLook;
+import com.jax.destiny2mc.entity.HiveSoulfireBoltEntity;
+import com.jax.destiny2mc.entity.ScorchRocketEntity;
+import com.jax.destiny2mc.entity.ShockBoltEntity;
+import com.jax.destiny2mc.entity.ShockGrenadeEntity;
+import com.jax.destiny2mc.entity.ShrapnelPelletEntity;
+import com.jax.destiny2mc.entity.VexSlapBoltEntity;
+import com.jax.destiny2mc.entity.VoidAxiomBoltEntity;
+import com.jax.destiny2mc.entity.WireRifleBoltEntity;
 import com.jax.destiny2mc.frontier.FrontierProjectile;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
-/** Draw at the replicated projectile pose, so movement, wall attachment and detonation agree with gameplay. */
+/**
+ * Renders replicated projectiles (FrontierProjectile, Telesto mines, Outbreak nanites, Scorch rockets,
+ * Hive Soulfire bolts, Fallen Shock bolts/grenades, Vex Slap bolts, Void Axiom bolts) using crisp
+ * GL_NEAREST pixel-art orb/shard billboards and camera-crossed plasma tail ribbons.
+ */
+@OnlyIn(Dist.CLIENT)
 public final class BoltMesh {
-    public static boolean draw(Entity e,float partial,PoseStack poses,MultiBufferSource buffers){
+    private BoltMesh() {}
+
+    public static boolean draw(Entity entity, float partial, PoseStack poses, MultiBufferSource buffers) {
         EffectProfile p;
-        boolean stuck=false;
-        if(e instanceof FrontierProjectile bolt && bolt instanceof ProjectileLook look){p=look.ageless$profile();stuck=look.ageless$stuck();}
-        else if(e instanceof HiveSoulfireBoltEntity)p=EffectProfile.SOULFIRE;
-        else if(e instanceof ShockBoltEntity || e instanceof WireRifleBoltEntity || e instanceof ShockGrenadeEntity)p=EffectProfile.ARC;
-        else if(e instanceof ScorchRocketEntity || e instanceof VexSlapBoltEntity)p=EffectProfile.SOLAR;
-        else if(e instanceof VoidAxiomBoltEntity)p=EffectProfile.VOID;
-        else if(e instanceof ShrapnelPelletEntity)p=EffectProfile.KINETIC;
-        else return false;
-        VoxelMesh m=new VoxelMesh(buffers.getBuffer(VoxelMesh.TYPE),poses.last().pose(),30);
-        Vec3 dir=e.getDeltaMovement().normalize();if(dir.lengthSqr()<.5)dir=new Vec3(0,0,1);
-        Vec3 side=VoxelMesh.side(dir),up=dir.cross(side),center=Vec3.ZERO;
-        double time=(e.tickCount+partial)*.42, pulse=.5+.5*Math.sin(time+e.getId());
-        if(p==EffectProfile.NANITE){
-            // A small swarm cluster has a square dark center and three orbiting red motes.
-            m.cube(center,.065,p.shade,252);
-            for(int i=0;i<3;i++){
-                double a=time*.7+i*Math.PI*2/3;
-                Vec3 mot=side.scale(Math.cos(a)*.102).add(up.scale(Math.sin(a)*.102)).add(dir.scale(-.04*i));
-                m.cube(mot,.037,p.color,249);m.bar(mot.subtract(dir.scale(.15)),mot,.016,p.core,180);
+        boolean stuck = false;
+        if (entity instanceof FrontierProjectile && entity instanceof ProjectileLook look) {
+            p = look.ageless$profile();
+            stuck = look.ageless$stuck();
+        } else if (entity instanceof HiveSoulfireBoltEntity) {
+            p = EffectProfile.SOULFIRE;
+        } else if (entity instanceof ShockBoltEntity || entity instanceof WireRifleBoltEntity || entity instanceof ShockGrenadeEntity) {
+            p = EffectProfile.ARC;
+        } else if (entity instanceof ScorchRocketEntity || entity instanceof VexSlapBoltEntity) {
+            p = EffectProfile.SOLAR;
+        } else if (entity instanceof VoidAxiomBoltEntity) {
+            p = EffectProfile.VOID;
+        } else if (entity instanceof ShrapnelPelletEntity) {
+            p = EffectProfile.BLAST;
+        } else {
+            return false;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        var camera = mc.gameRenderer.getMainCamera();
+        FxRenderTypes.Batcher batcher = new FxRenderTypes.Batcher(buffers, poses.last().pose(), camera, 48);
+
+        Vec3 vel = entity.getDeltaMovement();
+        Vec3 dir = vel.lengthSqr() > 1.0e-4 ? vel.normalize() : new Vec3(0.0, 0.0, 1.0);
+        Basis basis = Basis.fromForward(dir);
+        Vec3 center = Vec3.ZERO;
+
+        double time = (entity.tickCount + partial) * 0.45;
+        double pulse = 0.5 + 0.5 * Math.sin(time + entity.getId());
+        int orbFrame = (int) ((entity.tickCount + entity.getId()) / 2) % FxTextures.ORB.frames();
+        int shardFrame = (int) ((entity.tickCount + entity.getId()) / 2) % FxTextures.SHARD.frames();
+
+        // Outbreak Perfected / SIVA Nanite swarm: dark-red pixel core + 3 orbiting SIVA crystal shards + micro-ribbons
+        if (p == EffectProfile.NANITE) {
+            batcher.flipbookBillboard(FxTextures.ORB, false, center, 0.11, time * 0.4, orbFrame, p.shade, 245);
+            batcher.flipbookBillboard(FxTextures.MUZZLE, true, center, 0.09, -time * 0.6, orbFrame % 4, p.core, 220);
+            for (int i = 0; i < 3; i++) {
+                double ang = time * 0.85 + i * (Curve.TAU / 3.0);
+                Vec3 mote = basis.right().scale(Math.cos(ang) * 0.14)
+                        .add(basis.up().scale(Math.sin(ang) * 0.14))
+                        .add(dir.scale(-0.05 * i));
+                batcher.flipbookBillboard(FxTextures.SHARD, false, mote, 0.075, ang, (shardFrame + i) % 4, p.color, 250);
+                batcher.flipbookBillboard(FxTextures.SHARD, true, mote, 0.055, ang, (shardFrame + i) % 4, p.core, 225);
+                batcher.ribbonSegment(
+                        FxTextures.RIBBON_BEAM, true,
+                        mote.subtract(dir.scale(0.22)), mote,
+                        0.018, 0.032, 0.0f, 1.0f, 3,
+                        p.color, 90, p.core, 210
+                );
             }
             return true;
         }
-        if(!stuck){
-            double tail=Math.clamp(e.getDeltaMovement().length()*.75,.21,1.25);
-            m.bar(dir.scale(-tail),center,.045,p.color,168);
-            m.bar(dir.scale(-tail*.69),center,.021,p.core,218);
-            if(p==EffectProfile.TAKEN || p==EffectProfile.RESONANCE){
-                m.cube(dir.scale(-tail*.78),.054,p.shade,201);m.cube(dir.scale(-tail*.44),.079,p.color,192);
+
+        // Airborne energy wake ribbon & rocket exhaust plume
+        if (!stuck) {
+            double speed = vel.length();
+            double tailLen = Math.clamp(speed * 0.95, 0.28, 1.65);
+            float uScroll = (float) (-time * 0.75);
+            Vec3 tailTip = dir.scale(-tailLen);
+
+            batcher.ribbonSegment(
+                    FxTextures.RIBBON_BEAM, false,
+                    tailTip, center,
+                    0.020, 0.075,
+                    uScroll, uScroll + 1.25f, p.ribbonBand(),
+                    p.shade, 40, p.color, 220
+            );
+            batcher.ribbonSegment(
+                    FxTextures.RIBBON_BEAM, true,
+                    dir.scale(-tailLen * 0.78), center,
+                    0.012, 0.048,
+                    uScroll, uScroll + 1.0f, p.ribbonBand(),
+                    p.color, 60, p.core, 245
+            );
+
+            if (entity instanceof ScorchRocketEntity || p == EffectProfile.TAKEN || p == EffectProfile.RESONANCE) {
+                int smokeFrame = (entity.tickCount * 2) % FxTextures.SMOKE.frames();
+                batcher.flipbookBillboard(FxTextures.SMOKE, false, dir.scale(-tailLen * 0.48), 0.14, time * 0.3, smokeFrame, p.shade, 195);
+                batcher.flipbookBillboard(FxTextures.SPARK, true, dir.scale(-tailLen * 0.25), 0.11, -time, smokeFrame % 6, p.core, 235);
             }
         }
-        double radius=stuck?.13:.102;
-        m.cube(center,radius*(1+.15*pulse),p.shade,254);
-        m.bar(dir.scale(-radius*1.6),dir.scale(radius*1.65),radius*.45,p.core,253);
-        // Three free-floating prongs echo a charged fusion mine; an attached mine breathes in place.
-        int points=(p==EffectProfile.VOID||p==EffectProfile.RESONANCE)?3:4;
-        for(int i=0;i<points;i++){
-            double phase=i*(2*Math.PI/points)+time*.26;
-            Vec3 tip=side.scale(Math.cos(phase)).add(up.scale(Math.sin(phase))).scale(radius*(1.2+.20*pulse));
-            m.bar(tip.add(dir.scale(-radius*.9)),tip.add(dir.scale(radius)),radius*.32,p.color,239);
+
+        // Core pixel-art bolt orb + additive star corona + orbiting elemental prongs (e.g., Telesto attached mine)
+        double coreRadius = (stuck ? 0.165 : 0.135) * (1.0 + 0.14 * pulse);
+        batcher.flipbookBillboard(FxTextures.ORB, false, center, coreRadius * 1.15, time * 0.35, orbFrame, p.color, 250);
+        batcher.flipbookBillboard(FxTextures.ORB, true, center, coreRadius * 0.88, -time * 0.5, orbFrame, p.core, 245);
+
+        if (stuck) {
+            // Planted fusion/shock mine renders a subtle pulsing pixel ground ring
+            batcher.planarSprite(
+                    FxTextures.RING_TELEGRAPH, true,
+                    center, basis.right(), basis.up(),
+                    0.26 + 0.06 * pulse, p.color, (int) (145 + 75 * pulse)
+            );
         }
+
+        int prongs = (p == EffectProfile.VOID || p == EffectProfile.RESONANCE) ? 3 : 4;
+        for (int i = 0; i < prongs; i++) {
+            double phase = i * (Curve.TAU / prongs) + time * 0.32;
+            Vec3 satellite = basis.right().scale(Math.cos(phase))
+                    .add(basis.up().scale(Math.sin(phase)))
+                    .scale(coreRadius * (1.28 + 0.18 * pulse));
+            FxTextures.Flipbook satBook = p.hasShardDebris() ? FxTextures.SHARD : FxTextures.SPARK;
+            batcher.flipbookBillboard(satBook, true, satellite, coreRadius * 0.48, phase, i % satBook.frames(), p.core, 225);
+        }
+
         return true;
     }
 }
