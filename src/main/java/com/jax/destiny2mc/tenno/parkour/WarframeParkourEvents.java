@@ -9,8 +9,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 @EventBusSubscriber(modid = "destiny2mc")
 public final class WarframeParkourEvents {
@@ -18,20 +20,26 @@ public final class WarframeParkourEvents {
     }
 
     @SubscribeEvent
+    public static void onRegister(RegisterEvent event) {
+        ServerParkour.registerAttachments(event);
+    }
+
+    @SubscribeEvent
     public static void onPlayerTickPost(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             WarframePassiveAbilities.tick(serverPlayer);
-            ParkourServerHandler.tickPlayer(serverPlayer);
+            ServerParkour.tickPlayer(serverPlayer);
         }
     }
 
     @SubscribeEvent
     public static void onLivingFall(LivingFallEvent event) {
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
-            if (WarframePassiveAbilities.onPlayerLanded(serverPlayer, event.getDistance())
-                    || ParkourServerHandler.shouldCancelFallDamage(serverPlayer)) {
+            if (WarframePassiveAbilities.onPlayerLanded(serverPlayer, event.getDistance())) {
                 event.setCanceled(true);
+                return;
             }
+            ServerParkour.handleFall(serverPlayer, event);
         }
     }
 
@@ -45,11 +53,17 @@ public final class WarframeParkourEvents {
                 return;
             }
             event.setAmount(modifiedIncoming);
+            ServerParkour.applyRollDamageReduction(defender, event);
         }
         if (event.getSource().getEntity() instanceof ServerPlayer attacker && event.getEntity() instanceof LivingEntity target) {
             float modified = WarframePassiveAbilities.modifyOutgoingMeleeDamage(attacker, target, event.getAmount());
             event.setAmount(modified);
         }
+    }
+
+    @SubscribeEvent
+    public static void onLivingKnockBack(LivingKnockBackEvent event) {
+        ServerParkour.onKnockBack(event);
     }
 
     @SubscribeEvent
@@ -62,6 +76,5 @@ public final class WarframeParkourEvents {
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         WarframeAbilityState.remove(event.getEntity().getUUID());
-        ParkourState.remove(event.getEntity().getUUID());
     }
 }
