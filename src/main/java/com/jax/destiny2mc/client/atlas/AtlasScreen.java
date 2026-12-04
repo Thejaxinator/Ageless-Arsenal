@@ -27,7 +27,7 @@ public class AtlasScreen extends Screen {
  private static final String[] FACTIONS_ALL={"all","fallen","hive","vex","cabal","taken","scorn","dread","corpus"};
  private static final String[] FACTIONS_DESTINY={"all","fallen","hive","vex","cabal","taken","scorn","dread"};
  private static final String[] FACTIONS_WARFRAME={"all","corpus"};
- private int tab,listScroll,guideScroll,ticks,pose=1;
+ private int tab,listScroll,siteScroll,guideScroll,ticks,pose=1;
  private String site="petition_court",enemy="vorgeth",realm="all",faction="all",query="";
  private boolean bosses,searchFocus,paused,dragging;
  private float yaw=-24,pitch=-8,zoom=1,scale=1;
@@ -57,7 +57,7 @@ public class AtlasScreen extends Screen {
  private void resetView(){zoom=1;yaw=-24;pitch=-8;}
  private void openBestiary(){tab=1;query="";realm="all";faction="all";bosses=false;searchFocus=false;resetPreview();}
  private void openLocator(){tab=0;searchFocus=false;chooseSite(site);}
- private boolean ruin(){return tab==0&&DungeonSites.site(site)==null;}
+ private boolean ruin(){return tab==0&&DungeonSites.site(site)==null&&!isBossStronghold(site);}
  private int bx(double x){return (int)((x-ox)/scale);}
  private int by(double y){return (int)((y-oy)/scale);}
  private boolean inside(int x,int y,int l,int t,int w,int h){return x>=l&&y>=t&&x<l+w&&y<t+h;}
@@ -65,12 +65,86 @@ public class AtlasScreen extends Screen {
  private List<BestiaryCatalog.Entry> entries(){return BestiaryCatalog.filter(query,realm,faction,bosses);}
  private List<String> sites(){List<String> out=new ArrayList<>();DungeonSites.ALL.forEach(s->out.add(s.id()));out.addAll(DungeonSites.RUINS);return out;}
  private BestiaryCatalog.Entry selected(){return BestiaryCatalog.get(enemy);}
- private static String siteName(String id){return switch(id){case "cosmodrome_remnant" -> "Fallen Ether Bunker";case "vex_conduit" -> "Vex Transit Gate";case "warmind_relay" -> "Cabal Forward Base";case "exodus_bulkhead" -> "Scorn Ether Still";case "creation_annex" -> "Dread Resonance Needle";case "petition_court" -> "Court of Petitions";case "heresy_pit" -> "Cradle of Embers";case "avarice_vault" -> "Rusted Vault";case "siren_spire" -> "Siren’s Watch";default -> "";};}
- private static String siteDetail(String id){return switch(id){case "cosmodrome_remnant" -> "A ribbed salvage shelter. The curved roof covers the ether tanks and a service passage.";case "vex_conduit" -> "A stepped bronze portal on a causeway. Follow the luminous channel beneath the gate to its cache.";case "warmind_relay" -> "A red-armored command bunker, with a recessed gate, paired firing slits and a rooftop signal mast.";case "exodus_bulkhead" -> "A scavenged refinery built around a caged dark-ether vat. The service deck runs behind the vessel.";case "creation_annex" -> "A split black pyramid conducts amber resonance through a suspended central prism.";case "petition_court" -> "An open-roof Awoken chapel. Pointed arches surround the petition basin and leave the Keepers room to appear.";case "heresy_pit" -> "A Hive sacrificial crucible with paired horned buttresses and a fiery crown above the far apse.";case "avarice_vault" -> "An Eliksni salvage hangar. A great circular vault door fills the rear bulkhead and two gantries flank the crystal floor.";case "siren_spire" -> "A Warmind communications platform occupied by Vex. Four receiver circuits converge below its antenna gantry.";default -> "";};}
- private static String siteSize(String id){return switch(id){case "cosmodrome_remnant" -> "25 × 14 × 25 blocks";case "vex_conduit" -> "25 × 18 × 25 blocks";case "warmind_relay" -> "27 × 16 × 27 blocks";case "exodus_bulkhead" -> "23 × 17 × 23 blocks";case "creation_annex" -> "23 × 19 × 23 blocks";case "petition_court" -> "31 × 18 × 31 blocks";case "heresy_pit" -> "31 × 18 × 31 blocks";case "avarice_vault" -> "31 × 15 × 31 blocks";case "siren_spire" -> "31 × 20 × 31 blocks";default -> "";};}
+ private static boolean isBossStronghold(String id){return Set.of("fallen_walker_yard","fallen_ketch_bastion","hive_darkblade_pit","hive_scarlet_spire","vex_modular_arena","vex_primordial_roost","cabal_land_tank","cabal_arms_depot","scorn_fanatic_lair").contains(id);}
+ private static String strongholdBoss(String id){return switch(id){case "fallen_walker_yard"->"devil_walker";case "fallen_ketch_bastion"->"taniks";case "hive_darkblade_pit"->"alak_hul";case "hive_scarlet_spire"->"hashladun";case "vex_modular_arena"->"protheon_boss";case "vex_primordial_roost"->"persys_boss";case "cabal_land_tank"->"valus_ta_aurc";case "cabal_arms_depot"->"bracus_zahn";case "scorn_fanatic_lair"->"fikrul";default->"";};}
+ private static String siteName(String id){return switch(id){
+  case "fallen_walker_yard" -> "Devil Walker Siege Yard";
+  case "fallen_ketch_bastion" -> "Ketch Mercenary Bastion";
+  case "hive_darkblade_pit" -> "Sunless Darkblade Pit";
+  case "hive_scarlet_spire" -> "Scarlet Coven Spire";
+  case "vex_modular_arena" -> "Modular Mind Nexus";
+  case "vex_primordial_roost" -> "Primordial Spire Roost";
+  case "cabal_land_tank" -> "Imperial Land Tank";
+  case "cabal_arms_depot" -> "Arms Dealer Hangar";
+  case "scorn_fanatic_lair" -> "Dark Ether Sanctum";
+  case "fallen_outpost" -> "Fallen Skiff Outpost";
+  case "hive_citadel" -> "Hellmouth Citadel";
+  case "vex_citadel_conflux" -> "Pyramidion Conflux";
+  case "cabal_firebase" -> "Red Legion Firebase";
+  case "cosmodrome_remnant" -> "Fallen Ether Bunker";
+  case "vex_conduit" -> "Vex Transit Gate";
+  case "warmind_relay" -> "Cabal Forward Base";
+  case "exodus_bulkhead" -> "Scorn Ether Still";
+  case "creation_annex" -> "Dread Resonance Needle";
+  case "petition_court" -> "Court of Petitions";
+  case "heresy_pit" -> "Cradle of Embers";
+  case "avarice_vault" -> "Rusted Vault";
+  case "siren_spire" -> "Siren’s Watch";
+  default -> id;
+ };}
+ private static String siteDetail(String id){return switch(id){
+  case "fallen_walker_yard" -> "Fallen Timberland combat stronghold guarded directly by a Devil Walker tank and stocked with salvage caches.";
+  case "fallen_ketch_bastion" -> "Fallen Timberland mercenary prow guarded by Taniks, the Scarred. Pure combat boss fight with vault chests.";
+  case "hive_darkblade_pit" -> "Hive Crags sunken blackstone coliseum guarded by Alak-Hul, the Darkblade. No puzzle immunity—fight to claim the vault.";
+  case "hive_scarlet_spire" -> "Hive Crags crimson ritual tower guarded by Hashladûn above soulfire braziers and Hive loot caches.";
+  case "vex_modular_arena" -> "Radiolarian Expanse stepped bronze nexus guarded by Protheon, Modular Mind, with Vex supply chests.";
+  case "vex_primordial_roost" -> "Radiolarian Expanse cantilevered monolith roost guarded by Persys, Primordial Ruin, over radiolaria conduits.";
+  case "cabal_land_tank" -> "Cabal Barrens armored crawler hull guarded by Valus Ta’aurc, featuring an upper war-room loot vault.";
+  case "cabal_arms_depot" -> "Cabal Barrens gunship hangar guarded by Bracus Zahn, stocked with Red Legion munitions and caches.";
+  case "scorn_fanatic_lair" -> "Swamp & dark-forest corrupted arena guarded by Fikrul, the Fanatic, surrounded by dark-ether caches.";
+  case "fallen_outpost" -> "Fallen Timberland Skiff landing pad, sniper watchtowers, and under-deck armory caches.";
+  case "hive_citadel" -> "Hive Crags towering Scarlet spire above a multi-floor underground Hellmouth summoning pit and vaults.";
+  case "vex_citadel_conflux" -> "Radiolarian Expanse tiered Pyramidion temple with radiolaria aqueducts, transfer gate, and conflux caches.";
+  case "cabal_firebase" -> "Cabal Barrens fortified Red Legion forward operating base with AA turrets, courtyard caches, and war room.";
+  case "cosmodrome_remnant" -> "Fallen Timberland ribbed salvage shelter covering ether tanks and a supply cache.";
+  case "vex_conduit" -> "Radiolarian Expanse stepped bronze portal on a causeway above a luminous cache.";
+  case "warmind_relay" -> "Cabal Barrens red-armored command bunker with paired firing slits and supply cache.";
+  case "exodus_bulkhead" -> "Scavenged Scorn refinery built around a caged dark-ether vat in swamps and dark forests.";
+  case "creation_annex" -> "Split black Dread pyramid conducting amber resonance through a suspended central prism.";
+  case "petition_court" -> "An open-roof Awoken chapel. Pointed arches surround the petition basin and leave the Keepers room to appear.";
+  case "heresy_pit" -> "A Hive sacrificial crucible in Hive Crags with paired horned buttresses and a fiery crown.";
+  case "avarice_vault" -> "An Eliksni salvage hangar in Fallen Timberland. A circular vault door fills the rear bulkhead.";
+  case "siren_spire" -> "A Vex-occupied Spire platform in the Radiolarian Expanse with four receiver circuits.";
+  default -> "";
+ };}
+ private static String siteSize(String id){return switch(id){
+  case "fallen_walker_yard" -> "35 × 18 × 35 blocks";
+  case "fallen_ketch_bastion" -> "33 × 21 × 33 blocks";
+  case "hive_darkblade_pit" -> "33 × 22 × 33 blocks";
+  case "hive_scarlet_spire" -> "29 × 28 × 29 blocks";
+  case "vex_modular_arena" -> "33 × 22 × 33 blocks";
+  case "vex_primordial_roost" -> "29 × 21 × 29 blocks";
+  case "cabal_land_tank" -> "39 × 21 × 31 blocks";
+  case "cabal_arms_depot" -> "33 × 20 × 33 blocks";
+  case "scorn_fanatic_lair" -> "29 × 19 × 29 blocks";
+  case "fallen_outpost" -> "31 × 19 × 31 blocks";
+  case "hive_citadel" -> "31 × 48 × 31 blocks";
+  case "vex_citadel_conflux" -> "33 × 24 × 33 blocks";
+  case "cabal_firebase" -> "41 × 22 × 41 blocks";
+  case "cosmodrome_remnant" -> "25 × 14 × 25 blocks";
+  case "vex_conduit" -> "25 × 18 × 25 blocks";
+  case "warmind_relay" -> "27 × 16 × 27 blocks";
+  case "exodus_bulkhead" -> "23 × 17 × 23 blocks";
+  case "creation_annex" -> "23 × 19 × 23 blocks";
+  case "petition_court" -> "31 × 18 × 31 blocks";
+  case "heresy_pit" -> "31 × 18 × 31 blocks";
+  case "avarice_vault" -> "31 × 15 × 31 blocks";
+  case "siren_spire" -> "31 × 20 × 31 blocks";
+  default -> "";
+ };}
 
  private void chooseEnemy(String id){enemy=id;resetPreview();}
- private void chooseSite(String id){site=id;var s=DungeonSites.site(id);if(s!=null)enemy=s.boss();resetPreview();}
+ private void chooseSite(String id){site=id;var s=DungeonSites.site(id);if(s!=null)enemy=s.boss();else if(isBossStronghold(id))enemy=strongholdBoss(id);List<String> all=sites();int idx=all.indexOf(id);if(idx>=0){if(idx<siteScroll)siteScroll=idx;if(idx>=siteScroll+9)siteScroll=idx-8;}resetPreview();}
  private void request(int action){
   PacketDistributor.sendToServer(new AtlasNetwork.Request(action,site));
   if(action==0)AtlasClient.RESULTS.put(site,new AtlasNetwork.Reply(site,"scanning",0,0,0,"minecraft:overworld","Scanning for nearby structures...",false));
@@ -182,16 +256,20 @@ public class AtlasScreen extends Screen {
  }
  private void locatorList(AtlasCanvas c,int mx,int my){
   c.label(34,91,"SIGNALS",INK,.98f,1.4f);
-  c.text(34,112,DungeonSites.ALL.size()+" dungeons  /  "+DungeonSites.RUINS.size()+" landmarks",SECONDARY,.95f);
-  int row=0;for(String id:sites()){
-   int y=140+row*36;boolean active=id.equals(site),over=inside(mx,my,32,y,208,32);
-   if(active||over)c.fill(32,y,208,32,active?CREAM:0xffd0d3c9);
+  c.text(34,112,DungeonSites.ALL.size()+" dungeons  /  "+DungeonSites.RUINS.size()+" strongholds & sites",SECONDARY,.88f);
+  List<String> all=sites();siteScroll=Math.clamp(siteScroll,0,Math.max(0,all.size()-9));
+  for(int row=0;row<9&&row+siteScroll<all.size();row++){
+   String id=all.get(row+siteScroll);
+   int y=140+row*36;boolean active=id.equals(site),over=inside(mx,my,32,y,204,32);
+   if(active||over)c.fill(32,y,204,32,active?CREAM:0xffd0d3c9);
    c.fill(32,y,active?3:1,32,active?0xff927c4e:0xff7c877b);
-   c.strong(43,y+5,trim(siteName(id),188),INK,1);
-   c.text(43,y+20,DungeonSites.site(id)!=null?"DUNGEON  /  CHALLENGE ALTAR":"SITE  /  EXPLORATION",SECONDARY,.76f);
-   focusMark(c,"site:"+id,32,y,208,32);row++;
+   c.strong(43,y+5,trim(siteName(id),184),INK,1);
+   String kind=DungeonSites.site(id)!=null?"DUNGEON  /  CHALLENGE ALTAR":isBossStronghold(id)?"STRONGHOLD  /  BOSS GUARDED":"SITE  /  EXPLORATION";
+   c.text(43,y+20,kind,SECONDARY,.74f);
+   focusMark(c,"site:"+id,32,y,204,32);
   }
-  c.text(34,483,"Coordinates from your current world",SECONDARY,.9f);
+  scrollbar(c,242,140,320,all.size(),9,siteScroll,false);
+  c.text(34,483,"Scroll for all sites • 6,144-block scan",SECONDARY,.86f);
  }
  private void enemyList(AtlasCanvas c,int mx,int my){
   c.label(34,79,"SEARCH THE ARCHIVE",INK,.73f,1);
@@ -278,7 +356,7 @@ public class AtlasScreen extends Screen {
    if(location!=null){add(lines,location.origin()+" / compact encounter",MUTED);add(lines,"Upper structure: "+siteSize(site)+". "+location.habitat()+".",MUTED);}
    else{add(lines,siteDetail(site),WHITE);add(lines,siteSize(site)+". Explore the site for a supply cache.",MUTED);}
    var result=AtlasClient.RESULTS.get(site);heading(lines,"SIGNAL / COORDINATES");
-   if(result==null)add(lines,"Select Locate nearby to scan this world's structure generation within 4,096 blocks.",WHITE);
+   if(result==null)add(lines,"Select Locate nearby to scan this world's structure generation within 6,144 blocks.",WHITE);
    else{add(lines,result.message(),WHITE);var confirmed=AtlasClient.CONFIRMED.get(site);if(confirmed!=null){add(lines,"X "+confirmed.x()+"   Y ~"+confirmed.y()+"   Z "+confirmed.z(),GOLD);add(lines,"Overworld. Y is the structure's center; find the entrance at ground level.",MUTED);}}
   }
   if(!ruin()&&entry!=null){
@@ -333,13 +411,13 @@ public class AtlasScreen extends Screen {
  private void clampList(List<BestiaryCatalog.Entry> list){listScroll=Math.clamp(listScroll,0,Math.max(0,list.size()-9));}
  private void syncControls(){
   List<BestiaryCatalog.Entry> list=entries();clampList(list);
-  String sig=tab+"/"+site+"/"+enemy+"/"+query+"/"+realm+"/"+faction+"/"+bosses+"/"+listScroll+"/"+paused+"/"+scanning()+"/"+AtlasClient.CONFIRMED.containsKey(site)+"/"+(AtlasClient.waypoint!=null);
+  String sig=tab+"/"+site+"/"+enemy+"/"+query+"/"+realm+"/"+faction+"/"+bosses+"/"+listScroll+"/"+siteScroll+"/"+paused+"/"+scanning()+"/"+AtlasClient.CONFIRMED.containsKey(site)+"/"+(AtlasClient.waypoint!=null);
   if(sig.equals(controlSignature))return;
   String focus=getFocused() instanceof AtlasControl a?a.id:"";
   clearWidgets();controls.clear();controlSignature=sig;
   control("locator","Locator page",608,19,148,29,true,this::openLocator);
   control("bestiary","Bestiary page",764,19,172,29,true,this::openBestiary);
-  if(tab==0){int row=0;for(String id:sites()){control("site:"+id,siteName(id),32,140+row++*36,208,32,true,()->chooseSite(id));}}
+  if(tab==0){List<String> all=sites();siteScroll=Math.clamp(siteScroll,0,Math.max(0,all.size()-9));for(int row=0;row<9&&row+siteScroll<all.size();row++){String id=all.get(row+siteScroll);control("site:"+id,siteName(id),32,140+row*36,204,32,true,()->chooseSite(id));}}
   else{
    control("search","Search enemies. Type a name, universe, faction or origin",34,93,204,23,true,()->searchFocus=true);
    for(int i=0;i<REALMS.length;i++){String r=REALMS[i];control("realm:"+r,"Universe: "+r,34+i*69,121,66,17,true,()->{realm=r;faction="all";listScroll=0;});}
@@ -377,6 +455,7 @@ public class AtlasScreen extends Screen {
  @Override public boolean mouseScrolled(double px,double py,double dx,double dy){
   int x=bx(px),y=by(py);
   if(!ruin()&&inside(x,y,264,132,318,277)){zoom=Math.clamp(zoom+(float)dy*.1f,.55f,1.65f);return true;}
+  if(x<248&&tab==0){List<String> all=sites();siteScroll=Math.clamp(siteScroll+(dy>0?-2:2),0,Math.max(0,all.size()-9));controlSignature="";return true;}
   if(x<248&&tab==1){listScroll+=dy>0?-2:2;clampList(entries());controlSignature="";return true;}
   if(x>=598){guideScroll=Math.clamp(guideScroll+(dy>0?-3:3),0,Math.max(0,guideLines-guideVisible));return true;}return false;
  }

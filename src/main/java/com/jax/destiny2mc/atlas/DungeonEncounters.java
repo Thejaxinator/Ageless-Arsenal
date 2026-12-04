@@ -39,7 +39,7 @@ public final class DungeonEncounters {
    tell(p,"The arena center is obstructed. Clear the center before activating this altar.");return false;
   }
   int count=l.getEntitiesOfClass(Player.class,new AABB(center).inflate(32),v->!v.isSpectator()).size();
-  double total=boss.getMaxHealth()*(1+Math.min(3,Math.max(0,count-1))*.45);
+  double total=boss.getMaxHealth()*(1+Math.min(3,Math.max(0,count-1))*.30);
   boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.min(1024,total));boss.setHealth(boss.getMaxHealth());
   boss.getPersistentData().putFloat("frontier_damage_scale",(float)(total/boss.getMaxHealth()));
   boss.getPersistentData().putBoolean("frontier_encounter",true);boss.setPersistenceRequired();
@@ -93,8 +93,8 @@ public final class DungeonEncounters {
   if(players.isEmpty()){
    b.setTarget(null);b.setAggressive(false);b.getNavigation().stop();b.setDeltaMovement(0,b.unit.flying()?0:b.getDeltaMovement().y,0);
    int idle=d.getInt("Idle")+1;d.putInt("Idle",idle);
-   if(idle==200){cleanup(b);d.putBoolean("Started",false);d.putInt("Phase",PREPARE);b.setHealth(b.getMaxHealth());b.teleportTo(center(b).getX()+.5,center(b).getY()+(b.unit.flying()?2.2:.05),center(b).getZ()+.5);}
-   b.encounterTitle(idle>=200?"RESET - approach to begin":"WAITING FOR GUARDIANS");return;
+   if(idle==900){cleanup(b);d.putBoolean("Started",false);d.putInt("Phase",PREPARE);b.setHealth(b.getMaxHealth());b.teleportTo(center(b).getX()+.5,center(b).getY()+(b.unit.flying()?2.2:.05),center(b).getZ()+.5);}
+   b.encounterTitle(idle>=900?"RESET - approach to begin":"WAITING FOR GUARDIANS");return;
   }
   d.putInt("Idle",0);Player target=players.stream().min(Comparator.comparingDouble(b::distanceToSqr)).orElseThrow();b.setTarget(target);b.setAggressive(true);
   if(!d.getBoolean("Started"))setup(b);

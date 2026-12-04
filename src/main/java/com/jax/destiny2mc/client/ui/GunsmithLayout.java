@@ -122,7 +122,7 @@ public final class GunsmithLayout {
                 c.text(x + 9, y + 25, s.sockets.length == 6 ? s.sockets[slot] : "--", TEXT, .8f);
             }
             c.wrap(248, 356, s.description, 72, TEXT);
-            c.text(248, 391, "Reshape cost: 1 Ether Alloy + 2 Copper Ingots  /  Creative: free", MUTED, .78f);
+            c.text(248, 391, "Reshape cost: 1 Faction Salvage + 2 Copper Ingots  /  Creative: free", MUTED, .78f);
             button(c, 631, 411, 141, s.canApply ? "APPLY PERK" : "NO CHANGE", s.canApply);
         }
 

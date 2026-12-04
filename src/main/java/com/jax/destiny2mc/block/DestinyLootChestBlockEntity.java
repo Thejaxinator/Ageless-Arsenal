@@ -1,16 +1,21 @@
 package com.jax.destiny2mc.block;
 
 import com.jax.destiny2mc.ModRegistries;
+import com.jax.destiny2mc.ageless.materials.FactionComponents;
+import com.jax.destiny2mc.frontier.FrontierContent;
 import com.jax.destiny2mc.gunsmith.GunsmithRecipes;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
+import com.jax.destiny2mc.world.FactionBiomes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup.Provider;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
@@ -54,7 +59,6 @@ public class DestinyLootChestBlockEntity extends BlockEntity {
          if (var3 != null) {
             this.openStartTick = var3.getGameTime();
          }
-
          return true;
       } else {
          return super.triggerEvent(var1, var2);
@@ -73,14 +77,12 @@ public class DestinyLootChestBlockEntity extends BlockEntity {
                if (var5 <= 0.0F) {
                   return 0.0F;
                }
-
                if (!(var5 >= 1.0F)) {
                   float var6 = 1.0F - var5;
                   return 1.0F - var6 * var6 * var6;
                }
             }
          }
-
          return 1.0F;
       }
    }
@@ -104,24 +106,34 @@ public class DestinyLootChestBlockEntity extends BlockEntity {
       ServerBallisticsEngine.playSound(var1, var5, var7, var9, "block.beacon.power_select", 0.85F, 1.42F);
       var1.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, var5, var7, var9, 36, 0.35, 0.45, 0.35, 0.16);
       var1.sendParticles(ParticleTypes.END_ROD, var5, var7, var9, 24, 0.3, 0.4, 0.3, 0.1);
-      launchFountainStack(var1, var5, var7, var9, new ItemStack((ItemLike)ModRegistries.SPECIAL_AMMO.get(), 10), 0.0);
+      launchFountainStack(var1, var5, var7, var9, new ItemStack((ItemLike)ModRegistries.SPECIAL_AMMO.get(), 8), 0.0);
+
+      var biome = var1.getBiome(var2);
+      String biomeFaction = biome.is(FactionBiomes.VEX_EXPANSE) ? "vex"
+         : biome.is(FactionBiomes.HIVE_CRAGS) ? "hive"
+         : biome.is(FactionBiomes.CABAL_BARRENS) ? "cabal"
+         : "fallen";
       int var11;
       if (var3 == 0) {
          var11 = (int)(Math.random() * 10.0);
+         Item salvage = FactionComponents.itemForFaction(biomeFaction);
          launchFountainStack(var1, var5, var7, var9, new ItemStack(Items.GOLD_INGOT, 5), 2.1);
-         launchFountainStack(var1, var5, var7, var9, new ItemStack((ItemLike)ModRegistries.PLUNDERED_ETHER_ALLOY.get(), 3), 4.2);
+         launchFountainStack(var1, var5, var7, var9, new ItemStack(salvage, 4), 4.2);
       } else if (var3 == 1) {
          var11 = 20 + (int)(Math.random() * 4.0);
+         Item salvage = FactionComponents.itemForFaction("fallen");
          launchFountainStack(var1, var5, var7, var9, new ItemStack(Items.COPPER_INGOT, 10), 2.1);
-         launchFountainStack(var1, var5, var7, var9, new ItemStack((ItemLike)ModRegistries.PLUNDERED_ETHER_ALLOY.get(), 4), 4.2);
+         launchFountainStack(var1, var5, var7, var9, new ItemStack(salvage, 5), 4.2);
       } else if (var3 == 2) {
          var11 = 10 + (int)(Math.random() * 10.0);
-         launchFountainStack(var1, var5, var7, var9, new ItemStack(Items.AMETHYST_SHARD, 8), 2.1);
-         launchFountainStack(var1, var5, var7, var9, new ItemStack(Items.DIAMOND, 3), 4.2);
+         Item salvage = FactionComponents.itemForFaction(biome.is(FactionBiomes.HIVE_CRAGS) ? "hive" : "taken");
+         launchFountainStack(var1, var5, var7, var9, new ItemStack(Items.DIAMOND, 3), 2.1);
+         launchFountainStack(var1, var5, var7, var9, new ItemStack(salvage, 5), 4.2);
       } else {
          var11 = 24 + (int)(Math.random() * 4.0);
+         Item salvage = FactionComponents.itemForFaction("cabal");
          launchFountainStack(var1, var5, var7, var9, new ItemStack((ItemLike)ModRegistries.EXOTIC_ENGRAM.get(), 1), 2.1);
-         launchFountainStack(var1, var5, var7, var9, new ItemStack(Items.GOLD_INGOT, 8), 4.2);
+         launchFountainStack(var1, var5, var7, var9, new ItemStack(salvage, 5), 4.2);
       }
 
       if (var11 > 27) {
@@ -134,7 +146,6 @@ public class DestinyLootChestBlockEntity extends BlockEntity {
          if (var12 > 27) {
             var12 = 27;
          }
-
          launchFountainStack(var1, var5, var7, var9, GunsmithRecipes.createResultStack(var12), 5.25);
       }
    }
