@@ -48,3 +48,6 @@ config="ageless.career.mixins.json"
 
 [[mixins]]
 config="ageless.world.mixins.json"
+
+[[mixins]]
+config="ageless.parkour.mixins.json"

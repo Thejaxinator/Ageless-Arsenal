@@ -2,66 +2,98 @@ package com.jax.destiny2mc.tenno.parkour;
 
 import com.jax.destiny2mc.tenno.abilities.WarframeAbilityId;
 import com.jax.destiny2mc.tenno.abilities.WarframeActiveAbilities;
-import net.minecraft.core.Direction;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-import java.util.UUID;
-
 public final class ParkourNetwork {
     private static final String MOD_ID = "destiny2mc";
-    private static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
+
+    public static final StreamCodec<ByteBuf, Vec3> VEC3_CODEC = StreamCodec.of(
+            (buf, v) -> buf.writeFloat((float) v.x).writeFloat((float) v.y).writeFloat((float) v.z),
+            buf -> new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat())
+    );
 
     private ParkourNetwork() {
     }
 
-    public record ParkourActionPayload(ParkourPose action, boolean active) implements CustomPacketPayload {
-        public static final Type<ParkourActionPayload> TYPE = new Type<>(
-                ResourceLocation.fromNamespaceAndPath(MOD_ID, "parkour_action")
+    public record ManeuverPayload(Maneuver maneuver, Vec3 velocity) implements CustomPacketPayload {
+        public static final Type<ManeuverPayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(MOD_ID, "parkour_maneuver")
         );
-        public static final StreamCodec<FriendlyByteBuf, ParkourActionPayload> STREAM_CODEC = StreamCodec.composite(
-                ParkourPose.STREAM_CODEC, ParkourActionPayload::action,
-                ByteBufCodecs.BOOL, ParkourActionPayload::active,
-                ParkourActionPayload::new
+        public static final StreamCodec<RegistryFriendlyByteBuf, ManeuverPayload> STREAM_CODEC = StreamCodec.composite(
+                Maneuver.STREAM_CODEC, ManeuverPayload::maneuver,
+                VEC3_CODEC, ManeuverPayload::velocity,
+                ManeuverPayload::new
         );
 
         @Override
-        public Type<ParkourActionPayload> type() {
+        public Type<ManeuverPayload> type() {
             return TYPE;
         }
     }
 
-    public record ParkourStateSyncPayload(UUID playerId, ParkourPose pose, byte wallNormalOrdinal) implements CustomPacketPayload {
-        public static final Type<ParkourStateSyncPayload> TYPE = new Type<>(
-                ResourceLocation.fromNamespaceAndPath(MOD_ID, "parkour_state_sync")
+    public record StatePayload(ParkourState state, Vec3 direction) implements CustomPacketPayload {
+        public static final Type<StatePayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(MOD_ID, "parkour_state")
         );
-        public static final StreamCodec<FriendlyByteBuf, ParkourStateSyncPayload> STREAM_CODEC = StreamCodec.of(
-                (buf, payload) -> {
-                    buf.writeUUID(payload.playerId);
-                    ParkourPose.STREAM_CODEC.encode(buf, payload.pose);
-                    buf.writeByte(payload.wallNormalOrdinal);
-                },
-                buf -> new ParkourStateSyncPayload(
-                        buf.readUUID(),
-                        ParkourPose.STREAM_CODEC.decode(buf),
-                        buf.readByte()
-                )
+        public static final StreamCodec<RegistryFriendlyByteBuf, StatePayload> STREAM_CODEC = StreamCodec.composite(
+                ParkourState.STREAM_CODEC, StatePayload::state,
+                VEC3_CODEC, StatePayload::direction,
+                StatePayload::new
         );
 
         @Override
-        public Type<ParkourStateSyncPayload> type() {
+        public Type<StatePayload> type() {
             return TYPE;
         }
     }
 
+    public record RemoteManeuverPayload(int entityId, Maneuver maneuver, Vec3 velocity) implements CustomPacketPayload {
+        public static final Type<RemoteManeuverPayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(MOD_ID, "parkour_remote_maneuver")
+        );
+        public static final StreamCodec<RegistryFriendlyByteBuf, RemoteManeuverPayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RemoteManeuverPayload::entityId,
+                Maneuver.STREAM_CODEC, RemoteManeuverPayload::maneuver,
+                VEC3_CODEC, RemoteManeuverPayload::velocity,
+                RemoteManeuverPayload::new
+        );
+
+        @Override
+        public Type<RemoteManeuverPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record RemoteStatePayload(int entityId, ParkourState state, Vec3 direction) implements CustomPacketPayload {
+        public static final Type<RemoteStatePayload> TYPE = new Type<>(
+                ResourceLocation.fromNamespaceAndPath(MOD_ID, "parkour_remote_state")
+        );
+        public static final StreamCodec<RegistryFriendlyByteBuf, RemoteStatePayload> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, RemoteStatePayload::entityId,
+                ParkourState.STREAM_CODEC, RemoteStatePayload::state,
+                VEC3_CODEC, RemoteStatePayload::direction,
+                RemoteStatePayload::new
+        );
+
+        @Override
+        public Type<RemoteStatePayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Retained for Void-Bound active ability network compatibility. */
     public record WarframeCastPayload(WarframeAbilityId ability) implements CustomPacketPayload {
         public static final Type<WarframeCastPayload> TYPE = new Type<>(
                 ResourceLocation.fromNamespaceAndPath(MOD_ID, "warframe_cast")
@@ -78,26 +110,18 @@ public final class ParkourNetwork {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
-        registrar.playToServer(ParkourActionPayload.TYPE, ParkourActionPayload.STREAM_CODEC, ParkourNetwork::handleParkourAction);
-        registrar.playToServer(WarframeCastPayload.TYPE, WarframeCastPayload.STREAM_CODEC, ParkourNetwork::handleWarframeCast);
-        registrar.playToClient(ParkourStateSyncPayload.TYPE, ParkourStateSyncPayload.STREAM_CODEC, ParkourNetwork::handleParkourSync);
-    }
+        PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION).optional();
+        registrar.playToServer(ManeuverPayload.TYPE, ManeuverPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ServerParkour.onManeuver(payload, ctx)));
+        registrar.playToServer(StatePayload.TYPE, StatePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ServerParkour.onState(payload, ctx)));
+        registrar.playToClient(RemoteManeuverPayload.TYPE, RemoteManeuverPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ParkourClientBridge.handleRemoteManeuver(payload)));
+        registrar.playToClient(RemoteStatePayload.TYPE, RemoteStatePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> ParkourClientBridge.handleRemoteState(payload)));
 
-    public static void broadcastPose(ServerPlayer player, ParkourState state) {
-        Direction normal = state.wallNormal() != null ? state.wallNormal() : Direction.NORTH;
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                player,
-                new ParkourStateSyncPayload(player.getUUID(), state.pose(), (byte) normal.ordinal())
-        );
-    }
-
-    private static void handleParkourAction(ParkourActionPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer serverPlayer) {
-                ParkourServerHandler.handleAction(serverPlayer, payload.action(), payload.active());
-            }
-        });
+        PayloadRegistrar castRegistrar = event.registrar("1");
+        castRegistrar.playToServer(WarframeCastPayload.TYPE, WarframeCastPayload.STREAM_CODEC, ParkourNetwork::handleWarframeCast);
     }
 
     private static void handleWarframeCast(WarframeCastPayload payload, IPayloadContext context) {
@@ -106,9 +130,5 @@ public final class ParkourNetwork {
                 WarframeActiveAbilities.tryCast(serverPlayer, payload.ability());
             }
         });
-    }
-
-    private static void handleParkourSync(ParkourStateSyncPayload payload, IPayloadContext context) {
-        context.enqueueWork(() -> ParkourClientPacketHandler.handleSync(payload));
     }
 }

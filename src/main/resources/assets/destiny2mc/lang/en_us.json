@@ -356,6 +356,8 @@
   "item.destiny2mc.dual_heat_swords": "Dual Heat Swords",
   "item.destiny2mc.sun_and_moon": "Sun & Moon",
   "key.destiny2mc.tenno_alt": "Warframe alternate fire",
+  "key.destiny2mc.parkour_roll": "Void-Bound Dodge Roll (Unbound = Tap Sprint)",
+  "key.destiny2mc.parkour_aim": "Void-Bound Aim Glide / Latch (Unbound = Right-Click)",
   "death.attack.tenno_round": "%1$s was struck by %2$s",
   "death.attack.tenno_round.item": "%1$s was struck by %2$s using %3$s",
   "item.destiny2mc.mod_pack": "Arsenal Mod Pack",
