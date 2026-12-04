@@ -1,97 +1,360 @@
 package com.jax.destiny2mc.ageless.fx.client;
 
-import com.jax.destiny2mc.ageless.fx.*;
-import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
-import com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve;
-import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
-import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
+import com.jax.destiny2mc.ageless.fx.EffectProfile;
+import com.jax.destiny2mc.ageless.fx.GunFxArchetype;
+import com.jax.destiny2mc.ageless.fx.VoxelCue;
+import com.jax.destiny2mc.ageless.fx.VoxelEffects;
+import com.jax.destiny2mc.ageless.fx.api.DynamicParameter;
+import com.jax.destiny2mc.ageless.fx.api.EmitterSpace;
+import com.jax.destiny2mc.ageless.fx.api.FxClientBridge;
+import com.jax.destiny2mc.ageless.fx.api.MuzzleAnchorHook;
+import com.jax.destiny2mc.ageless.fx.api.ParticleEmitterInfo;
+import com.jax.destiny2mc.ageless.fx.client.studio.LocalStreamClientController;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import java.util.ArrayDeque;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.util.Mth;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.*;
-import java.util.ArrayDeque;
-import static com.jax.destiny2mc.ageless.fx.VoxelCue.Kind.*;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4fStack;
 
-@EventBusSubscriber(modid="destiny2mc",value=Dist.CLIENT)
+@EventBusSubscriber(modid = "destiny2mc", value = Dist.CLIENT)
 public final class WorldEffects {
-    private static final int MAX_ACTIVE=160,MAX_PRISMS=1350;
-    private static final ArrayDeque<Live> active=new ArrayDeque<>();
-    private static ClientLevel owner;
-    private static final class Live {
-        final VoxelCue cue;final long birth;final int life;
-        boolean presented;
-        Live(VoxelCue cue,long birth,int life){this.cue=cue;this.birth=birth;this.life=life;}
-    }
-    private static int life(VoxelCue cue){
-        return switch(cue.kind()){
-            case TRACE->cue.profile()==EffectProfile.KINETIC?5:7;
-            case BURST->13;case RING->9;case BLINK_IN,BLINK_OUT->17;case CLOUD->120;
-        };
-    }
-    private static void changeWorld(ClientLevel l){if(owner!=l){active.clear();owner=l;}}
-    public static void receive(VoxelCue cue){
-        ClientLevel level=Minecraft.getInstance().level;changeWorld(level);
-        if(level==null || !level.dimension().location().equals(cue.dimension())
-            || !Double.isFinite(cue.start().lengthSqr()) || !Double.isFinite(cue.end().lengthSqr())
-            || cue.start().distanceToSqr(cue.end())>513*513 || !Float.isFinite(cue.radius()))return;
-        while(active.size()>=MAX_ACTIVE)active.removeFirst();
-        active.addLast(new Live(cue,level.getGameTime(),life(cue)));
-    }
-    @SubscribeEvent public static void tick(ClientTickEvent.Post e){
-        ClientLevel l=Minecraft.getInstance().level;changeWorld(l);
-        if(l!=null)active.removeIf(effect->l.getGameTime()-effect.birth>=effect.life+(effect.presented?0:8));
-    }
-    @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || active.isEmpty())return;
-        Minecraft mc=Minecraft.getInstance();if(mc.level==null||mc.level!=owner)return;
-        Vec3 eye=e.getCamera().getPosition();
-        var buffers=mc.renderBuffers().bufferSource();
-        VoxelMesh mesh=new VoxelMesh(buffers.getBuffer(VoxelMesh.TYPE),e.getPoseStack().last().pose(),MAX_PRISMS);
-        float partial=e.getPartialTick().getGameTimeDeltaPartialTick(false);
-        double now=mc.level.getGameTime()+partial;
-        var it=active.descendingIterator();
-        while(it.hasNext()&&!mesh.full()){
-            Live live=it.next();VoxelCue cue=live.cue;double ticks=Math.max(0,now-live.birth);
-            if(!live.presented&&live.life<=17)ticks=Math.min(ticks,live.life*.24);
-            live.presented=true;double t=ticks/live.life;if(t>=1)continue;
-            Vec3 a=cue.start().subtract(eye),b=cue.end().subtract(eye);EffectProfile p=cue.profile();
-            switch(cue.kind()){
-                case TRACE ->{
-                    if(a.lengthSqr()<.72*.72 && mc.options.getCameraType().isFirstPerson() && mc.player!=null){
-                        Vec3 camFwd=mc.player.getViewVector(partial).normalize();
-                        Vec3 camLeft=VoxelMesh.side(camFwd);
-                        Vec3 camRight=camLeft.scale(-1.0);
-                        Vec3 camUp=camFwd.cross(camLeft).normalize();
-                        float aim=CleanroomClientController.smoothedAim();
-                        CleanroomGunProfile prof=CleanroomProfileResolver.resolve(mc.player.getMainHandItem(),mc.player);
-                        if(prof!=null && prof.dualWield()){
-                            // Snap each tracer cleanly to whichever actual 1P barrel (Left or Right) emitted it!
-                            int barrelSign=a.dot(camRight)>=0.0?1:-1;
-                            double forward=Mth.lerp(aim,0.68,0.62);
-                            double rightOff=Mth.lerp(AdsChannelCurve.DEFAULT_X.evaluate(aim),0.31,0.20)*barrelSign;
-                            double upOff=Mth.lerp(AdsChannelCurve.DEFAULT_Y.evaluate(aim),-0.105,-0.072);
-                            a=camFwd.scale(forward).add(camRight.scale(rightOff)).add(camUp.scale(upOff));
-                        } else if(a.lengthSqr()<.52*.52){
-                            int hand=mc.player.getMainArm()==HumanoidArm.RIGHT?1:-1;
-                            double forward=Mth.lerp(aim,0.62,0.56);
-                            double rightOff=Mth.lerp(AdsChannelCurve.DEFAULT_X.evaluate(aim),0.165,0.0)*hand;
-                            double upOff=Mth.lerp(AdsChannelCurve.DEFAULT_Y.evaluate(aim),-0.115,-0.045);
-                            a=camFwd.scale(forward).add(camRight.scale(rightOff)).add(camUp.scale(upOff));
-                        }
-                    }
-                    EffectShapes.trace(mesh,p,a,b,t,cue.seed());
+    private static final int MAX_WORLD_ONESHOTS = 512;
+    private static final int MAX_FPV_ONESHOTS = 16;
+    private static final int MAX_WORLD_QUADS = 28672;
+    private static final int MAX_FPV_QUADS = 256;
+
+    private static final EnumMap<EmitterSpace, ArrayDeque<ParticleInstance>> ONESHOTS = new EnumMap<>(EmitterSpace.class);
+    private static final EnumMap<EmitterSpace, Map<ResourceLocation, ParticleInstance>> NAMED = new EnumMap<>(EmitterSpace.class);
+    private static ClientLevel activeLevel;
+
+    static {
+        for (EmitterSpace space : EmitterSpace.values()) {
+            ONESHOTS.put(space, new ArrayDeque<>());
+            NAMED.put(space, new LinkedHashMap<>());
+        }
+        MuzzleAnchorHook.Registry.register((relStart, relEnd, partial, handSign) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || relEnd.distanceToSqr(relStart) < 0.25 * 0.25) {
+                return null;
+            }
+            if (relStart.lengthSqr() >= 1.45 * 1.45) {
+                return null;
+            }
+            return FirstPersonMuzzleTracker.resolveCameraRelativeMuzzle(
+                    mc, mc.player, mc.player.getMainHandItem(), partial, handSign, relEnd.length());
+        });
+        FxClientBridge.bindClientSink(new FxClientBridge.Sink() {
+            @Override
+            public void receiveCue(VoxelCue cue) {
+                WorldEffects.receive(cue);
+            }
+
+            @Override
+            public void spawnEmitter(ResourceLocation dimension, ParticleEmitterInfo info) {
+                WorldEffects.receiveEmitter(dimension, info);
+            }
+
+            @Override
+            public void updateParameters(EmitterSpace space, ResourceLocation effek, ResourceLocation emitterName, List<DynamicParameter> params) {
+                ParticleInstance inst = NAMED.get(space).get(emitterName);
+                if (inst != null && inst.definition().id().equals(effek)) {
+                    inst.applyParameters(params);
                 }
-                case RING ->EffectShapes.ring(mesh,p,a,cue.radius(),t,cue.seed());
-                case BURST ->EffectShapes.burst(mesh,p,a,cue.radius(),t,cue.seed());
-                case BLINK_IN,BLINK_OUT ->EffectShapes.blink(mesh,p,a,t,cue.seed(),cue.kind()==BLINK_IN);
-                case CLOUD ->EffectShapes.cloud(mesh,p,a,cue.radius(),t,ticks,cue.seed());
+            }
+
+            @Override
+            public void sendTriggers(EmitterSpace space, ResourceLocation effek, ResourceLocation emitterName, int[] triggers) {
+                ParticleInstance inst = NAMED.get(space).get(emitterName);
+                if (inst != null && inst.definition().id().equals(effek)) {
+                    for (int t : triggers) {
+                        inst.onTrigger(t);
+                    }
+                }
+            }
+        });
+    }
+
+    private WorldEffects() {}
+
+    private static double fractionalNow(Minecraft mc, ClientLevel level) {
+        return level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
+    }
+
+    private static void syncWorld(@Nullable ClientLevel level) {
+        if (activeLevel != level) {
+            for (EmitterSpace s : EmitterSpace.values()) {
+                ONESHOTS.get(s).clear();
+                NAMED.get(s).clear();
+            }
+            activeLevel = level;
+        }
+    }
+
+    public static void spawnLocalPredicted(ClientLevel level, ParticleEmitterInfo info, @Nullable Vec3 cameraRelMuzzle) {
+        syncWorld(level);
+        EffectDefinition def = EffectRegistry.get(info.effek());
+        if (def == null) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        double now = fractionalNow(mc, level);
+        ArrayDeque<ParticleInstance> deque = ONESHOTS.get(EmitterSpace.WORLD);
+        while (deque.size() >= MAX_WORLD_ONESHOTS) {
+            deque.removeFirst();
+        }
+        deque.addLast(new ParticleInstance(def, info, level, now, cameraRelMuzzle));
+    }
+
+    public static void receive(VoxelCue cue) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        syncWorld(level);
+        if (level == null
+                || !level.dimension().location().equals(cue.dimension())
+                || !Double.isFinite(cue.start().lengthSqr())
+                || !Double.isFinite(cue.end().lengthSqr())
+                || cue.start().distanceToSqr(cue.end()) > 513.0 * 513.0
+                || !Float.isFinite(cue.radius())) {
+            return;
+        }
+        if (cue.kind() == VoxelCue.Kind.TRACE
+                && FirstPersonMuzzleTracker.shouldSuppressServerEchoForLocalPlayer()
+                && mc.player != null
+                && mc.player.getEyePosition().distanceToSqr(cue.start()) < 1.85 * 1.85) {
+            return;
+        }
+        double now = fractionalNow(mc, level);
+        ResourceLocation effekId = switch (cue.kind()) {
+            case TRACE -> GunFxArchetype.LIGHT_RAPID.effekId();
+            case BURST -> VoxelEffects.EFFEK_ORDNANCE_EXPLOSION;
+            case RING -> VoxelEffects.EFFEK_TACTICAL_RING;
+            case BLINK_IN -> VoxelEffects.EFFEK_WARP_BLINK_IN;
+            case BLINK_OUT -> VoxelEffects.EFFEK_WARP_BLINK_OUT;
+            case CLOUD -> VoxelEffects.EFFEK_MIASMA_CLOUD;
+        };
+        ParticleEmitterInfo info = ParticleEmitterInfo.create(effekId)
+                .profile(cue.profile())
+                .position(cue.start())
+                .endpoint(cue.end())
+                .scale(cue.radius())
+                .parameter(DynamicParameter.PARAM_RADIUS, cue.radius())
+                .seed(cue.seed());
+        spawnResolved(level, info, now);
+    }
+
+    public static void receiveEmitter(ResourceLocation dimension, ParticleEmitterInfo info) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        syncWorld(level);
+        if (level == null || !level.dimension().location().equals(dimension)) {
+            return;
+        }
+        GunFxArchetype arch = GunFxArchetype.byEffekId(info.effek());
+        if (arch != null && !arch.isAbilityArchetype() && !arch.isPointOrAreaEffect()) {
+            if (!arch.isContinuousStream()
+                    && FirstPersonMuzzleTracker.shouldSuppressServerEchoForLocalPlayer()
+                    && mc.player != null
+                    && ((info.hasBoundEntity() && info.boundEntityId() == mc.player.getId())
+                        || (!info.hasBoundEntity() && mc.player.getEyePosition().distanceToSqr(info.position()) < 1.85 * 1.85))) {
+                return;
             }
         }
-        buffers.endBatch(VoxelMesh.TYPE);
+        double now = fractionalNow(mc, level);
+        if (arch != null && arch.isContinuousStream() && info.hasBoundEntity()) {
+            if (mc.player != null
+                    && info.boundEntityId() == mc.player.getId()
+                    && LocalStreamClientController.isLocalContinuousStreamActive()) {
+                return;
+            }
+            if (!info.hasEmitter()) {
+                ResourceLocation streamKey = ResourceLocation.fromNamespaceAndPath(
+                        "destiny2mc", "stream_ent_" + info.boundEntityId() + "_" + arch.key());
+                ParticleEmitterInfo named = ParticleEmitterInfo.create(info.effek(), streamKey)
+                        .profile(info.profile())
+                        .position(info.position())
+                        .endpoint(info.endpoint())
+                        .seed(info.seed());
+                Entity bound = level.getEntity(info.boundEntityId());
+                if (bound != null) {
+                    named.bindOnEntity(bound);
+                }
+                spawnResolved(level, named, now);
+                return;
+            }
+        }
+        spawnResolved(level, info, now);
+    }
+
+    private static void spawnResolved(ClientLevel level, ParticleEmitterInfo info, double now) {
+        if (AaaModCompat.tryDelegateIfAssetPresent(level, info)) {
+            return;
+        }
+        EffectDefinition def = EffectRegistry.get(info.effek());
+        if (def == null) {
+            return;
+        }
+        EmitterSpace space = info.space();
+        if (info.hasEmitter() && info.emitter() != null) {
+            Map<ResourceLocation, ParticleInstance> map = NAMED.get(space);
+            ParticleInstance existing = map.get(info.emitter());
+            if (existing != null && existing.definition() == def && !existing.isExpired(level.getGameTime())) {
+                existing.refreshFrom(info, now);
+                return;
+            }
+            map.put(info.emitter(), new ParticleInstance(def, info, level, now));
+            return;
+        }
+        ArrayDeque<ParticleInstance> deque = ONESHOTS.get(space);
+        int cap = space == EmitterSpace.WORLD ? MAX_WORLD_ONESHOTS : MAX_FPV_ONESHOTS;
+        while (deque.size() >= cap) {
+            deque.removeFirst();
+        }
+        deque.addLast(new ParticleInstance(def, info, level, now));
+    }
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        syncWorld(level);
+        if (level == null) {
+            return;
+        }
+        long gameTime = level.getGameTime();
+        for (EmitterSpace space : EmitterSpace.values()) {
+            ONESHOTS.get(space).removeIf(inst -> inst.isExpired(gameTime));
+            NAMED.get(space).values().removeIf(inst -> inst.isExpired(gameTime));
+        }
+    }
+
+    @SubscribeEvent
+    public static void renderWorld(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            return;
+        }
+        ArrayDeque<ParticleInstance> oneShots = ONESHOTS.get(EmitterSpace.WORLD);
+        Map<ResourceLocation, ParticleInstance> named = NAMED.get(EmitterSpace.WORLD);
+        if (oneShots.isEmpty() && named.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.level != activeLevel) {
+            return;
+        }
+        Matrix4fStack mvStack = RenderSystem.getModelViewStack();
+        mvStack.pushMatrix();
+        mvStack.set(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        try {
+            Vec3 eye = event.getCamera().getPosition();
+            float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+            double now = mc.level.getGameTime() + partial;
+            var buffers = mc.renderBuffers().bufferSource();
+            FxRenderTypes.Batcher batcher = new FxRenderTypes.Batcher(
+                    buffers, event.getPoseStack().last().pose(), event.getCamera(), MAX_WORLD_QUADS);
+            boolean firstPerson = mc.options.getCameraType().isFirstPerson() && mc.player != null;
+            int mainSign = firstPerson && mc.player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
+
+            for (ParticleInstance inst : named.values()) {
+                if (batcher.full()) break;
+                Vec3 muzzle = computeCameraMuzzleIfFirstPerson(mc, inst, eye, firstPerson, partial, mainSign);
+                inst.render(batcher, eye, now, partial, muzzle);
+            }
+            var it = oneShots.descendingIterator();
+            while (it.hasNext() && !batcher.full()) {
+                ParticleInstance inst = it.next();
+                Vec3 muzzle = computeCameraMuzzleIfFirstPerson(mc, inst, eye, firstPerson, partial, mainSign);
+                inst.render(batcher, eye, now, partial, muzzle);
+            }
+            FxRenderTypes.flushAll(buffers);
+        } finally {
+            mvStack.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
+    @SubscribeEvent
+    public static void renderFirstPersonHand(RenderHandEvent event) {
+        EmitterSpace space = event.getHand() == InteractionHand.MAIN_HAND
+                ? EmitterSpace.FIRST_PERSON_MAINHAND
+                : EmitterSpace.FIRST_PERSON_OFFHAND;
+        ArrayDeque<ParticleInstance> oneShots = ONESHOTS.get(space);
+        Map<ResourceLocation, ParticleInstance> named = NAMED.get(space);
+        if (oneShots.isEmpty() && named.isEmpty()) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.level != activeLevel) {
+            return;
+        }
+        float partial = event.getPartialTick();
+        double now = mc.level.getGameTime() + partial;
+        PoseStack poseStack = event.getPoseStack();
+        var buffers = mc.renderBuffers().bufferSource();
+        FxRenderTypes.Batcher batcher = new FxRenderTypes.Batcher(
+                buffers, poseStack.last().pose(),
+                new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, -1), MAX_FPV_QUADS);
+        for (ParticleInstance inst : named.values()) {
+            if (!batcher.full()) {
+                inst.render(batcher, Vec3.ZERO, now, partial, null);
+            }
+        }
+        var it = oneShots.descendingIterator();
+        while (it.hasNext() && !batcher.full()) {
+            it.next().render(batcher, Vec3.ZERO, now, partial, null);
+        }
+        FxRenderTypes.flushAll(buffers);
+    }
+
+    private static @Nullable Vec3 computeCameraMuzzleIfFirstPerson(
+            Minecraft mc,
+            ParticleInstance inst,
+            Vec3 cameraEye,
+            boolean firstPerson,
+            float partial,
+            int handSign
+    ) {
+        if (!firstPerson || mc.player == null) {
+            return null;
+        }
+        if (inst.definition().id().equals(VoxelEffects.EFFEK_FPV_MUZZLE_FLASH)) {
+            Entity bound = inst.boundEntity();
+            if (bound == null || bound == mc.player) {
+                return FirstPersonMuzzleTracker.resolveCameraRelativeMuzzle(
+                        mc, mc.player, mc.player.getMainHandItem(), partial, FirstPersonMuzzleTracker.lastActiveDualSign(), 8.0);
+            }
+            return null;
+        }
+        GunFxArchetype arch = inst.presetArchetype();
+        if (arch == null || arch.isPointOrAreaEffect() || arch.isAbilityArchetype()) {
+            return null;
+        }
+        Entity bound = inst.boundEntity();
+        if (bound != null && bound != mc.player) {
+            return null;
+        }
+        Vec3 relStart = inst.peekTargetStart().subtract(cameraEye);
+        Vec3 relEnd = inst.peekTargetEnd().subtract(cameraEye);
+        if (bound == mc.player) {
+            return FirstPersonMuzzleTracker.resolveCameraRelativeMuzzle(
+                    mc, mc.player, mc.player.getMainHandItem(), partial, handSign, relEnd.length());
+        }
+        return MuzzleAnchorHook.Registry.active().resolveFirstPersonMuzzle(relStart, relEnd, partial, handSign);
     }
 }
