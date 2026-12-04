@@ -4,17 +4,20 @@ on:
   push:
     branches:
       - main
+      - '7.0/**'
       - '8.0/**'
       - 'Update*'
       - 'update*'
       - 'feat/**'
       - 'fix/**'
       - 'audit/**'
-      - Partcles
+      - 'WeaponREVAMP'
   pull_request:
     branches:
       - main
+      - '7.0/**'
       - '8.0/**'
+      - 'feat/**'
       - 'Update*'
   workflow_dispatch:
 
@@ -22,8 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
 
 jobs:
   build:
@@ -34,15 +37,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3 (for rig bytecode baker)
+      - name: Set up Python 3 (for rig bytecode & icon baker)
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
 
-      - name: Ensure generated faction binary assets are up to date
+      - name: Generate 7.0 mod icon and particle sprites
         run: |
-          python3 tools/generate_faction_worldgen.py
-          python3 tools/generate_faction_decor.py
+          if [ -f tools/generate_particle_sprites.py ]; then python3 tools/generate_particle_sprites.py; fi
+          if [ -f tools/generate_mod_icon.py ]; then python3 tools/generate_mod_icon.py; fi
 
       - name: Set up Java 21 (Temurin)
         uses: actions/setup-java@v4
@@ -62,7 +65,7 @@ jobs:
       - name: Upload compiled JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ageless-arsenal-jar-${{ github.run_number }}
+          name: Ageless-Arsenal-7.0-jar-${{ github.run_number }}
           path: |
             build/libs/*.jar
             !build/libs/*-sources.jar

@@ -64,10 +64,10 @@
   "item.destiny2mc.fallen_captain_scorch_spawn_egg": "Fallen Scorch Captain Spawn Egg",
   "item.destiny2mc.fallen_shank_spawn_egg": "Fallen Shank Spawn Egg",
   "item.destiny2mc.fallen_bruiser_spawn_egg": "Fallen Bruiser [Rising] Spawn Egg",
-  "key.categories.destiny2mc": "Ageless Arsenals",
+  "key.categories.destiny2mc": "Ageless Arsenal",
   "key.destiny2mc.reload": "Reload / Hold: Alternate Weapon Action",
   "key.destiny2mc.hud_settings": "Open Weapon HUD Style Settings",
-  "item.destiny2mc.vanguard_communicator": "Ageless Arsenals Field Guide",
+  "item.destiny2mc.vanguard_communicator": "Ageless Arsenal Field Guide",
   "block.destiny2mc.strike_barrier": "Darkness Zone Energy Barrier",
   "item.destiny2mc.strike_barrier": "Darkness Zone Energy Barrier",
   "entity.destiny2mc.devil_walker": "Devil Walker",
@@ -283,6 +283,8 @@
   "salvage.destiny2mc.scorn": "Scorn brass ribs clamp a bellows swollen with dark ether.",
   "item.destiny2mc.resonant_tine": "Resonant Tine",
   "salvage.destiny2mc.dread": "Gold pulses divide the black facets of a Dread tuning fork.",
+  "item.destiny2mc.fieldron_cell": "Corpus Fieldron Cell",
+  "salvage.destiny2mc.corpus": "A pressurized Corpus containment cell glowing with supercooled plasma.",
   "item.destiny2mc.wire_rifle": "Wire Rifle",
   "item.destiny2mc.vex_slap_rifle": "Slap Rifle",
   "item.destiny2mc.hive_boomer": "Boomer",
@@ -401,6 +403,8 @@
   "biome.destiny2mc.hive_crags": "Hive Crags",
   "biome.destiny2mc.vex_expanse": "Radiolarian Expanse",
   "biome.destiny2mc.cabal_barrens": "Cabal Barrens",
-  "item.destiny2mc.fieldron_cell": "Corpus Fieldron Cell",
-  "salvage.destiny2mc.corpus": "A pressurized Corpus containment cell glowing with supercooled plasma."
+  "item.destiny2mc.the_first_curse": "The First Curse",
+  "item.destiny2mc.first_and_last": "The Last Word & The First Curse",
+  "item.destiny2mc.heavy_ammo": "Heavy Ammo Brick",
+  "item.destiny2mc.fx_tuner_wand": "FX Tuner Wand"
 }
