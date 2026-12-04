@@ -1,24 +1,7 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  net.minecraft.ChatFormatting
- *  net.minecraft.core.BlockPos
- *  net.minecraft.network.chat.Component
- *  net.minecraft.world.entity.Entity
- *  net.minecraft.world.entity.player.Player
- *  net.minecraft.world.item.Item
- *  net.minecraft.world.item.Item$Properties
- *  net.minecraft.world.item.Item$TooltipContext
- *  net.minecraft.world.item.ItemStack
- *  net.minecraft.world.item.Rarity
- *  net.minecraft.world.item.TooltipFlag
- *  net.minecraft.world.level.Level
- *  net.minecraft.world.level.block.state.BlockState
- */
 package com.jax.destiny2mc.item;
 
-import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
+import com.jax.destiny2mc.cleanroom.optic.OpticMountSlot;
+import com.jax.destiny2mc.cleanroom.state.CleanroomServerEngine;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import java.util.List;
@@ -34,8 +17,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class DestinyGunItem
-extends Item {
+public class DestinyGunItem extends Item implements OpticMountSlot {
     public final WeaponSpec spec;
 
     public DestinyGunItem(WeaponSpec weaponSpec) {
@@ -43,31 +25,35 @@ extends Item {
         this.spec = weaponSpec;
     }
 
+    @Override
     public boolean canAttackBlock(BlockState blockState, Level level, BlockPos blockPos, Player player) {
         return false;
     }
 
-    public boolean shouldCauseReequipAnimation(ItemStack itemStack, ItemStack itemStack2, boolean bl) {
-        return bl;
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !ItemStack.isSameItem(oldStack, newStack);
     }
 
+    @Override
     public boolean isBarVisible(ItemStack itemStack) {
         return false;
     }
 
-    public void inventoryTick(ItemStack itemStack, Level level, Entity entity, int n, boolean bl) {
+    @Override
+    public void inventoryTick(ItemStack itemStack, Level level, Entity entity, int slot, boolean selected) {
         if (!level.isClientSide) {
-            if(this.spec.index>=40||com.jax.destiny2mc.ageless.WeaponPrograms.server(this.spec)!=null) com.jax.destiny2mc.frontier.FrontierBallistics.inventoryTick(this.spec,itemStack,level,entity,bl);
-            else ServerBallisticsEngine.serverInventoryTick(this.spec, itemStack, level, entity, bl);
+            CleanroomServerEngine.tickInventoryStack(itemStack, level, entity, selected);
         }
     }
 
+    @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public void appendHoverText(ItemStack itemStack, Item.TooltipContext tooltipContext, List list, TooltipFlag tooltipFlag) {
-        list.add(Component.literal((String)this.spec.frameLabel).withStyle(this.spec.isExotic ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE));
-        list.add(Component.literal((String)this.spec.perkTitle).withStyle(ChatFormatting.AQUA));
-        list.add(Component.literal((String)this.spec.perkDesc).withStyle(ChatFormatting.GRAY));
+        list.add(Component.literal(this.spec.frameLabel).withStyle(this.spec.isExotic ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE));
+        list.add(Component.literal(this.spec.perkTitle).withStyle(ChatFormatting.AQUA));
+        list.add(Component.literal(this.spec.perkDesc).withStyle(ChatFormatting.GRAY));
         WeaponPerkRegistry.appendPerkTooltips(itemStack, this.spec, list);
-        list.add(Component.literal((String)"[LMB] Fire  [RMB] ADS  [R] Reload  [O] HUD Settings").withStyle(ChatFormatting.DARK_GRAY));
+        list.add(Component.literal("[LMB] Fire  [RMB] ADS  [R] Reload  [O] HUD Settings").withStyle(ChatFormatting.DARK_GRAY));
     }
 }
-

@@ -68,7 +68,7 @@ public record TennoGunStats(TennoGunSpec spec, double powerFactor, double rateFa
 
     /** Each pellet gets an independent opportunity to reproduce. The game charges ammunition
      * only for the original round. Ordinary unmodded shots preserve their original RNG sequence. */
-    int projectileCount(int originals, RandomSource rng) {
+    public int projectileCount(int originals, RandomSource rng) {
         int count = originals + (int)Math.floor(multishot) * originals;
         double fraction = multishot - Math.floor(multishot);
         if (fraction > 0) for (int i=0;i<originals;i++) if (rng.nextDouble() < fraction) count++;
@@ -132,5 +132,60 @@ public record TennoGunStats(TennoGunSpec spec, double powerFactor, double rateFa
             victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1, false, true), owner);
         }
         return true;
+    }
+
+    public void applyModStatuses(ServerPlayer owner, LivingEntity victim, float dealtDamage) {
+        var rng = owner.getRandom();
+        if (heat > 0 && rng.nextDouble() < heat) victim.igniteForSeconds(3);
+        if (cold > 0 && rng.nextDouble() < cold)
+            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 0, false, true), owner);
+        double elec = element(ModStat.ELECTRICITY);
+        if (elec > 0 && rng.nextDouble() < elec) {
+            Vec3 center = victim.getBoundingBox().getCenter();
+            int arcs = 0;
+            for (var nearby : TennoHits.near(owner, center, 4.5, Set.of(victim.getUUID()))) {
+                TennoHits.trace(owner, center, nearby.getBoundingBox().getCenter(), EffectProfile.ARC);
+                TennoHits.hurt(owner, nearby, Math.max(1f, dealtDamage * 0.25f));
+                if (++arcs >= 2) break;
+            }
+        }
+        double toxin = element(ModStat.TOXIN);
+        if (toxin > 0 && rng.nextDouble() < toxin) {
+            victim.addEffect(new MobEffectInstance(MobEffects.POISON, 70, 0, false, true), owner);
+        }
+        double magnetic = element(ModStat.MAGNETIC);
+        if (magnetic > 0 && rng.nextDouble() < Math.min(0.85, magnetic)) {
+            victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 70, 0, false, true), owner);
+            victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 0, false, true), owner);
+            TennoHits.flash(owner, victim.getBoundingBox().getCenter(), EffectProfile.ARC, 0.7f, VoxelCue.Kind.BURST);
+        }
+        double viral = element(ModStat.VIRAL);
+        if (viral > 0 && rng.nextDouble() < Math.min(0.85, viral)) {
+            victim.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0, false, true), owner);
+            TennoHits.flash(owner, victim.getBoundingBox().getCenter(), EffectProfile.STRAND, 0.7f, VoxelCue.Kind.BURST);
+        }
+        double radiation = element(ModStat.RADIATION);
+        if (radiation > 0 && rng.nextDouble() < Math.min(0.85, radiation)) {
+            victim.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0, false, true), owner);
+            TennoHits.flash(owner, victim.getBoundingBox().getCenter(), EffectProfile.SOLAR, 0.7f, VoxelCue.Kind.BURST);
+        }
+        double gas = element(ModStat.GAS);
+        if (gas > 0 && rng.nextDouble() < Math.min(0.85, gas)) {
+            Vec3 center = victim.getBoundingBox().getCenter();
+            victim.addEffect(new MobEffectInstance(MobEffects.POISON, 70, 0, false, true), owner);
+            for (var nearby : TennoHits.near(owner, center, 3.0, Set.of(victim.getUUID()))) {
+                nearby.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true), owner);
+            }
+            TennoHits.flash(owner, center, EffectProfile.STRAND, 1.3f, VoxelCue.Kind.RING);
+        }
+        double blast = element(ModStat.BLAST);
+        if (blast > 0 && rng.nextDouble() < Math.min(0.85, blast)) {
+            victim.knockback(0.65, owner.getX() - victim.getX(), owner.getZ() - victim.getZ());
+            TennoHits.flash(owner, victim.getBoundingBox().getCenter(), EffectProfile.SOLAR, 1.1f, VoxelCue.Kind.BURST);
+        }
+        double corrosive = element(ModStat.CORROSIVE);
+        if (corrosive > 0 && rng.nextDouble() < Math.min(0.85, corrosive)) {
+            victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1, false, true), owner);
+        }
     }
 }

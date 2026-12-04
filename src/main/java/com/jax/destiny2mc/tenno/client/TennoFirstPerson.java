@@ -43,8 +43,12 @@ public final class TennoFirstPerson {
         float ads=TennoGunClient.aim(partial);
         if(event.getHand()==InteractionHand.OFF_HAND){if(spec.dual()||ads>.15)event.setCanceled(true);return;}
         event.setCanceled(true);
-        long end=TennoGunItem.reloadUntil(stack),now=player.level().getGameTime();
-        float progress=end>now?Mth.clamp(1-(end-now-partial)/TennoGunStats.of(player,stack).reloadTicks(),0,1):0;
+        float progress=com.jax.destiny2mc.cleanroom.client.CleanroomClientController.reloadNormalized(
+                com.jax.destiny2mc.cleanroom.state.CleanroomClock.nowMillis());
+        if(progress<=0f){
+            long end=TennoGunItem.reloadUntil(stack),now=player.level().getGameTime();
+            progress=end>now?Mth.clamp(1-(end-now-partial)/TennoGunStats.of(player,stack).reloadTicks(),0,1):0;
+        }
         float load=Mth.sin(progress*(float)Math.PI);float kick=Mth.lerp(partial,TennoGunClient.previousKick,TennoGunClient.kick);
         var side=player.getMainArm();
         render(event,player,stack,spec,side,ads,load,kick,partial,true);
@@ -64,10 +68,10 @@ public final class TennoFirstPerson {
             }
             if(SniperScopeOverlay.shouldHideFirstPersonModel(stack,ads))return;
 
-            float ax=WeaponSwayController.adsX(ads);
-            float ay=WeaponSwayController.adsY(ads);
-            float az=WeaponSwayController.adsZ(ads);
-            float ar=WeaponSwayController.adsRot(ads);
+            float ax=com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve.DEFAULT_X.evaluate(ads);
+            float ay=com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve.DEFAULT_Y.evaluate(ads);
+            float az=com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve.DEFAULT_Z.evaluate(ads);
+            float ar=com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve.DEFAULT_ROT.evaluate(ads);
 
             pose.translate(sign*Mth.lerp(ax,.35f,dual?.22f:0),Mth.lerp(ay,-.33f,dual?-.28f:yAim)-load*.1f,
                 Mth.lerp(az,-.97f,-.86f)+kick*.055f);

@@ -149,4 +149,17 @@ public final class TennoFlights {
     @SubscribeEvent public static void unload(LevelEvent.Unload e){
         if(e.getLevel() instanceof ServerLevel level)ACTIVE.remove(level);
     }
+
+    public static void recallBlades(ServerPlayer p, ItemStack stack) {
+        recall(p, stack);
+    }
+    public static void spawnFrostMist(ServerPlayer p, Vec3 center, double radius, int duration) {
+        field(p, center, radius, duration, Type.FROST);
+    }
+    public static void spawnToxinPool(ServerPlayer p, ItemStack stack, TennoGunStats stats, Vec3 center, double radius, int duration) {
+        var f = new Flight(p, identity(stack), stats, Type.POOL, center, Vec3.ZERO);
+        f.radius = radius;
+        f.duration = duration;
+        list(p).add(f);
+    }
 }

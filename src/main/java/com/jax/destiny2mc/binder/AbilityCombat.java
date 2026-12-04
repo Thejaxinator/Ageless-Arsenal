@@ -133,6 +133,10 @@ final class AbilityCombat {
     }
     static void accelerateReload(ServerPlayer p,boolean start){
         var stack=p.getMainHandItem();
+        if(com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver.isCleanroomGun(stack)){
+            com.jax.destiny2mc.cleanroom.state.CleanroomServerEngine.advanceOrCompleteReload(p,stack,start);
+            return;
+        }
         if(!(stack.getItem() instanceof DestinyGunItem gun))return;
         var prog=WeaponPrograms.server(gun.spec);
         if(prog!=null && prog.feed()==WeaponProgram.Feed.CAPACITOR)return;
