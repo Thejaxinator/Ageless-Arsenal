@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
@@ -64,31 +63,13 @@ public class CommonForgeEvents {
       if (var1 instanceof Monster) {
          Level var2 = var1.level();
          Collection var3 = var0.getDrops();
-         if (var1 instanceof FallenMobEntity) {
-            int var4 = ((FallenMobEntity)var1).unitKind;
-            if (var4 >= 32) {
-               addDrop(var3, var2, var1, (Item)ModRegistries.VEX_RADIOLARIAN_CORE.get(), var4 >= 39 ? 4 : 2);
-               addDrop(var3, var2, var1, Items.COPPER_INGOT, 3);
-            } else if (var4 >= 21) {
-               addDrop(var3, var2, var1, (Item)ModRegistries.HIVE_CHITIN_FRAGMENT.get(), var4 >= 28 ? 4 : 2);
-            } else {
-               addDrop(var3, var2, var1, Items.COPPER_INGOT, 4);
-               addDrop(var3, var2, var1, (Item)ModRegistries.PLUNDERED_ETHER_ALLOY.get(), 2);
-               if (var4 >= 3) {
-                  addDrop(var3, var2, var1, (Item)ModRegistries.SCORCH_ETHER_CORE.get(), 1);
-                  if (var4 >= 6) {
-                     addDrop(var3, var2, var1, (Item)ModRegistries.ECLIPSE_MONOLITH_CIPHER.get(), 1);
-                  }
-               }
-            }
-         }
-
+         // Faction race materials are handled exclusively by SalvageDrops (1 canonical material per race).
          double var6 = Math.random();
-         if (var6 <= 0.45) {
+         if (var6 <= 0.40) {
             addDrop(var3, var2, var1, (Item)ModRegistries.SPECIAL_AMMO.get(), 1);
          }
 
-         if (var6 <= 0.08) {
+         if (var6 <= 0.05 && var0.isRecentlyHit()) {
             addDrop(var3, var2, var1, (Item)ModRegistries.EXOTIC_ENGRAM.get(), 1);
          }
       }

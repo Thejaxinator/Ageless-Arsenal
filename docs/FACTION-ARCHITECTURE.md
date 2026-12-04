@@ -15,3 +15,23 @@ The templates retain the nine existing structure IDs and their bounding boxes. E
 | Siren’s Watch | A tapered Seraph tower rises through a sand-colored armored housing. Long antenna arms cross its cap, and a maintenance hatch passes beneath to the cache. | [Spire of the Watcher press image](https://www.destinypedia.com/File:2022_S19_Dungeon_PressKit_Dungeon_Compressed_005.jpg) |
 
 Run `python sites.py` to regenerate the nine gzip NBT files beneath `stage/data/destiny2mc/structure/`. The generator uses the Python standard library. The sites are original compact layouts based on the referenced spaces.
+
+---
+
+## Overworld Faction Territories & Non-Mechanic Boss Strongholds
+
+All faction outposts, ruins, dungeons, decor, and boss strongholds route into four world-seeded Overworld macro-biomes (`~960–1,320` blocks wide, `~6%` Overworld land coverage; see `docs/WORLDGEN-AND-COMBAT-OVERHAUL.md`). Each stronghold spawns on the surface with a persistent resident boss guard and populated loot chests—no altar lock or invulnerability puzzle required:
+
+| Stronghold ID | Biome / Tag | Resident Boss | Chest Loot Tables |
+| --- | --- | --- | --- |
+| `fallen_walker_yard` | `destiny2mc:fallen_timberland` | `destiny2mc:devil_walker` | `boss_stronghold_cache`, `fallen_cache` |
+| `fallen_ketch_bastion` | `destiny2mc:fallen_timberland` | `destiny2mc:taniks` | `boss_stronghold_cache`, `fallen_cache` |
+| `hive_darkblade_pit` | `destiny2mc:hive_crags` | `destiny2mc:alak_hul` | `boss_stronghold_cache`, `hive_cache` |
+| `hive_scarlet_spire` | `destiny2mc:hive_crags` | `destiny2mc:hashladun` | `boss_stronghold_cache`, `hive_cache` |
+| `vex_modular_arena` | `destiny2mc:vex_expanse` | `destiny2mc:protheon_boss` | `boss_stronghold_cache`, `vex_cache` |
+| `vex_primordial_roost` | `destiny2mc:vex_expanse` | `destiny2mc:persys_boss` | `boss_stronghold_cache`, `vex_cache` |
+| `cabal_land_tank` | `destiny2mc:cabal_barrens` | `destiny2mc:valus_ta_aurc` | `boss_stronghold_cache`, `cabal_cache` |
+| `cabal_arms_depot` | `destiny2mc:cabal_barrens` | `destiny2mc:bracus_zahn` | `boss_stronghold_cache`, `cabal_cache` |
+| `scorn_fanatic_lair` | `#destiny2mc:has_scorn_structures` | `destiny2mc:fikrul` | `boss_stronghold_cache`, `scorn_cache` |
+
+Run `python3 tools/generate_faction_worldgen.py` and `python3 tools/generate_faction_decor.py` to regenerate the faction `.nbt` templates, strongholds, features, and chest loot tables beneath `src/main/resources/data/destiny2mc/`.

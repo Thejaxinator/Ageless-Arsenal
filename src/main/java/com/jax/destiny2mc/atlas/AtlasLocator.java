@@ -48,7 +48,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
    modid = "destiny2mc"
 )
 public final class AtlasLocator {
-   public static final int RANGE = 4096;
+   public static final int RANGE = 6144;
    public static final int MAX_CANDIDATES = 128;
    private static final LinkedHashMap<UUID, AtlasLocator.Job> JOBS = new LinkedHashMap<>();
    private static final Map<UUID, Long> COOLDOWN = new HashMap<>();
@@ -121,7 +121,7 @@ public final class AtlasLocator {
                      for (StructurePlacement placement : structureState.getPlacementsForStructure(holder.get())) {
                         if (placement instanceof RandomSpreadStructurePlacement) {
                            RandomSpreadStructurePlacement spread = (RandomSpreadStructurePlacement)placement;
-                           int span = (int)Math.ceil(4096.0 / ((double)spread.spacing() * 16.0)) + 1;
+                           int span = (int)Math.ceil(6144.0 / ((double)spread.spacing() * 16.0)) + 1;
                            ChunkPos origin = p.chunkPosition();
 
                            for (int dx = -span; dx <= span; dx++) {
@@ -129,7 +129,7 @@ public final class AtlasLocator {
                                  ChunkPos c = spread.getPotentialStructureChunk(
                                     p.serverLevel().getSeed(), origin.x + dx * spread.spacing(), origin.z + dz * spread.spacing()
                                  );
-                                 if (!(c.getMiddleBlockPosition(64).distSqr(new BlockPos(p.getBlockX(), 64, p.getBlockZ())) > 1.6777216E7)
+                                 if (!(c.getMiddleBlockPosition(64).distSqr(new BlockPos(p.getBlockX(), 64, p.getBlockZ())) > 3.7748736E7)
                                     && p.serverLevel().getWorldBorder().isWithinBounds(c)
                                     && seen.add(c.toLong())
                                     && spread.isStructureChunk(structureState, c.x, c.z)) {
@@ -146,7 +146,7 @@ public final class AtlasLocator {
                      }
 
                      if (candidates.isEmpty()) {
-                        send(p, r.site(), "not_found", "No eligible generation sites within 4,096 blocks. Travel farther into suitable biomes.");
+                        send(p, r.site(), "not_found", "No eligible generation sites within 6,144 blocks. Travel farther into suitable biomes.");
                      } else {
                         JOBS.put(p.getUUID(), new AtlasLocator.Job(p, r.site(), (Holder<Structure>)holder.get(), candidates));
                         COOLDOWN.put(p.getUUID(), now + 300L);
