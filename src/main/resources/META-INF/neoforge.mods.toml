@@ -4,11 +4,11 @@ license="Non-Commercial Fan Mod (All Rights Reserved)"
 
 [[mods]]
 modId="destiny2mc"
-version="6.3.1"
-displayName="Ageless Arsenals"
-logoFile="ageless_arsenals.png"
+version="7.0"
+displayName="Ageless Arsenal"
+logoFile="ageless_arsenal_7_0.png"
 authors="Thejaxinator"
-description='''Collect and fuse weapon mods for 33 Warframe weapons. Craft mod packs, install cards at the Gunsmith and personalize 70 Destiny firearms. Includes the Energy Binder, raid armor, Corpus faction combat, and equippable Proto-Shields.'''
+description='''Collect and fuse weapon mods for 33 Warframe weapons. Craft mod packs, install cards at the Gunsmith and personalize 72 Destiny firearms. Includes the Cleanroom weapon engine, Void-Bound Parkour 2.0, 3-tier ammo economy, volumetric VFX, Energy Binder, raid armor, 8-faction strongholds, and equippable Proto-Shields.'''
 
 [[dependencies.destiny2mc]]
 modId="neoforge"
