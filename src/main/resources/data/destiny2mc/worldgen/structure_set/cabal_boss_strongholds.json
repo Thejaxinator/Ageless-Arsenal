@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "destiny2mc:cabal_land_tank",
+      "weight": 1
+    },
+    {
+      "structure": "destiny2mc:cabal_arms_depot",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 21,
+    "separation": 9,
+    "salt": 740182997
+  }
+}

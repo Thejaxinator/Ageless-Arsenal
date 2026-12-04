@@ -19,6 +19,7 @@
         "minecraft:stone",
         "minecraft:smooth_stone",
         "minecraft:polished_andesite",
+        "minecraft:calcite",
         "minecraft:red_terracotta",
         "minecraft:terracotta",
         "minecraft:deepslate",
@@ -28,8 +29,8 @@
     },
     "radius": {
       "type": "minecraft:uniform",
-      "min_inclusive": 2,
-      "max_inclusive": 4
+      "min_inclusive": 4,
+      "max_inclusive": 7
     },
     "half_height": 1
   }

@@ -2,8 +2,8 @@
   "feature": "destiny2mc:radiolaria_basin",
   "placement": [
     {
-      "type": "minecraft:rarity_filter",
-      "chance": 8
+      "type": "minecraft:count",
+      "count": 2
     },
     {
       "type": "minecraft:in_square"

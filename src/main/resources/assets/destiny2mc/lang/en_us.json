@@ -400,5 +400,7 @@
   "biome.destiny2mc.fallen_timberland": "Fallen Timberland",
   "biome.destiny2mc.hive_crags": "Hive Crags",
   "biome.destiny2mc.vex_expanse": "Radiolarian Expanse",
-  "biome.destiny2mc.cabal_barrens": "Cabal Barrens"
+  "biome.destiny2mc.cabal_barrens": "Cabal Barrens",
+  "item.destiny2mc.fieldron_cell": "Corpus Fieldron Cell",
+  "salvage.destiny2mc.corpus": "A pressurized Corpus containment cell glowing with supercooled plasma."
 }

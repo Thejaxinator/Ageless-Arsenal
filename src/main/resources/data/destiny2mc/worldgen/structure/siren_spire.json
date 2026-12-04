@@ -1,11 +1,6 @@
 {
   "type": "minecraft:jigsaw",
-  "biomes": [
-    "minecraft:desert",
-    "minecraft:badlands",
-    "minecraft:savanna",
-    "minecraft:windswept_savanna"
-  ],
+  "biomes": "#destiny2mc:has_vex_structures",
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin",
   "start_pool": "destiny2mc:dungeons/siren_spire",

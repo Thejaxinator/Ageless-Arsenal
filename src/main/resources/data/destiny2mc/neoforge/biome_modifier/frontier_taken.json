@@ -3,29 +3,26 @@
   "biomes": [
     "minecraft:dark_forest",
     "minecraft:old_growth_pine_taiga",
-    "minecraft:forest",
     "minecraft:the_end",
     "minecraft:end_highlands",
-    "minecraft:end_midlands",
-    "minecraft:small_end_islands",
-    "minecraft:end_barrens"
+    "minecraft:end_midlands"
   ],
   "spawners": [
     {
+      "type": "destiny2mc:taken_acolyte",
+      "weight": 2,
+      "minCount": 1,
+      "maxCount": 2
+    },
+    {
       "type": "destiny2mc:taken_captain",
-      "weight": 3,
+      "weight": 1,
       "minCount": 1,
       "maxCount": 1
     },
     {
       "type": "destiny2mc:taken_knight",
-      "weight": 3,
-      "minCount": 1,
-      "maxCount": 1
-    },
-    {
-      "type": "destiny2mc:taken_phalanx",
-      "weight": 3,
+      "weight": 1,
       "minCount": 1,
       "maxCount": 1
     }

@@ -36,7 +36,9 @@
       "minecraft:lake_lava_surface"
     ],
     [
-      "minecraft:amethyst_geode"
+      "minecraft:amethyst_geode",
+      "destiny2mc:hive_bone_cluster",
+      "destiny2mc:hive_soulfire_pit"
     ],
     [
       "minecraft:monster_room",
@@ -84,6 +86,8 @@
     ],
     [
       "minecraft:glow_lichen",
+      "destiny2mc:hive_calcified_spire",
+      "minecraft:patch_dead_bush",
       "minecraft:brown_mushroom_normal",
       "minecraft:red_mushroom_normal"
     ],
@@ -94,26 +98,44 @@
   "spawners": {
     "monster": [
       {
-        "type": "destiny2mc:hive_knight",
+        "type": "destiny2mc:hive_thrall",
         "weight": 14,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "type": "destiny2mc:hive_acolyte",
+        "weight": 11,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "type": "destiny2mc:hive_cursed_thrall",
+        "weight": 5,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "destiny2mc:hive_knight",
+        "weight": 5,
         "minCount": 1,
         "maxCount": 1
       },
       {
         "type": "destiny2mc:hive_wizard",
-        "weight": 10,
+        "weight": 3,
         "minCount": 1,
         "maxCount": 1
       },
       {
         "type": "destiny2mc:hive_ogre",
-        "weight": 6,
+        "weight": 2,
         "minCount": 1,
         "maxCount": 1
       },
       {
         "type": "destiny2mc:lucent_knight",
-        "weight": 4,
+        "weight": 1,
         "minCount": 1,
         "maxCount": 1
       }
@@ -122,9 +144,9 @@
     "ambient": [
       {
         "type": "minecraft:bat",
-        "weight": 10,
-        "minCount": 4,
-        "maxCount": 8
+        "weight": 8,
+        "minCount": 2,
+        "maxCount": 5
       }
     ],
     "axolotls": [],
@@ -133,5 +155,34 @@
     "water_ambient": [],
     "misc": []
   },
-  "spawn_costs": {}
+  "spawn_costs": {
+    "destiny2mc:hive_thrall": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:hive_acolyte": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:hive_cursed_thrall": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:hive_knight": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:hive_wizard": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:hive_ogre": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:lucent_knight": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    }
+  }
 }

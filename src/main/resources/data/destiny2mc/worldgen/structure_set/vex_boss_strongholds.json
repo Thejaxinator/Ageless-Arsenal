@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "destiny2mc:vex_modular_arena",
+      "weight": 1
+    },
+    {
+      "structure": "destiny2mc:vex_primordial_roost",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 21,
+    "separation": 9,
+    "salt": 630918995
+  }
+}

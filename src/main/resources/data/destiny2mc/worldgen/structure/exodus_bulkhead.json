@@ -1,6 +1,6 @@
 {
   "type": "minecraft:jigsaw",
-  "biomes": "#destiny2mc:has_frontier_ruins",
+  "biomes": "#destiny2mc:has_scorn_structures",
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin",
   "start_pool": "destiny2mc:frontier/exodus_bulkhead",
@@ -17,7 +17,7 @@
       "spawns": [
         {
           "type": "destiny2mc:scorn_raider",
-          "weight": 1,
+          "weight": 2,
           "minCount": 1,
           "maxCount": 2
         }

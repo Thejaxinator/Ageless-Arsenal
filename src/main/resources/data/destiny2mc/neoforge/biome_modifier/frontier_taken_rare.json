@@ -1,15 +1,12 @@
 {
   "type": "neoforge:add_spawns",
-  "biomes": "#destiny2mc:has_rare_taken",
+  "biomes": [
+    "minecraft:soul_sand_valley",
+    "minecraft:warped_forest"
+  ],
   "spawners": [
     {
       "type": "destiny2mc:taken_captain",
-      "weight": 1,
-      "minCount": 1,
-      "maxCount": 1
-    },
-    {
-      "type": "destiny2mc:taken_knight",
       "weight": 1,
       "minCount": 1,
       "maxCount": 1
