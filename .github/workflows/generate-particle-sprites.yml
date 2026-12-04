@@ -1,0 +1,38 @@
+name: Generate Particle VFX Sprites
+
+on:
+  push:
+    branches:
+      - main
+      - 'WeaponREVAMP'
+      - 'feat/**'
+      - 'experimental/**'
+    paths:
+      - 'tools/generate_particle_sprites.py'
+      - '.github/workflows/generate-particle-sprites.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bake pixel-art VFX sprite sheets
+        run: python3 tools/generate_particle_sprites.py
+      - name: Commit generated VFX sprites
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/main/resources/assets/destiny2mc/textures/fx/*.png
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(fx): bake Minecraft pixel-art VFX flipbooks, ribbons, and rings"
+            git push
+          fi

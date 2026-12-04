@@ -10,6 +10,7 @@ on:
       - 'feat/**'
       - 'fix/**'
       - 'audit/**'
+      - Partcles
   pull_request:
     branches:
       - main
