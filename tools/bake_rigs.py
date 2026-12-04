@@ -8,6 +8,8 @@ import argparse,json
 from build_rigs import build_geometry
 
 def bake(project, output):
+    sp = project / 'tools/generate_particle_sprites.py'
+    if sp.is_file(): import runpy; runpy.run_path(str(sp))
     seen = set()
     for path in sorted((project / "models/rigs").glob("*.json")):
         rig = json.loads(path.read_text(encoding="utf-8"))
