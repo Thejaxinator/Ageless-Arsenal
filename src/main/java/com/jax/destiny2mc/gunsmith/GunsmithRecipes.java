@@ -41,7 +41,14 @@ public class GunsmithRecipes extends LegacyGunsmithRecipes {
         return switch(s) {
             case 0 -> Items.IRON_INGOT;
             case 1 -> Items.REDSTONE;
-            default -> (Item) ModRegistries.PLUNDERED_ETHER_ALLOY.get();
+            default -> switch (WeaponSpec.ALL[r - OFFSET].id) {
+                case "telesto", "witherhoard" -> com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("taken");
+                case "jotunn", "two_tailed_fox" -> com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("cabal");
+                case "sleeper_simulant", "coldheart", "prometheus_lens" -> com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("vex");
+                case "taipan_4fr" -> com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("dread");
+                case "le_monarque" -> com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("scorn");
+                default -> com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("fallen");
+            };
         };
     }
     public static int getIngredientCount(int r, int s) {
