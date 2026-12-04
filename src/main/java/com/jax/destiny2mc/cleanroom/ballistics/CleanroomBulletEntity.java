@@ -1,6 +1,7 @@
 package com.jax.destiny2mc.cleanroom.ballistics;
 
 import com.jax.destiny2mc.ageless.fx.EffectProfile;
+import com.jax.destiny2mc.ageless.fx.GunFxArchetype;
 import com.jax.destiny2mc.ageless.fx.VoxelCue;
 import com.jax.destiny2mc.ageless.fx.VoxelEffects;
 import com.jax.destiny2mc.cleanroom.api.WeaponCombatHook;
@@ -11,6 +12,13 @@ import com.jax.destiny2mc.frontier.CombatRules;
 import com.jax.destiny2mc.tenno.TennoGunRegistration;
 import com.jax.destiny2mc.weapon.BungieBallisticsHelper;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
@@ -40,19 +48,6 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
-/**
- * Clean-room stepped ballistic & explosive ordnance projectile entity.
- * Executes swept block/lag-comp entity raycasts, multi-target pierce, and true radial splash
- * detonations on both block and entity impacts when explosionRadius > 0.
- */
 public class CleanroomBulletEntity extends Projectile implements IEntityWithComplexSpawn {
     private static final ResourceKey<DamageType> TENNO_ROUND =
             ResourceKey.create(Registries.DAMAGE_TYPE, TennoGunRegistration.id("tenno_round"));
@@ -143,6 +138,10 @@ public class CleanroomBulletEntity extends Projectile implements IEntityWithComp
         return this.entityData.get(DATA_VISUAL_ELEMENT);
     }
 
+    public ResourceLocation getWeaponId() {
+        return this.weaponId;
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -154,11 +153,6 @@ public class CleanroomBulletEntity extends Projectile implements IEntityWithComp
             if (stepServerCollision(serverLevel, start, end)) {
                 return;
             }
-        } else if (this.level().isClientSide() && getBlastRadius() >= 2.0f) {
-            this.level().addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE,
-                    start.x, start.y, start.z, -motion.x * 0.05, 0.01, -motion.z * 0.05);
-            this.level().addParticle(ParticleTypes.FLAME,
-                    start.x, start.y, start.z, 0.0, 0.0, 0.0);
         }
 
         Vec3 next = start.add(motion);
@@ -197,78 +191,88 @@ public class CleanroomBulletEntity extends Projectile implements IEntityWithComp
         Vec3 clippedEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : intendedEnd;
 
         Entity rawOwner = this.getOwner();
-        AABB searchBounds = new AABB(start, clippedEnd).inflate(1.25);
-        List<Entity> candidates = level.getEntities(this, searchBounds, e -> e != null && e.isPickable() && !e.isSpectator());
-
-        List<SweptHit> hits = new ArrayList<>();
-        for (Entity candidate : candidates) {
-            Entity core = candidate instanceof PartEntity<?> part ? part.getParent() : candidate;
-            if (!(core instanceof LivingEntity living) || !living.isAlive() || core == rawOwner) {
-                continue;
-            }
-            if (rawOwner != null && !CombatRules.canDamage(rawOwner, living)) {
-                continue;
-            }
-            if (piercedVictims.contains(living.getUUID())) {
-                continue;
-            }
-            AABB lagBox = LagCompHitboxTracker.resolveTargetBounds(living, rawOwner, 0.14);
-            Optional<Vec3> hitOpt = lagBox.contains(start) ? Optional.of(start) : lagBox.clip(start, clippedEnd);
-            if (hitOpt.isEmpty()) {
-                continue;
-            }
-            Vec3 hitPoint = hitOpt.get();
-            double dSq = start.distanceToSqr(hitPoint);
-            if (dSq <= start.distanceToSqr(clippedEnd) + 1.0e-5) {
-                boolean weak = LagCompHitboxTracker.isWeakPointHit(living, hitPoint, lagBox);
-                hits.add(new SweptHit(living, hitPoint, weak, dSq));
-            }
+        ServerPlayer shooterPlayer = rawOwner instanceof ServerPlayer sp ? sp : null;
+        if (shooterPlayer != null) {
+            VoxelEffects.pushActiveShooter(shooterPlayer);
         }
+        try {
+            AABB searchBounds = new AABB(start, clippedEnd).inflate(1.25);
+            List<Entity> candidates = level.getEntities(this, searchBounds, e -> e != null && e.isPickable() && !e.isSpectator());
 
-        hits.sort(Comparator.comparingDouble(SweptHit::distSqr));
-        Vec3 finalVisualEnd = clippedEnd;
-        int traceElem = empoweredHoned ? 1 : (explosionRadius >= 2.5f ? Math.max(1, visualElement) : visualElement);
-
-        for (SweptHit hit : hits) {
-            piercedVictims.add(hit.target().getUUID());
-            applyCleanroomImpact(level, rawOwner, hit.target(), hit.point(), hit.headshot());
-            if (explosionRadius > 0.0f) {
-                detonateExplosion(level, rawOwner, hit.point(), start.subtract(hit.point()), hit.target());
-            } else if (empoweredHoned) {
-                VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.RESONANCE, hit.point(), hit.point(), 1.6f);
+            List<SweptHit> hits = new ArrayList<>();
+            for (Entity candidate : candidates) {
+                Entity core = candidate instanceof PartEntity<?> part ? part.getParent() : candidate;
+                if (!(core instanceof LivingEntity living) || !living.isAlive() || core == rawOwner) {
+                    continue;
+                }
+                if (rawOwner != null && !CombatRules.canDamage(rawOwner, living)) {
+                    continue;
+                }
+                if (piercedVictims.contains(living.getUUID())) {
+                    continue;
+                }
+                AABB lagBox = LagCompHitboxTracker.resolveTargetBounds(living, rawOwner, 0.14);
+                Optional<Vec3> hitOpt = lagBox.contains(start) ? Optional.of(start) : lagBox.clip(start, clippedEnd);
+                if (hitOpt.isEmpty()) {
+                    continue;
+                }
+                Vec3 hitPoint = hitOpt.get();
+                double dSq = start.distanceToSqr(hitPoint);
+                if (dSq <= start.distanceToSqr(clippedEnd) + 1.0e-5) {
+                    boolean weak = LagCompHitboxTracker.isWeakPointHit(living, hitPoint, lagBox);
+                    hits.add(new SweptHit(living, hitPoint, weak, dSq));
+                }
             }
-            this.remainingPierce--;
-            if (this.remainingPierce <= 0) {
-                finalVisualEnd = hit.point();
-                if (tracerVisible && explosionRadius < 2.5f) {
-                    ServerBallisticsEngine.spawnTracerBeam(level, start, finalVisualEnd, traceElem);
+
+            hits.sort(Comparator.comparingDouble(SweptHit::distSqr));
+            Vec3 finalVisualEnd = clippedEnd;
+            int traceElem = empoweredHoned ? 1 : (explosionRadius >= 2.5f ? Math.max(1, visualElement) : visualElement);
+
+            for (SweptHit hit : hits) {
+                piercedVictims.add(hit.target().getUUID());
+                applyCleanroomImpact(level, rawOwner, hit.target(), hit.point(), hit.headshot());
+                if (explosionRadius > 0.0f) {
+                    detonateExplosion(level, rawOwner, hit.point(), start.subtract(hit.point()), hit.target());
+                } else if (empoweredHoned) {
+                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.RESONANCE, hit.point(), hit.point(), 1.6f);
+                }
+                this.remainingPierce--;
+                if (this.remainingPierce <= 0) {
+                    finalVisualEnd = hit.point();
+                    if (tracerVisible && explosionRadius < 2.5f) {
+                        ServerBallisticsEngine.spawnTracerBeam(level, start, finalVisualEnd, traceElem);
+                    }
+                    this.discard();
+                    return true;
+                }
+            }
+
+            if (tracerVisible && this.tickCount == 1 && explosionRadius < 2.5f) {
+                ServerBallisticsEngine.spawnTracerBeam(level, start, finalVisualEnd, traceElem);
+            }
+
+            if (blockHit.getType() != HitResult.Type.MISS) {
+                Vec3 surfaceNormal = Vec3.atLowerCornerOf(blockHit.getDirection().getNormal());
+                if (explosionRadius > 0.0f) {
+                    detonateExplosion(level, rawOwner, clippedEnd, surfaceNormal, null);
+                } else if (empoweredHoned) {
+                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.RESONANCE, clippedEnd, clippedEnd, 1.4f);
+                }
+                if (shooterPlayer != null) {
+                    BungieBallisticsHelper.onWallBlockHit(level, shooterPlayer, start, clippedEnd);
+                    if (serverProfile != null) {
+                        WeaponCombatHook.Registry.active().onBlockHit(level, shooterPlayer, weaponSnapshot, serverProfile, clippedEnd);
+                    }
                 }
                 this.discard();
                 return true;
             }
-        }
-
-        if (tracerVisible && this.tickCount == 1 && explosionRadius < 2.5f) {
-            ServerBallisticsEngine.spawnTracerBeam(level, start, finalVisualEnd, traceElem);
-        }
-
-        if (blockHit.getType() != HitResult.Type.MISS) {
-            Vec3 surfaceNormal = Vec3.atLowerCornerOf(blockHit.getDirection().getNormal());
-            if (explosionRadius > 0.0f) {
-                detonateExplosion(level, rawOwner, clippedEnd, surfaceNormal, null);
-            } else if (empoweredHoned) {
-                VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.RESONANCE, clippedEnd, clippedEnd, 1.4f);
+            return false;
+        } finally {
+            if (shooterPlayer != null) {
+                VoxelEffects.popActiveShooter();
             }
-            if (rawOwner instanceof ServerPlayer sp) {
-                BungieBallisticsHelper.onWallBlockHit(level, sp, start, clippedEnd);
-                if (serverProfile != null) {
-                    WeaponCombatHook.Registry.active().onBlockHit(level, sp, weaponSnapshot, serverProfile, clippedEnd);
-                }
-            }
-            this.discard();
-            return true;
         }
-        return false;
     }
 
     private void detonateExplosion(
@@ -285,18 +289,9 @@ public class CleanroomBulletEntity extends Projectile implements IEntityWithComp
                 ? impactPoint.add(backoffDir.normalize().scale(0.25)).add(0.0, 0.15, 0.0)
                 : impactPoint.add(0.0, 0.20, 0.0);
 
-        EffectProfile fx = EffectProfile.fromElement(visualElement == 0 ? 1 : visualElement);
-        VoxelEffects.emit(level, VoxelCue.Kind.BURST, fx, impactPoint, impactPoint, Math.max(0.85f, explosionRadius * 0.72f));
-        VoxelEffects.emit(level, VoxelCue.Kind.RING, fx, impactPoint, impactPoint, explosionRadius * 0.92f);
-
-        if (explosionRadius >= 3.2f) {
-            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, impactPoint.x, impactPoint.y + 0.15, impactPoint.z, 1, 0, 0, 0, 0);
-        } else {
-            level.sendParticles(ParticleTypes.EXPLOSION, impactPoint.x, impactPoint.y + 0.15, impactPoint.z, 2, 0.25, 0.2, 0.25, 0.02);
-        }
-        level.sendParticles(ServerBallisticsEngine.getElementParticle(visualElement == 0 ? 1 : visualElement),
-                impactPoint.x, impactPoint.y + 0.25, impactPoint.z,
-                Math.min(36, Math.round(explosionRadius * 9)), 0.45 * explosionRadius * 0.35, 0.35, 0.45 * explosionRadius * 0.35, 0.12);
+        EffectProfile baseFx = visualElement == 0 ? EffectProfile.BLAST : EffectProfile.fromElement(visualElement);
+        EffectProfile fx = GunFxArchetype.resolveWeaponProfile(weaponSnapshot, baseFx);
+        VoxelEffects.explosion(level, fx, impactPoint.add(0.0, 0.15, 0.0), explosionRadius);
 
         float vol = explosionRadius >= 3.0f ? 1.15f : 0.72f;
         float pitch = explosionRadius >= 3.0f ? 0.82f : 1.28f;
@@ -322,13 +317,9 @@ public class CleanroomBulletEntity extends Projectile implements IEntityWithComp
             }
 
             float falloff = Mth.clamp(1.0f - (float) (dist / (explosionRadius * 1.30)), 0.25f, 1.0f);
-            float splashDmg;
-            if (victim == directVictim) {
-                // Direct hit already dealt baseDamage; add explosive payload / warhead concussion bonus
-                splashDmg = baseDamage * splashDamageRatio * 0.35f;
-            } else {
-                splashDmg = baseDamage * splashDamageRatio * falloff;
-            }
+            float splashDmg = victim == directVictim
+                    ? baseDamage * splashDamageRatio * 0.35f
+                    : baseDamage * splashDamageRatio * falloff;
             if (rawOwner instanceof ServerPlayer sp && serverProfile != null) {
                 splashDmg = WeaponCombatHook.Registry.active().modifyDamage(
                         sp, weaponSnapshot, serverProfile, victim, splashDmg, false, dist);

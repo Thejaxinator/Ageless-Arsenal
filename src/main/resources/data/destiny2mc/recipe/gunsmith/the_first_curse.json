@@ -4,6 +4,6 @@
   "costs": [
     { "item": "minecraft:iron_ingot", "count": 12 },
     { "item": "minecraft:quartz", "count": 10 },
-    { "item": "destiny2mc:plundered_ether_alloy", "count": 4 }
+    { "item": "destiny2mc:ether_induction_coil", "count": 4 }
   ]
 }

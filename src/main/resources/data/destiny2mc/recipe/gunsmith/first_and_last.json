@@ -4,6 +4,6 @@
   "costs": [
     { "item": "destiny2mc:the_last_word", "count": 1 },
     { "item": "destiny2mc:the_first_curse", "count": 1 },
-    { "item": "destiny2mc:plundered_ether_alloy", "count": 2 }
+    { "item": "destiny2mc:ether_induction_coil", "count": 2 }
   ]
 }

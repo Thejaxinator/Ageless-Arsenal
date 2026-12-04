@@ -4,7 +4,7 @@
   "ingredients": [
     { "item": "destiny2mc:the_last_word" },
     { "item": "destiny2mc:the_first_curse" },
-    { "item": "destiny2mc:plundered_ether_alloy" }
+    { "item": "destiny2mc:ether_induction_coil" }
   ],
   "result": {
     "id": "destiny2mc:first_and_last",

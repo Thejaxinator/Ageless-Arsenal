@@ -1,7 +1,7 @@
 package com.jax.destiny2mc.cleanroom.ballistics;
 
 import com.jax.destiny2mc.ageless.fx.EffectProfile;
-import com.jax.destiny2mc.ageless.fx.VoxelCue;
+import com.jax.destiny2mc.ageless.fx.GunFxArchetype;
 import com.jax.destiny2mc.ageless.fx.VoxelEffects;
 import com.jax.destiny2mc.cleanroom.api.WeaponCombatHook;
 import com.jax.destiny2mc.cleanroom.network.CleanroomPayloads;
@@ -12,6 +12,12 @@ import com.jax.destiny2mc.cleanroom.spec.SpreadStance;
 import com.jax.destiny2mc.cleanroom.state.ShooterRuntimeState;
 import com.jax.destiny2mc.frontier.CombatRules;
 import com.jax.destiny2mc.tenno.TennoGunRegistration;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -25,7 +31,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -34,17 +39,6 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-
-/**
- * Clean-room shot vector assembly, instantaneous continuous energy beams (Nukor / Kuva Nukor /
- * Coldheart / Prometheus Lens / Ignis), dynamic bloom recovery, and projectile salvo emitter.
- */
 public final class CleanroomBallistics {
     private static final ResourceKey<DamageType> TENNO_ROUND =
             ResourceKey.create(Registries.DAMAGE_TYPE, TennoGunRegistration.id("tenno_round"));
@@ -158,15 +152,10 @@ public final class CleanroomBallistics {
                 }
             };
             CleanroomBulletEntity.spawn(level, shooter, stack, profile, pelletOrigin, pelletDir,
-                    speedScale, damageScale, i < 4, empoweredHoned);
+                    speedScale, damageScale, i < 6, empoweredHoned);
         }
     }
 
-    /**
-     * Authoritative continuous beam solver for Nukor, Kuva Nukor, Ignis, Coldheart, and Prometheus Lens.
-     * Never spawns discrete kinetic bullet tracers; local 1P continuous beam renders at full frame rate
-     * via CleanroomBeamRenderer while 3P observers receive smooth elemental VoxelCue beams.
-     */
     private static void emitContinuousBeam(
             ServerPlayer shooter,
             ItemStack stack,
@@ -190,6 +179,12 @@ public final class CleanroomBallistics {
 
         String path = profile.weaponId().getPath();
         boolean flameStream = path.startsWith("ignis");
+        GunFxArchetype beamArch = GunFxArchetype.fromHeldStack(stack);
+        if (!beamArch.isContinuousStream()) {
+            beamArch = flameStream ? GunFxArchetype.FLAME_STREAM
+                    : (path.contains("nukor") ? GunFxArchetype.MICROWAVE_CHAIN : GunFxArchetype.TRACE_LASER);
+        }
+        EffectProfile fx = GunFxArchetype.resolveWeaponProfile(stack, resolveBeamEffectProfile(path, profile.visualElement()));
         DamageSource src = buildBeamDamageSource(level, shooter);
 
         if (flameStream) {
@@ -203,11 +198,10 @@ public final class CleanroomBallistics {
                 if (delta.subtract(forward.scale(along)).length() > 0.60 + along * 0.18) continue;
                 applyBeamDamage(level, shooter, stack, profile, victim, victim.getBoundingBox().getCenter(), profile.baseDamage(), false, src);
             }
-            sendBeamCueToRemotePlayers(level, shooter, muzzle, beamStop, EffectProfile.SOLAR);
+            VoxelEffects.weaponTrace(level, shooter, beamArch, fx, muzzle, beamStop, true);
             return;
         }
 
-        // Precision Microwave / Trace Beam (Nukor, Kuva Nukor, Coldheart, Prometheus Lens)
         LivingEntity hitEntity = null;
         Vec3 hitPoint = beamStop;
         boolean headshot = false;
@@ -230,14 +224,12 @@ public final class CleanroomBallistics {
             }
         }
 
-        EffectProfile fx = resolveBeamEffectProfile(path, profile.visualElement());
-        sendBeamCueToRemotePlayers(level, shooter, muzzle, hitPoint, fx);
+        VoxelEffects.weaponTrace(level, shooter, beamArch, fx, muzzle, hitPoint, true);
 
         if (hitEntity != null) {
             float dmg = profile.baseDamage() * (headshot ? profile.headshotMultiplier() : 1.0f);
             applyBeamDamage(level, shooter, stack, profile, hitEntity, hitPoint, dmg, headshot, src);
 
-            // Kuva Nukor innate chain-beam: jumps to up to 2 nearby visible enemies
             if ("kuva_nukor".equals(path)) {
                 Set<UUID> visited = new HashSet<>();
                 visited.add(hitEntity.getUUID());
@@ -255,7 +247,7 @@ public final class CleanroomBallistics {
                     LivingEntity next = nearby.getFirst();
                     visited.add(next.getUUID());
                     Vec3 nextCenter = next.getBoundingBox().getCenter();
-                    VoxelEffects.emit(level, VoxelCue.Kind.TRACE, fx, origin, nextCenter, 1.0f);
+                    VoxelEffects.weaponTrace(level, null, GunFxArchetype.MICROWAVE_CHAIN, fx, origin, nextCenter, false);
                     float chainDmg = dmg * (hop == 1 ? 0.65f : 0.42f);
                     applyBeamDamage(level, shooter, stack, profile, next, nextCenter, chainDmg, false, src);
                     prev = next;
@@ -290,7 +282,7 @@ public final class CleanroomBallistics {
     }
 
     private static EffectProfile resolveBeamEffectProfile(String path, int visualElem) {
-        if (path.contains("nukor")) return EffectProfile.RESONANCE;
+        if (path.contains("nukor")) return EffectProfile.RADIATION;
         return switch (visualElem) {
             case 1 -> EffectProfile.SOLAR;
             case 2 -> EffectProfile.ARC;
@@ -299,14 +291,6 @@ public final class CleanroomBallistics {
             case 5 -> EffectProfile.STRAND;
             default -> EffectProfile.ARC;
         };
-    }
-
-    private static void sendBeamCueToRemotePlayers(ServerLevel level, ServerPlayer shooter, Vec3 from, Vec3 to, EffectProfile fx) {
-        VoxelCue cue = new VoxelCue(level.dimension().location(), VoxelCue.Kind.TRACE, fx, from, to, 1.0f, level.random.nextInt());
-        level.getChunkSource().chunkMap.getPlayers(new ChunkPos(shooter.blockPosition()), false).stream()
-                .filter(other -> other.getId() != shooter.getId())
-                .filter(other -> other.distanceToSqr(shooter) <= 96.0 * 96.0)
-                .forEach(other -> PacketDistributor.sendToPlayer(other, cue));
     }
 
     private static DamageSource buildBeamDamageSource(ServerLevel level, ServerPlayer shooter) {

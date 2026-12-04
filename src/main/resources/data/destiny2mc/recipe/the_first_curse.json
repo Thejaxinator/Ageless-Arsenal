@@ -10,7 +10,7 @@
     "Q": { "item": "minecraft:quartz" },
     "I": { "item": "minecraft:iron_ingot" },
     "L": { "item": "destiny2mc:the_last_word" },
-    "A": { "item": "destiny2mc:plundered_ether_alloy" }
+    "A": { "item": "destiny2mc:ether_induction_coil" }
   },
   "result": {
     "id": "destiny2mc:the_first_curse",

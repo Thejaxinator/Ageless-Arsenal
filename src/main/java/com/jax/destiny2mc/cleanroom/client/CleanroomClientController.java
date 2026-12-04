@@ -1,5 +1,11 @@
 package com.jax.destiny2mc.cleanroom.client;
 
+import com.jax.destiny2mc.ageless.fx.EffectProfile;
+import com.jax.destiny2mc.ageless.fx.GunFxArchetype;
+import com.jax.destiny2mc.ageless.fx.client.FirstPersonMuzzleTracker;
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTier;
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver;
+import com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoItem;
 import com.jax.destiny2mc.cleanroom.client.gunfeel.AdsChannelCurve;
 import com.jax.destiny2mc.cleanroom.client.gunfeel.CubicRecoilSpline;
 import com.jax.destiny2mc.cleanroom.client.sound.CleanroomSoundEngine;
@@ -14,6 +20,8 @@ import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
 import com.jax.destiny2mc.cleanroom.spec.FeedMechanism;
 import com.jax.destiny2mc.cleanroom.spec.FireMechanism;
+import com.jax.destiny2mc.cleanroom.spec.ShotPattern;
+import com.jax.destiny2mc.cleanroom.spec.SpreadStance;
 import com.jax.destiny2mc.cleanroom.state.CleanroomClock;
 import com.jax.destiny2mc.client.ClientWeaponState;
 import com.jax.destiny2mc.client.HudConfig;
@@ -21,8 +29,13 @@ import com.jax.destiny2mc.client.HudSettingsScreen;
 import com.jax.destiny2mc.client.gunfeel.SniperScopeOverlay;
 import com.jax.destiny2mc.client.gunfeel.SpringDamper;
 import com.jax.destiny2mc.client.gunfeel.WeaponSwayController;
+import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.item.SpecialAmmoItem;
 import com.jax.destiny2mc.tenno.TennoGunItem;
+import com.jax.destiny2mc.tenno.TennoGunSpec;
+import com.jax.destiny2mc.tenno.TennoGunStats;
 import com.jax.destiny2mc.tenno.TennoIntent;
+import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,6 +43,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -46,11 +60,6 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * Physical-client clean-room weapon orchestrator (Dist.CLIENT only).
- * Drives sub-millisecond firing/burst/salvo prediction, featherable charge decay, two-stage reload
- * Foley sync, cubic camera recoil splines, split-axis ADS + Dual-Pass FOV, and 300 ms hit markers.
- */
 @OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(modid = "destiny2mc", value = Dist.CLIENT)
 public final class CleanroomClientController {
@@ -211,14 +220,12 @@ public final class CleanroomClientController {
             return;
         }
 
-        // Sub-tick render-rate visual burst / 7-bolt Fusion Rifle micro-salvo pulses
         if (pendingVisualPulses > 0 && nowMs >= nextVisualPulseWallMs) {
             pendingVisualPulses--;
             nextVisualPulseWallMs += visualPulseSpacingMs;
-            triggerClientShotVisualsAndSpline(player, held, profile);
+            triggerClientShotVisualsAndSpline(player, held, profile, false);
         }
 
-        // Smooth ADS progress at render framerate
         float aimStep = dtSec / Math.max(0.05f, profile.aimTimeSeconds());
         rawAimProgress = clientAiming
                 ? Math.min(1.0f, rawAimProgress + aimStep)
@@ -227,7 +234,6 @@ public final class CleanroomClientController {
         ClientWeaponState.prevAds = ClientWeaponState.ads;
         ClientWeaponState.ads = smoothedAimProgress;
 
-        // Step timestamp-synced reload and manual-bolt Foley cues
         if (reloadingClient && reloadStartWallMs > 0L) {
             double currNorm = (double) (nowMs - reloadStartWallMs) / (double) Math.max(1L, reloadFinishDurationMs);
             CleanroomSoundEngine.stepReloadFoleyWindow(player, prevReloadNorm, Math.min(1.0, currNorm), reloadEmptyClient);
@@ -257,7 +263,6 @@ public final class CleanroomClientController {
             return;
         }
 
-        // Preserve HUD settings key (O) even when empty-handed
         if (ClientWeaponState.SETTINGS_KEY != null) {
             boolean down = ClientWeaponState.SETTINGS_KEY.isDown();
             if (down && !ClientWeaponState.settingsHeldLast && mc.screen == null) {
@@ -268,7 +273,6 @@ public final class CleanroomClientController {
             ClientWeaponState.settingsHeldLast = down;
         }
 
-        // Decay legacy HUD telemetry pops & recoil visual scalars
         ClientWeaponState.prevRecoil = ClientWeaponState.recoil;
         ClientWeaponState.prevRecoilRoll = ClientWeaponState.recoilRoll;
         ClientWeaponState.recoil *= 0.60f;
@@ -302,11 +306,11 @@ public final class CleanroomClientController {
             chargeProgress = 0.0f;
             spoolProgress = 0.0f;
             continuousBeamActive = false;
+            dualMuzzleToggle = -1;
             clientAiming = false;
             PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(false));
         }
 
-        // ADS state & server sync
         boolean blockedAim = (profile.exitAdsOnReload() && reloadingClient)
                 || (profile.exitAdsOnBolt() && boltingClient)
                 || nowMs < drawReadyAtMs;
@@ -319,13 +323,9 @@ public final class CleanroomClientController {
             player.setSprinting(false);
         }
 
-        // Tap-vs-Hold [R] handling (tap < 10 ticks = reload; hold >= 10 ticks = alt-mode)
         handleReloadKeyInput(player, held, profile, nowMs);
-
-        // Preserve Tenno [G] alternate-fire key (Cedo glaive / Bubonico viral salvo)
         handleTennoAltFireKey(mc, player, held, profile, nowMs);
 
-        // Trigger, Charge-Decay, Spin-Up, and Sub-Tick Shot Dispatch
         boolean attackHeld = mc.options.keyAttack.isDown();
         boolean attackPressed = attackEdgeQueued || (attackHeld && !attackHeldPrev);
         attackEdgeQueued = false;
@@ -360,7 +360,7 @@ public final class CleanroomClientController {
             } else if (reloadHoldTicks >= 10 && !reloadHoldTriggered) {
                 reloadHoldTriggered = true;
                 CleanroomSoundEngine.playModeSwitch(player);
-                if (held.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dg && dg.spec.perkId == 5) {
+                if (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5) {
                     GunStateComponent gs = GunStateAccess.getOrInit(held, player);
                     int pool = gs.magazineAmmo() + (player.isCreative() ? 4 : Math.max(0, gs.reserveAmmo()));
                     if (!reloadingClient && gs.altModeFlag() < 4 && (pool >= 2 || (gs.altModeFlag() >= 2 && gs.reserveAmmo() > 0))) {
@@ -387,8 +387,8 @@ public final class CleanroomClientController {
             tennoAltDryLatched = false;
             return;
         }
-        var spec = tenno.profile();
-        var stats = com.jax.destiny2mc.tenno.TennoGunStats.of(player, held);
+        TennoGunSpec spec = tenno.profile();
+        TennoGunStats stats = TennoGunStats.of(player, held);
         for (var km : mc.options.keyMappings) {
             if (!"key.destiny2mc.tenno_alt".equals(km.getName())) {
                 continue;
@@ -401,16 +401,14 @@ public final class CleanroomClientController {
             if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || nowMs < nextTennoAltWallMs) {
                 return;
             }
-            if (spec.family == com.jax.destiny2mc.tenno.TennoGunSpec.Family.CEDO) {
-                // Cedo Glaive: press/hold fires once per cooldown (2.5s base, scaled by rateFactor), costs ZERO ammo!
+            if (spec.family == TennoGunSpec.Family.CEDO) {
                 if (altEdge || altDown) {
                     long cdMs = Math.max(800L, stats.shotTicks(50) * 50L);
                     nextTennoAltWallMs = nowMs + cdMs;
                     PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
-                    triggerClientShotVisualsAndSpline(player, held, profile);
+                    triggerClientShotVisualsAndSpline(player, held, profile, true);
                 }
-            } else if (spec.family == com.jax.destiny2mc.tenno.TennoGunSpec.Family.BUBONICO) {
-                // Bubonico Shotgun: full-auto while [G] is held, consumes 9 battery rounds per salvo!
+            } else if (spec.family == TennoGunSpec.Family.BUBONICO) {
                 if (altDown || altEdge) {
                     GunStateComponent gs = GunStateAccess.getOrInit(held, player);
                     if (!player.isCreative() && gs.magazineAmmo() < 9) {
@@ -423,7 +421,7 @@ public final class CleanroomClientController {
                     long intervalMs = Math.max(150L, stats.shotTicks(5) * 50L);
                     nextTennoAltWallMs = nowMs + intervalMs;
                     PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
-                    triggerClientShotVisualsAndSpline(player, held, profile);
+                    triggerClientShotVisualsAndSpline(player, held, profile, true);
                 }
             }
             return;
@@ -440,16 +438,16 @@ public final class CleanroomClientController {
             return;
         }
         if (!profile.infiniteReserve() && !player.isCreative()) {
-            int availRes = held.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dg
-                    ? com.jax.destiny2mc.weapon.GunDataHelper.getReserve(held, dg.spec)
+            int availRes = held.getItem() instanceof DestinyGunItem dg
+                    ? GunDataHelper.getReserve(held, dg.spec)
                     : gs.reserveAmmo();
             boolean hasMatchingBrick = false;
-            if (availRes <= 0 && held.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dg) {
-                boolean heavy = com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver.of(dg.spec) == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.HEAVY;
+            if (availRes <= 0 && held.getItem() instanceof DestinyGunItem dg) {
+                boolean heavy = AmmoTierResolver.of(dg.spec) == AmmoTier.HEAVY;
                 for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
                     ItemStack inv = player.getInventory().getItem(i);
-                    if (heavy && inv.getItem() instanceof com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoItem) { hasMatchingBrick = true; break; }
-                    if (!heavy && inv.getItem() instanceof com.jax.destiny2mc.item.SpecialAmmoItem) { hasMatchingBrick = true; break; }
+                    if (heavy && inv.getItem() instanceof HeavyAmmoItem) { hasMatchingBrick = true; break; }
+                    if (!heavy && inv.getItem() instanceof SpecialAmmoItem) { hasMatchingBrick = true; break; }
                 }
             }
             if (availRes <= 0 && !hasMatchingBrick) {
@@ -468,6 +466,10 @@ public final class CleanroomClientController {
         PacketDistributor.sendToServer(new CleanroomPayloads.ReloadIntentPayload(CleanroomPayloads.RELOAD_START));
     }
 
+    private static boolean isSprintBlockingWeapon(LocalPlayer player) {
+        return player.isSprinting() && !player.isCrouching() && player.getPose() != Pose.SWIMMING;
+    }
+
     private static void stepClientTriggerAndCharge(
             LocalPlayer player,
             ItemStack held,
@@ -476,7 +478,7 @@ public final class CleanroomClientController {
             boolean attackPressed,
             long nowMs
     ) {
-        if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || (player.isSprinting() && !player.isCrouching())) {
+        if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || isSprintBlockingWeapon(player)) {
             continuousBeamActive = false;
             if (chargeProgress > 0.0f) {
                 chargeProgress = Math.max(0.0f, chargeProgress - profile.chargeDecayPerTick());
@@ -496,7 +498,6 @@ public final class CleanroomClientController {
                 : profile.interShotIntervalMs(spoolProgress);
         boolean readyToFire = (nowMs - lastShotWallMs) >= cooldownMs;
 
-        // Manual bolt check before firing
         if (profile.bolt() == BoltMechanism.MANUAL_ACTION && !gs.chambered() && gs.magazineAmmo() > 0) {
             if (attackPressed && readyToFire) {
                 boltingClient = true;
@@ -508,7 +509,6 @@ public final class CleanroomClientController {
             return;
         }
 
-        // Charge-based archetypes (Fusion Rifles, Linear Fusions, Combat Bows) with featherable decay
         if (profile.chargeDurationMs() > 0L) {
             float stepUp = 50.0f / (float) profile.chargeDurationMs();
             if (attackHeld && readyToFire) {
@@ -590,7 +590,7 @@ public final class CleanroomClientController {
         PacketDistributor.sendToServer(new CleanroomPayloads.ShootIntentPayload(
                 relMs, player.getXRot(), player.getYRot(), charge));
 
-        triggerClientShotVisualsAndSpline(player, held, profile);
+        triggerClientShotVisualsAndSpline(player, held, profile, false);
 
         if (profile.salvoCount() > 1) {
             pendingVisualPulses = profile.salvoCount() - 1;
@@ -605,9 +605,13 @@ public final class CleanroomClientController {
         }
     }
 
-    private static void triggerClientShotVisualsAndSpline(LocalPlayer player, ItemStack held, CleanroomGunProfile profile) {
-        if (profile.fireMechanism() == FireMechanism.BEAM_CONTINUOUS) {
-            // Smooth low-amplitude beam vibration instead of discrete bullet kick/crack
+    private static void triggerClientShotVisualsAndSpline(
+            LocalPlayer player,
+            ItemStack held,
+            CleanroomGunProfile profile,
+            boolean altProjectileOnly
+    ) {
+        if (profile.fireMechanism() == FireMechanism.BEAM_CONTINUOUS && !altProjectileOnly) {
             ClientWeaponState.recoil = Math.max(ClientWeaponState.recoil, 0.14f);
             ClientWeaponState.muzzleFlashTicks = 2;
             return;
@@ -615,6 +619,35 @@ public final class CleanroomClientController {
         if (profile.dualWield()) {
             dualMuzzleToggle = -dualMuzzleToggle;
         }
+
+        // Emit zero-latency v7 1P barrel-aligned tracers & muzzle flashes
+        int mainSign = player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
+        GunFxArchetype fxArch = GunFxArchetype.fromHeldStack(held);
+        boolean honedActive = held.getItem() instanceof DestinyGunItem dg
+                && dg.spec.perkId == 5
+                && GunStateAccess.getOrInit(held, player).altModeFlag() > 1;
+        EffectProfile baseProfile = honedActive
+                ? EffectProfile.RESONANCE
+                : EffectProfile.fromElement(profile.visualElement());
+        EffectProfile fxProfile = GunFxArchetype.resolveWeaponProfile(held, baseProfile);
+        boolean muzzleFlashOnly = altProjectileOnly
+                || fxArch == GunFxArchetype.ORDNANCE_EXPLOSION
+                || profile.explosionRadiusBlocks() >= 2.5f;
+        float spreadDeg = profile.spreadFor(SpreadStance.resolve(player, smoothedAimProgress), smoothedAimProgress)
+                + ClientWeaponState.bloom * 1.15f * (1.0f - smoothedAimProgress * 0.70f);
+
+        if (profile.dualWield() && profile.shotPattern() == ShotPattern.TWIN_PARALLEL) {
+            FirstPersonMuzzleTracker.emitClientPredictedShot(
+                    player, held, fxArch, fxProfile, profile.effectiveRangeBlocks(), 1, spreadDeg, mainSign, muzzleFlashOnly);
+            FirstPersonMuzzleTracker.emitClientPredictedShot(
+                    player, held, fxArch, fxProfile, profile.effectiveRangeBlocks(), 1, spreadDeg, -mainSign, muzzleFlashOnly);
+        } else {
+            int barrelSign = profile.dualWield() ? (dualMuzzleToggle * mainSign) : mainSign;
+            FirstPersonMuzzleTracker.emitClientPredictedShot(
+                    player, held, fxArch, fxProfile, profile.effectiveRangeBlocks(),
+                    Math.max(1, profile.pelletsPerShot()), spreadDeg, barrelSign, muzzleFlashOnly);
+        }
+
         WeaponSwayController.onShotFired();
         CleanroomSoundEngine.playFirstPersonFire(player, profile, smoothedAimProgress);
 
@@ -753,6 +786,7 @@ public final class CleanroomClientController {
         chargeCuePlaying = false;
         spoolProgress = 0.0f;
         continuousBeamActive = false;
+        dualMuzzleToggle = -1;
         pendingVisualPulses = 0;
         activePitchSpline = null;
         activeYawSpline = null;
