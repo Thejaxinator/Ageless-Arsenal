@@ -37,7 +37,7 @@ public class FrontierMob extends Monster {
  private final List<UUID> anchors=new ArrayList<>();
  public FrontierMob(EntityType<? extends FrontierMob> type,Level level,FrontierCatalog.Unit unit){
   super(type,level);this.unit=unit;xpReward=unit.boss()?unit.raid()?140:70:7;setNoGravity(unit.flying());
-  bar=new ServerBossEvent(Component.literal(unit.name()),unit.raid()?BossEvent.BossBarColor.PURPLE:BossEvent.BossBarOverlay.PROGRESS==null?BossEvent.BossBarColor.YELLOW:BossEvent.BossBarColor.YELLOW,BossEvent.BossBarOverlay.PROGRESS);
+  bar=new ServerBossEvent(Component.literal(unit.name()),unit.raid()?BossEvent.BossBarColor.PURPLE:BossEvent.BossBarColor.YELLOW,BossEvent.BossBarOverlay.PROGRESS);
   if(unit.boss())setPersistenceRequired();
  }
  @Override protected void defineSynchedData(SynchedEntityData.Builder b){super.defineSynchedData(b);b.define(MOVE,0);b.define(START,0L);b.define(WEAK,0);}

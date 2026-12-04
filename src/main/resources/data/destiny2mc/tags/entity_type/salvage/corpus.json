@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    "destiny2mc:corpus_crewman",
+    "destiny2mc:corpus_moa",
+    "destiny2mc:corpus_shield_osprey",
+    "destiny2mc:corpus_prod_crewman",
+    "destiny2mc:corpus_tech",
+    "destiny2mc:corpus_shockwave_moa",
+    "destiny2mc:corpus_nullifier",
+    "destiny2mc:corpus_bursa",
+    "destiny2mc:corpus_hyena",
+    "destiny2mc:corpus_raknoid"
+  ]
+}

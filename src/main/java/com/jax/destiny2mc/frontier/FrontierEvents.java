@@ -19,7 +19,7 @@ public final class FrontierEvents {
   if(e.getServer().getTickCount()%10!=0)return;Set<UUID> seen=new HashSet<>();
   for(ServerLevel l:e.getServer().getAllLevels())for(Entity entity:l.getAllEntities()){
    if(!(entity instanceof LivingEntity mob)||mob instanceof FrontierMob||!mob.isAlive()||!BossSigilItem.isEncounter(mob))continue;
-   UUID id=mob.getUUID();seen.add(id);ServerBossEvent bar=bars.computeIfAbsent(id,k->new ServerBossEvent(mob.getName(),BossEvent.BossBarColor.YELLOW,BossEvent.BossBarOverlay.PROGRESS));bar.setProgress(Math.max(0,Math.min(mob.getHealth()/mob.getMaxHealth())));
+   UUID id=mob.getUUID();seen.add(id);ServerBossEvent bar=bars.computeIfAbsent(id,k->new ServerBossEvent(mob.getName(),BossEvent.BossBarColor.YELLOW,BossEvent.BossBarOverlay.PROGRESS));bar.setProgress(Math.max(0,Math.min(1,mob.getHealth()/mob.getMaxHealth())));
    for(ServerPlayer p:l.players())if(p.distanceTo(mob)<64)bar.addPlayer(p);else bar.removePlayer(p);
    for(ServerPlayer p:new ArrayList<>(bar.getPlayers()))if(p.level()!=l||p.isRemoved())bar.removePlayer(p);
   }

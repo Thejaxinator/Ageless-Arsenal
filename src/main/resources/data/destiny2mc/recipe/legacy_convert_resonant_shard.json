@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "destiny2mc:resonant_shard"
+    }
+  ],
+  "result": {
+    "id": "destiny2mc:resonant_tine",
+    "count": 1
+  }
+}

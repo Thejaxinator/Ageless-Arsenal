@@ -1558,9 +1558,9 @@ public class LegacyWeaponPerks {
                   break label34;
                }
 
-               Item var7 = (Item)ModRegistries.PLUNDERED_ETHER_ALLOY.get();
+               Item var7 = com.jax.destiny2mc.ageless.materials.FactionComponents.findAnySalvageInInventory(var0);
                Item var8 = Items.COPPER_INGOT;
-               if (GunsmithRecipes.countInInventory(var0, var7) >= 1 && GunsmithRecipes.countInInventory(var0, var8) >= 2) {
+               if (var7 != null && GunsmithRecipes.countInInventory(var0, var8) >= 2) {
                   GunsmithRecipes.consumeFromInventory(var0, var7, 1);
                   GunsmithRecipes.consumeFromInventory(var0, var8, 2);
                   break label34;

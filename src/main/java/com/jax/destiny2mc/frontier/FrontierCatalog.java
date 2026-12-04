@@ -32,7 +32,6 @@ public final class FrontierCatalog {
   new Unit(126,"dread_tormentor","Tormentor","dread","tormentor",145,0.24f,1.4f,3.5f,10,3,"torment",false,false,false),
   new Unit(127,"dread_geist","Geist","dread","geist",8,0.4f,0.4f,0.4f,5,1,"geist",false,false,true),
   new Unit(128,"valus_ta_aurc","Valus Ta’aurc","cabal","valus",300,0.19f,1.55f,3.8f,10,1,"valus",true,false,false),
-  new Unit(139,"vorgeth","Vorgeth, the Boundless Hunger","taken","vorgeth",360,0.18f,2.1f,4.3f,9,3,"dungeon_vorgeth",true,false,false),
   new Unit(129,"taniks","Taniks, the Scarred","fallen","taniks",260,0.28f,1.3f,3.1f,8,1,"taniks",true,false,false),
   new Unit(130,"bracus_zahn","Bracus Zahn","cabal","zahn",270,0.24f,1.3f,3.2f,9,1,"zahn",true,false,false),
   new Unit(131,"alak_hul","Alak-Hul, the Darkblade","hive","darkblade",330,0.25f,1.6f,4.0f,13,3,"darkblade",true,false,false),
@@ -43,6 +42,7 @@ public final class FrontierCatalog {
   new Unit(136,"golgoroth","Golgoroth","hive","golgoroth",540,0.17f,2.2f,4.8f,13,3,"golgoroth",true,true,false),
   new Unit(137,"rhulk","Rhulk, Disciple of the Witness","dread","rhulk",520,0.3f,1.4f,4.6f,14,1,"rhulk",true,true,false),
   new Unit(138,"nezarec","Nezarec, Final God of Pain","dread","nezarec",540,0.26f,1.9f,4.1f,14,3,"nezarec",true,true,false),
+  new Unit(139,"vorgeth","Vorgeth, the Boundless Hunger","taken","vorgeth",360,0.18f,2.1f,4.3f,9,3,"dungeon_vorgeth",true,false,false),
   new Unit(140,"zulmak","Zulmak, Instrument of Torment","hive","zulmak",400,0.24f,1.6f,4.5f,12,1,"dungeon_zulmak",true,false,false),
   new Unit(141,"phryzhia","Phry'zhia, the Insatiable","hive","phryzhia",380,0.19f,2.2f,4.4f,10,1,"dungeon_phryzhia",true,false,false),
   new Unit(142,"akelous","Akelous, the Siren's Current","vex","akelous",370,0.18f,2.2f,3.6f,9,2,"dungeon_akelous",true,false,true),
@@ -58,5 +58,5 @@ public final class FrontierCatalog {
   new Unit(152,"corpus_raknoid","Scyto Raknoid","corpus","raknoid",88,0.28f,1.65f,1.85f,8,2,"raknoid",false,false,false)
  };
  public static Unit get(String id){for(Unit u:UNITS)if(u.id().equals(id))return u;throw new IllegalArgumentException(id);}
- public static Unit kind(int k){for(Unit u:UNITS)if(u.kind()==k)return u;return UNITS[Math.max(0,Math.min(UNITS.length-1,k-100))];}
+ public static Unit kind(int k){return UNITS[Math.max(0,Math.min(UNITS.length-1,k-100))];}
 }
