@@ -9,10 +9,10 @@ public class ProtheonBossEntity extends CombatMobEntity {
    public int phaseInt;
 
    public ProtheonBossEntity(EntityType var1, Level var2) {
-      super(var1, var2, 41, 28.0F);
+      super(var1, var2, 41, 14.0F);
    }
 
    public static AttributeSupplier createAttributes() {
-      return FallenMobEntity.makeAttrs(390.0, 0.25, 4.8, 48.0);
+      return FallenMobEntity.makeAttrs(240.0, 0.25, 4.8, 48.0);
    }
 }

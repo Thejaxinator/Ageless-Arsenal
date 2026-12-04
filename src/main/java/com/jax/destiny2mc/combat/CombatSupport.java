@@ -1,6 +1,7 @@
 package com.jax.destiny2mc.combat;
 
 import com.jax.destiny2mc.ModRegistries;
+import com.jax.destiny2mc.frontier.FactionSquads;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -30,14 +31,13 @@ public final class CombatSupport {
  }
  public static void completeHiveGhostRevive(ServerLevel l,Entity ghost){
   Entity e=((EntityType<?>)ModRegistries.LUCENT_KNIGHT.get()).create(l);
-  if(e instanceof LivingEntity knight){knight.moveTo(ghost.getX(),ghost.getY()-.8,ghost.getZ());knight.setHealth(Math.min(60,knight.getMaxHealth()));l.addFreshEntity(knight);}
+  if(e instanceof LivingEntity knight){knight.getPersistentData().putBoolean(FactionSquads.SQUAD_MEMBER_TAG,true);knight.moveTo(ghost.getX(),ghost.getY()-.8,ghost.getZ());knight.setHealth(Math.min(38,knight.getMaxHealth()));l.addFreshEntity(knight);}
  }
  public static void onAtheonOracleCycle(ServerLevel l,LivingEntity atheon){
-  // An open-world damage window. No player teleport or dependency on a mission.
   for(ServerPlayer p:l.players())if(p.distanceTo(atheon)<28){p.getPersistentData().putLong("d2_fate_until",l.getGameTime()+160);p.displayClientMessage(Component.literal("Guardians make their own fate — 8 seconds of Time's Vengeance"),true);}
  }
  public static boolean hasTimesVengeance(Player p){return p.getPersistentData().getLong("d2_fate_until")>p.level().getGameTime();}
- public static void onPuzzleBlockShot(ServerLevel l,ServerPlayer p,int x,int y,int z){} // Old ballistics ABI only.
+ public static void onPuzzleBlockShot(ServerLevel l,ServerPlayer p,int x,int y,int z){}
  @SubscribeEvent public static void migrate(PlayerEvent.PlayerLoggedInEvent e){
   if(!(e.getEntity() instanceof ServerPlayer p)||!p.level().dimension().location().toString().equals("destiny2mc:strike_void"))return;
   CompoundTag tag=p.getPersistentData();ServerLevel target=p.server.overworld();

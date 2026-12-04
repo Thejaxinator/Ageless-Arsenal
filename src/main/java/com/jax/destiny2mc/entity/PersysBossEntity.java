@@ -9,10 +9,10 @@ public class PersysBossEntity extends CombatMobEntity {
    public int phaseInt;
 
    public PersysBossEntity(EntityType var1, Level var2) {
-      super(var1, var2, 39, 30.0F);
+      super(var1, var2, 39, 14.0F);
    }
 
    public static AttributeSupplier createAttributes() {
-      return FallenMobEntity.makeAttrs(420.0, 0.27, 5.0, 48.0);
+      return FallenMobEntity.makeAttrs(250.0, 0.27, 5.0, 48.0);
    }
 }

@@ -1,26 +1,7 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  net.minecraft.core.particles.ParticleOptions
- *  net.minecraft.core.particles.ParticleTypes
- *  net.minecraft.server.level.ServerLevel
- *  net.minecraft.world.damagesource.DamageSource
- *  net.minecraft.world.entity.Entity
- *  net.minecraft.world.entity.EntityType
- *  net.minecraft.world.entity.LivingEntity
- *  net.minecraft.world.entity.ai.attributes.AttributeSupplier
- *  net.minecraft.world.entity.projectile.Projectile
- *  net.minecraft.world.level.Level
- *  net.neoforged.neoforge.registries.DeferredHolder
- */
 package com.jax.destiny2mc.entity;
 
 import com.jax.destiny2mc.ModRegistries;
-import com.jax.destiny2mc.entity.FallenMobEntity;
-import com.jax.destiny2mc.entity.ShockBoltEntity;
-
-import com.jax.destiny2mc.combat.CombatSupport;
+import com.jax.destiny2mc.frontier.FactionSquads;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import java.util.ArrayList;
 import net.minecraft.core.particles.ParticleOptions;
@@ -35,8 +16,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
-public class SepiksPrimeEntity
-extends FallenMobEntity {
+public class SepiksPrimeEntity extends FallenMobEntity {
     public int phaseStage;
     public int shieldFailSafe;
     public ArrayList tetherGuards;
@@ -50,17 +30,21 @@ extends FallenMobEntity {
     }
 
     public static AttributeSupplier createAttributes() {
-        return FallenMobEntity.makeAttrs(400.0, 0.24, 9.0, 64.0);
+        return FallenMobEntity.makeAttrs(240.0, 0.24, 9.0, 64.0);
+    }
+
+    @Override
+    protected boolean canRegenerateShield() {
+        return this.shieldFailSafe <= 0;
     }
 
     protected LivingEntity summonAdd(ServerLevel serverLevel, DeferredHolder deferredHolder, double d, double d2, double d3) {
         Entity entity;
         EntityType entityType;
-        if (deferredHolder != null && (entityType = (EntityType)deferredHolder.get()) != null && (entity = entityType.create((Level)serverLevel)) instanceof LivingEntity) {
-            LivingEntity livingEntity = (LivingEntity)entity;
+        if (deferredHolder != null && (entityType = (EntityType)deferredHolder.get()) != null && (entity = entityType.create((Level)serverLevel)) instanceof LivingEntity livingEntity) {
             livingEntity.moveTo(this.getX() + d, this.getY() + d2, this.getZ() + d3);
-            serverLevel.addFreshEntity((Entity)livingEntity);
-
+            livingEntity.getPersistentData().putBoolean(FactionSquads.SQUAD_MEMBER_TAG, true);
+            serverLevel.addFreshEntity(livingEntity);
             return livingEntity;
         }
         return null;
@@ -98,21 +82,21 @@ extends FallenMobEntity {
         LivingEntity livingEntity;
         float f = this.getHealth() / this.getMaxHealth();
         if (this.phaseStage == 0) {
-            if (f <= 0.7f) {
+            if (f <= 0.68f) {
                 this.phaseStage = 1;
-                this.shieldFailSafe = 380;
-                this.setAnim(5, 380);
+                this.shieldFailSafe = 240;
+                this.setAnim(5, 240);
                 livingEntity = this.summonAdd(serverLevel, ModRegistries.FALLEN_CAPTAIN_SCORCH, -5.0, -2.0, -6.0);
                 if (livingEntity != null) {
                     this.tetherGuards.add(livingEntity);
                 }
                 this.summonAdd(serverLevel, ModRegistries.FALLEN_SHANK, 5.0, 0.0, -5.0);
             }
-        } else if (this.phaseStage == 1 && f <= 0.35f) {
+        } else if (this.phaseStage == 1 && f <= 0.34f) {
             LivingEntity livingEntity2;
             this.phaseStage = 2;
-            this.shieldFailSafe = 380;
-            this.setAnim(5, 380);
+            this.shieldFailSafe = 240;
+            this.setAnim(5, 240);
             livingEntity = this.summonAdd(serverLevel, ModRegistries.FALLEN_CAPTAIN_SCORCH, -5.5, -2.0, -6.0);
             if (livingEntity != null) {
                 this.tetherGuards.add(livingEntity);
@@ -131,26 +115,25 @@ extends FallenMobEntity {
             }
         }
         if ((livingEntity = this.getTarget()) != null && livingEntity.isAlive()) {
-            this.getLookControl().setLookAt((Entity)livingEntity, 30.0f, 30.0f);
+            this.getLookControl().setLookAt(livingEntity, 30.0f, 30.0f);
             if (this.dodgeCd <= 0) {
-                this.dodgeCd = 110;
+                this.dodgeCd = 115;
                 this.blinkTeleport(serverLevel, 4.5, ParticleTypes.PORTAL);
             }
-            if (this.specialCd <= 0 && !(this.distanceTo((Entity)livingEntity) > 5.5f)) {
-                this.specialCd = 65;
+            if (this.specialCd <= 0 && !(this.distanceTo(livingEntity) > 5.5f)) {
+                this.specialCd = 120;
                 serverLevel.sendParticles((ParticleOptions)ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 35, 2.5, 1.5, 2.5, 0.2);
-                livingEntity.hurt(this.damageSources().mobAttack((LivingEntity)this), 5.5f);
-                this.heal(4.0f);
+                livingEntity.hurt(this.damageSources().mobAttack(this), 5.5f);
+                this.heal(1.2f);
             }
             if (this.attackCd <= 0) {
-                this.attackCd = 34;
+                this.attackCd = 36;
                 this.setAnim(1, 10);
-                this.fireAimedProjectile((Projectile)new ShockBoltEntity((Level)serverLevel, (LivingEntity)this), livingEntity, 1.55f, 0.6f);
-                this.fireAimedProjectile((Projectile)new ShockBoltEntity((Level)serverLevel, (LivingEntity)this), livingEntity, 1.55f, 3.2f);
-                this.fireAimedProjectile((Projectile)new ShockBoltEntity((Level)serverLevel, (LivingEntity)this), livingEntity, 1.55f, 5.4f);
-                ServerBallisticsEngine.playSound((Level)serverLevel, this.getX(), this.getY(), this.getZ(), "entity.shulker.shoot", 1.1f, 0.7f);
+                this.fireAimedProjectile((Projectile)new ShockBoltEntity(serverLevel, this), livingEntity, 1.55f, 0.6f);
+                this.fireAimedProjectile((Projectile)new ShockBoltEntity(serverLevel, this), livingEntity, 1.55f, 3.2f);
+                this.fireAimedProjectile((Projectile)new ShockBoltEntity(serverLevel, this), livingEntity, 1.55f, 5.4f);
+                ServerBallisticsEngine.playSound(serverLevel, this.getX(), this.getY(), this.getZ(), "entity.shulker.shoot", 1.1f, 0.7f);
             }
         }
     }
 }
-

@@ -10,11 +10,11 @@ public class ArchonPriestEntity extends FallenMobEntity {
    public int phaseInt = 0;
 
    public ArchonPriestEntity(EntityType var1, Level var2) {
-      super(var1, var2, 20, 22.0F);
+      super(var1, var2, 20, 12.0F);
    }
 
    public static AttributeSupplier createAttributes() {
-      return FallenMobEntity.makeAttrs(145.0, 0.27, 4.5, 48.0);
+      return FallenMobEntity.makeAttrs(125.0, 0.27, 4.5, 48.0);
    }
 
    @Override
@@ -27,7 +27,6 @@ public class ArchonPriestEntity extends FallenMobEntity {
             this.setAnim(1, 10);
             this.fireAimedProjectile(new ShrapnelPelletEntity(var1, this), var2, 1.6F, 1.6F);
          }
-
          if (super.specialCd <= 0) {
             super.specialCd = 100;
          }

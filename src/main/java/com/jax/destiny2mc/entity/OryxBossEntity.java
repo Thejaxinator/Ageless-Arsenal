@@ -9,10 +9,10 @@ public class OryxBossEntity extends CombatMobEntity {
    public int phaseInt;
 
    public OryxBossEntity(EntityType var1, Level var2) {
-      super(var1, var2, 31, 35.0F);
+      super(var1, var2, 31, 16.0F);
    }
 
    public static AttributeSupplier createAttributes() {
-      return FallenMobEntity.makeAttrs(440.0, 0.26, 5.2, 48.0);
+      return FallenMobEntity.makeAttrs(310.0, 0.26, 5.2, 48.0);
    }
 }

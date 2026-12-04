@@ -1,5 +1,6 @@
 package com.jax.destiny2mc.frontier;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -12,10 +13,18 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.AABB;
 public class BossSigilItem extends Item {
+ public static final Set<String> ENCOUNTER_BOSS_PATHS = Set.of(
+  "sepiks_prime","protheon_boss","oryx_boss","atheon_boss",
+  "devil_walker","persys_boss","archon_priest","vanok_arclite"
+ );
  public final String boss,name;public final boolean raid;
  public BossSigilItem(String id,String name,boolean raid){super(new Item.Properties().stacksTo(16).rarity(raid?Rarity.EPIC:Rarity.RARE));boss=id;this.name=name;this.raid=raid;}
  public static String legacyName(String s){return switch(s){case "sepiks_prime"->"Sepiks Prime";case "protheon_boss"->"Protheon, Modular Mind";case "oryx_boss"->"Oryx, the Taken King";default->"Atheon, Time's Conflux";};}
- public static boolean isEncounter(LivingEntity e){return e.getPersistentData().getBoolean("frontier_encounter")||java.util.Set.of("sepiks_prime","protheon_boss","oryx_boss","atheon_boss").contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath())&&BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("destiny2mc");}
+ public static boolean isEncounter(LivingEntity e){
+  if(e.getPersistentData().getBoolean("frontier_encounter"))return true;
+  var key=BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
+  return key!=null&&"destiny2mc".equals(key.getNamespace())&&ENCOUNTER_BOSS_PATHS.contains(key.getPath());
+ }
  @Override public InteractionResult useOn(UseOnContext c){
   if(c.getLevel().isClientSide)return InteractionResult.SUCCESS;
   Player p=c.getPlayer();if(p==null||p.isSpectator())return InteractionResult.FAIL;
@@ -31,7 +40,7 @@ public class BossSigilItem extends Item {
    p.displayClientMessage(Component.literal("Find open ground with at least eight blocks of clear space around the summon point."),true);return InteractionResult.FAIL;
   }
   int players=l.getEntitiesOfClass(Player.class,new AABB(at).inflate(32),v->!v.isSpectator()).size();
-  double scale=1+Math.min(3,Math.max(0,players-1))*.45;
+  double scale=1+Math.min(3,Math.max(0,players-1))*.30;
   var health=mob.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH);if(health!=null){double total=health.getBaseValue()*scale;health.setBaseValue(Math.min(1024,total));mob.setHealth(mob.getMaxHealth());mob.getPersistentData().putFloat("frontier_damage_scale",(float)(total/mob.getMaxHealth()));}
   mob.setPersistenceRequired();mob.setCustomName(Component.literal(name));mob.getPersistentData().putBoolean("frontier_encounter",true);mob.getPersistentData().putString("frontier_boss_id",boss);
   if(!p.isCreative())mob.setTarget(p);
