@@ -51,3 +51,20 @@ Warframe Wiki displays each Warframe's `*Icon272.png` portrait next to the passi
 | `wf_passive_caliban` | Caliban: Adaptive Armor | `File:CalibanIcon272.png` |
 | `wf_passive_yareli` | Yareli: Critical Flow | `File:YareliIcon272.png` |
 | `wf_passive_lavos` | Lavos: Valence Alchemist | `File:LavosIcon272.png` |
+
+## 8.0 Warframe & Helminth Abilities — Marked `REPLACE` (Pending Official Icons)
+The 11 Warframe / Helminth abilities added in `8.0` currently render a dedicated `32x32` **`REPLACE`** badge sprite (`tools/generate_80_custom_art.py`) until swapped with their official Warframe Wiki icons:
+
+| Binder ID | Warframe / Source | Ability Name | Target Official Wiki Icon | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| `larva` | Nidus (Helminth) | Larva | `File:Larva130xWhite.png` | **`REPLACE`** |
+| `ensnare` | Khora (Helminth) | Ensnare | `File:Ensnare130xWhite.png` | **`REPLACE`** |
+| `slash_dash` | Excalibur | Slash Dash | `File:SlashDash130xWhite.png` *(see also `excalibur_slash_dash.png`)* | **`REPLACE`** |
+| `tempest_barrage` | Hydroid (Helminth) | Tempest Barrage | `File:TempestBarrage130xWhite.png` | **`REPLACE`** |
+| `viral_plume` | Saryn / Dagath | Viral Plume | `File:Spores130xWhite.png` / `File:Nourish130xWhite.png` | **`REPLACE`** |
+| `roar` | Rhino (Helminth) | Roar | `File:Roar130xWhite.png` | **`REPLACE`** |
+| `gloom` | Sevagoth (Helminth) | Gloom | `File:Gloom130xWhite.png` | **`REPLACE`** |
+| `pillage` | Hildryn (Helminth) | Pillage | `File:Pillage130xWhite.png` | **`REPLACE`** |
+| `exalted_blade` | Excalibur | Exalted Blade | `File:ExaltedBlade130xWhite.png` | **`REPLACE`** |
+| `peacemaker` | Mesa | Peacemaker | `File:Peacemaker130xWhite.png` | **`REPLACE`** |
+| `molecular_prime` | Nova | Molecular Prime | `File:MolecularPrime130xWhite.png` | **`REPLACE`** |
