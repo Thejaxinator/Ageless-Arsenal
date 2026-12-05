@@ -1,13 +1,14 @@
 {
   "replace": false,
   "values": [
-    "destiny2mc:cabal_plating",
-    "destiny2mc:taken_residue",
-    "destiny2mc:dark_ether",
-    "destiny2mc:resonant_shard",
-    "destiny2mc:conquest_token",
-    "destiny2mc:plundered_ether_alloy",
-    "destiny2mc:hive_chitin_fragment",
-    "destiny2mc:vex_radiolarian_core"
+    "destiny2mc:ether_induction_coil",
+    "destiny2mc:conduit_lens",
+    "destiny2mc:runed_marrow",
+    "destiny2mc:breech_seal",
+    "destiny2mc:inversion_knot",
+    "destiny2mc:dark_ether_bellows",
+    "destiny2mc:resonant_tine",
+    "destiny2mc:fieldron_cell",
+    "destiny2mc:conquest_token"
   ]
 }

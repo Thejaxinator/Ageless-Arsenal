@@ -1,6 +1,6 @@
 {
   "type": "minecraft:jigsaw",
-  "biomes": "#destiny2mc:has_frontier_ruins",
+  "biomes": "#destiny2mc:has_cabal_base",
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin",
   "start_pool": "destiny2mc:frontier/warmind_relay",
@@ -17,7 +17,7 @@
       "spawns": [
         {
           "type": "destiny2mc:cabal_legionary",
-          "weight": 1,
+          "weight": 2,
           "minCount": 1,
           "maxCount": 2
         }

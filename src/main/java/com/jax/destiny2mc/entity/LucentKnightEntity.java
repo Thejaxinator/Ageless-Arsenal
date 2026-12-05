@@ -9,10 +9,10 @@ public class LucentKnightEntity extends CombatMobEntity {
    public int phaseInt;
 
    public LucentKnightEntity(EntityType var1, Level var2) {
-      super(var1, var2, 28, 24.0F);
+      super(var1, var2, 28, 14.0F);
    }
 
    public static AttributeSupplier createAttributes() {
-      return FallenMobEntity.makeAttrs(125.0, 0.27, 4.5, 48.0);
+      return FallenMobEntity.makeAttrs(92.0, 0.27, 4.5, 48.0);
    }
 }

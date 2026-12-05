@@ -1,0 +1,1 @@
+package com.jax.destiny2mc.ageless.fx.mixin;import org.spongepowered.asm.mixin.*;import org.spongepowered.asm.mixin.injection.*;@Pseudo @Mixin(targets="com.jax.destiny2mc.tenno.TennoHits",remap=false)abstract class TennoHitsPelletMixin{@ModifyConstant(method="trigger",constant=@Constant(intValue=3))private static int ageless$allPelletTracers(int orig){return 16;}}

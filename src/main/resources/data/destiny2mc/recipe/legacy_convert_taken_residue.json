@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "destiny2mc:taken_residue"
+    }
+  ],
+  "result": {
+    "id": "destiny2mc:inversion_knot",
+    "count": 1
+  }
+}

@@ -9,6 +9,12 @@
     "water_fog_color": 12115430,
     "grass_color": 10893368,
     "foliage_color": 12073787,
+    "particle": {
+      "options": {
+        "type": "minecraft:end_rod"
+      },
+      "probability": 0.0025
+    },
     "mood_sound": {
       "sound": "minecraft:ambient.cave",
       "tick_delay": 6000,
@@ -32,14 +38,16 @@
     ],
     [
       "minecraft:amethyst_geode",
-      "destiny2mc:radiolaria_basin"
+      "destiny2mc:radiolaria_basin",
+      "destiny2mc:vex_data_cube"
     ],
     [
       "minecraft:monster_room",
       "minecraft:monster_room_deep"
     ],
     [
-      "destiny2mc:vex_monolith"
+      "destiny2mc:vex_monolith",
+      "destiny2mc:vex_brass_pylon"
     ],
     [],
     [
@@ -80,6 +88,7 @@
     ],
     [
       "minecraft:glow_lichen",
+      "destiny2mc:vex_nessus_tree",
       "minecraft:patch_grass_savanna"
     ],
     [
@@ -89,20 +98,38 @@
   "spawners": {
     "monster": [
       {
+        "type": "destiny2mc:vex_goblin",
+        "weight": 14,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "type": "destiny2mc:vex_hobgoblin",
+        "weight": 8,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "destiny2mc:vex_harpy",
+        "weight": 9,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
         "type": "destiny2mc:vex_minotaur",
-        "weight": 16,
+        "weight": 4,
         "minCount": 1,
         "maxCount": 1
       },
       {
         "type": "destiny2mc:vex_hydra",
-        "weight": 10,
+        "weight": 2,
         "minCount": 1,
         "maxCount": 1
       },
       {
         "type": "destiny2mc:vex_wyvern",
-        "weight": 8,
+        "weight": 2,
         "minCount": 1,
         "maxCount": 1
       }
@@ -115,5 +142,30 @@
     "water_ambient": [],
     "misc": []
   },
-  "spawn_costs": {}
+  "spawn_costs": {
+    "destiny2mc:vex_goblin": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:vex_hobgoblin": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:vex_harpy": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:vex_minotaur": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:vex_hydra": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    },
+    "destiny2mc:vex_wyvern": {
+      "energy_budget": 0.14,
+      "charge": 0.85
+    }
+  }
 }

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "destiny2mc:vex_radiolarian_core"
+    }
+  ],
+  "result": {
+    "id": "destiny2mc:conduit_lens",
+    "count": 1
+  }
+}

@@ -44,8 +44,8 @@ public final class FrontierContent {
   });
  }
  @SubscribeEvent public static void attributes(EntityAttributeCreationEvent e){for(var u:FrontierCatalog.UNITS)e.put(ENTITIES.get(u.id()),Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH,u.health()).add(Attributes.MOVEMENT_SPEED,u.speed()).add(Attributes.ATTACK_DAMAGE,u.damage()).add(Attributes.FOLLOW_RANGE,u.boss()?48:32).add(Attributes.KNOCKBACK_RESISTANCE,u.boss()?.8:.15).add(Attributes.ARMOR,u.faction().equals("cabal")?5:u.boss()?4:1).build());}
- @SubscribeEvent public static void spawns(RegisterSpawnPlacementsEvent e){for(var u:FrontierCatalog.UNITS)if(!u.boss()&&!u.id().equals("dread_geist"))e.register(ENTITIES.get(u.id()),SpawnPlacementTypes.ON_GROUND,Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,Monster::checkMonsterSpawnRules,RegisterSpawnPlacementsEvent.Operation.REPLACE);}
- @SubscribeEvent public static void tab(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(ModRegistries.ARSENAL_TAB.getKey()))ITEMS.forEach((n,i)->{if(!n.equals("frontier_bolt"))e.accept(i);});}
- public static Item materialItem(String faction){return switch(faction){case "fallen"->(Item)com.jax.destiny2mc.ModRegistries.PLUNDERED_ETHER_ALLOY.get();case "hive"->(Item)com.jax.destiny2mc.ModRegistries.HIVE_CHITIN_FRAGMENT.get();case "vex"->(Item)com.jax.destiny2mc.ModRegistries.VEX_RADIOLARIAN_CORE.get();default->item(material(faction));};}
- public static String material(String faction){return switch(faction){case "cabal"->"cabal_plating";case "taken"->"taken_residue";case "scorn"->"dark_ether";default->"resonant_shard";};}
+ @SubscribeEvent public static void spawns(RegisterSpawnPlacementsEvent e){for(var u:FrontierCatalog.UNITS)if(!u.boss()&&!u.id().equals("dread_geist"))e.register(ENTITIES.get(u.id()),SpawnPlacementTypes.ON_GROUND,Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,FactionSpawnPlacements::checkOutlandFactionSpawnRules,RegisterSpawnPlacementsEvent.Operation.REPLACE);}
+ @SubscribeEvent public static void tab(BuildCreativeModeTabContentsEvent e){if(e.getTabKey().equals(ModRegistries.ARSENAL_TAB.getKey())){java.util.Set<String> retired=java.util.Set.of("frontier_bolt","cabal_plating","taken_residue","dark_ether","resonant_shard");ITEMS.forEach((n,i)->{if(!retired.contains(n))e.accept(i);});}}
+ public static Item materialItem(String faction){return com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction(faction);}
+ public static String material(String faction){return com.jax.destiny2mc.ageless.materials.FactionComponents.idForFaction(faction);}
 }

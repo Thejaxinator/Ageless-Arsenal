@@ -31,7 +31,10 @@ public final class TennoTwinLayer extends ItemInHandLayer<AbstractClientPlayer,P
     @Override public void render(PoseStack pose,MultiBufferSource out,int light,AbstractClientPlayer player,
          float limb,float speed,float partial,float age,float yaw,float pitch){
         var stack=player.getMainHandItem();
-        if(!player.getOffhandItem().isEmpty()||!(stack.getItem() instanceof TennoGunItem gun)||!gun.profile().dual())return;
+        boolean tennoDual = stack.getItem() instanceof TennoGunItem gun && gun.profile().dual();
+        boolean destinyDual = stack.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dgun
+                && "first_and_last".equals(dgun.spec.id);
+        if(!player.getOffhandItem().isEmpty()||(!tennoDual && !destinyDual))return;
         var hand=player.getMainArm().getOpposite();
         var context=hand==HumanoidArm.RIGHT?ItemDisplayContext.THIRD_PERSON_RIGHT_HAND:ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
         renderArmWithItem(player,stack,context,hand,pose,out,light);

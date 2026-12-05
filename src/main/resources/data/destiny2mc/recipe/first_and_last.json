@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    { "item": "destiny2mc:the_last_word" },
+    { "item": "destiny2mc:the_first_curse" },
+    { "item": "destiny2mc:ether_induction_coil" }
+  ],
+  "result": {
+    "id": "destiny2mc:first_and_last",
+    "count": 1
+  }
+}

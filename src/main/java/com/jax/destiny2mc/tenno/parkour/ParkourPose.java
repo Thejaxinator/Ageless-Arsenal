@@ -1,24 +1,7 @@
 package com.jax.destiny2mc.tenno.parkour;
 
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-
-public enum ParkourPose {
-    NONE,
-    BULLET_JUMP,
-    DOUBLE_JUMP,
-    AIM_GLIDE,
-    WALL_LATCH,
-    WALL_HOP,
-    SLIDE,
-    ROLL;
-
-    public static final StreamCodec<FriendlyByteBuf, ParkourPose> STREAM_CODEC = StreamCodec.of(
-            (buf, pose) -> buf.writeByte(pose.ordinal()),
-            buf -> {
-                int idx = buf.readByte() & 0xFF;
-                ParkourPose[] values = values();
-                return idx < values.length ? values[idx] : NONE;
-            }
-    );
+/** Retired in Void-Bound Parkour 2.0; retained as an empty stub so GitHub web / folder uploads cleanly overwrite legacy files. */
+final class ParkourPose {
+    private ParkourPose() {
+    }
 }

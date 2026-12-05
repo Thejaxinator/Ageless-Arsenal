@@ -145,7 +145,8 @@ public final class SniperScopeOverlay {
         switch (id) {
             case "izanagis_burden" -> {
                 drawDiamondRing(gui, cx, cy, 10, lineCol);
-                int honed = GunDataHelper.getInt(stack, "d2_honed", 0);
+                var gsHoned = stack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get());
+                int honed = (gsHoned != null && gsHoned.altModeFlag() > 1) ? gsHoned.altModeFlag() : GunDataHelper.getInt(stack, "d2_honed", 0);
                 if (honed > 1) {
                     int glow = ((int) (alpha * 235.0f) << 24) | 0xFFD94A;
                     drawDiamondRing(gui, cx, cy, 14, glow);
@@ -207,7 +208,11 @@ public final class SniperScopeOverlay {
 
     private static int scopeAccentColor(String id, ItemStack stack) {
         return switch (id) {
-            case "izanagis_burden" -> GunDataHelper.getInt(stack, "d2_honed", 0) > 1 ? 0xFFFFD84D : 0xFFE63946;
+            case "izanagis_burden" -> {
+                var gs = stack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get());
+                int h = (gs != null && gs.altModeFlag() > 1) ? gs.altModeFlag() : GunDataHelper.getInt(stack, "d2_honed", 0);
+                yield h > 1 ? 0xFFFFD84D : 0xFFE63946;
+            }
             case "whisper_of_the_worm" -> 0xFFD9EEFF;
             case "cloudstrike", "wire_rifle" -> 0xFF72D6FF;
             case "darci" -> 0xFF91E5D2;

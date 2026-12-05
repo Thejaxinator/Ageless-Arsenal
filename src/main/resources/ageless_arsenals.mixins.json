@@ -12,7 +12,8 @@
     "PlayerArmMixin",
     "DreadPoseMixin",
     "CorpusPoseMixin",
-    "PlayerParkourPoseMixin"
+    "PlayerParkourPoseMixin",
+    "GameRendererBobMixin"
   ],
   "injectors": {
     "defaultRequire": 1

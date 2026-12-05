@@ -6,7 +6,7 @@ import net.minecraft.world.level.levelgen.Noises;
 import net.minecraft.world.level.levelgen.SurfaceRules;
 
 /**
- * Custom surface rules for the four Destiny faction biomes, prepended safely above
+ * Rich custom surface rules for the four large Destiny faction biomes, prepended safely above
  * vanilla Overworld surface rules so bedrock and vanilla biomes remain unaffected.
  */
 public final class FactionSurfaceRules {
@@ -39,7 +39,7 @@ public final class FactionSurfaceRules {
             return factionRules;
         }
 
-        // Fallen Timberland: mossy forest floor with podzol, coarse dirt, and weathered mossy cobble slopes
+        // Fallen Timberland: overgrown EDZ forest floor with moss beds, podzol, scavenger trails, and mossy cliffs
         SurfaceRules.RuleSource fallenSurface = SurfaceRules.ifTrue(
             SurfaceRules.isBiome(FactionBiomes.FALLEN_TIMBERLAND),
             SurfaceRules.sequence(
@@ -49,8 +49,9 @@ public final class FactionSurfaceRules {
                     SurfaceRules.ifTrue(
                         SurfaceRules.waterBlockCheck(-1, 0),
                         SurfaceRules.sequence(
-                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.35D, 1.0D), state(Blocks.PODZOL)),
-                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.35D, -0.15D), state(Blocks.COARSE_DIRT)),
+                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.45D, 1.0D), state(Blocks.MOSS_BLOCK)),
+                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.18D, 0.45D), state(Blocks.PODZOL)),
+                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.42D, -0.18D), state(Blocks.COARSE_DIRT)),
                             state(Blocks.GRASS_BLOCK)
                         )
                     )
@@ -59,7 +60,7 @@ public final class FactionSurfaceRules {
             )
         );
 
-        // Hive Crags: rocky deepslate, tuff, blackstone, basalt, calcified bone streaks, and soul soil hollows
+        // Hive Crags: calcified bone veins, scarlet keep streaks, blackstone, deepslate, basalt, and soul soil hollows
         SurfaceRules.RuleSource hiveSurface = SurfaceRules.ifTrue(
             SurfaceRules.isBiome(FactionBiomes.HIVE_CRAGS),
             SurfaceRules.sequence(
@@ -67,10 +68,11 @@ public final class FactionSurfaceRules {
                 SurfaceRules.ifTrue(
                     SurfaceRules.ON_FLOOR,
                     SurfaceRules.sequence(
-                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.45D, 1.0D), state(Blocks.BONE_BLOCK)),
-                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.12D, 0.45D), state(Blocks.BLACKSTONE)),
-                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.22D, 0.12D), state(Blocks.DEEPSLATE)),
-                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.48D, -0.22D), state(Blocks.TUFF)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.52D, 1.0D), state(Blocks.BONE_BLOCK)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.34D, 0.52D), state(Blocks.RED_NETHER_BRICKS)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.08D, 0.34D), state(Blocks.BLACKSTONE)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.22D, 0.08D), state(Blocks.DEEPSLATE)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.46D, -0.22D), state(Blocks.BASALT)),
                         state(Blocks.SOUL_SOIL)
                     )
                 ),
@@ -78,19 +80,20 @@ public final class FactionSurfaceRules {
             )
         );
 
-        // Vex Expanse: Nessus/Pyramidion machined stone, polished andesite, and crimson terracotta flats
+        // Vex Expanse: Nessus crimson plateaus, white calcite veins, machined smooth stone, and polished andesite
         SurfaceRules.RuleSource vexSurface = SurfaceRules.ifTrue(
             SurfaceRules.isBiome(FactionBiomes.VEX_EXPANSE),
             SurfaceRules.sequence(
-                SurfaceRules.ifTrue(SurfaceRules.steep(), state(Blocks.DEEPSLATE)),
+                SurfaceRules.ifTrue(SurfaceRules.steep(), state(Blocks.DEEPSLATE_TILES)),
                 SurfaceRules.ifTrue(
                     SurfaceRules.ON_FLOOR,
                     SurfaceRules.ifTrue(
                         SurfaceRules.waterBlockCheck(-1, 0),
                         SurfaceRules.sequence(
-                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.25D, 1.0D), state(Blocks.RED_TERRACOTTA)),
-                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.05D, 0.25D), state(Blocks.SMOOTH_STONE)),
-                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.35D, -0.05D), state(Blocks.POLISHED_ANDESITE)),
+                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.48D, 1.0D), state(Blocks.CALCITE)),
+                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.16D, 0.48D), state(Blocks.RED_TERRACOTTA)),
+                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.14D, 0.16D), state(Blocks.SMOOTH_STONE)),
+                            SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.42D, -0.14D), state(Blocks.POLISHED_ANDESITE)),
                             state(Blocks.TERRACOTTA)
                         )
                     )
@@ -99,7 +102,7 @@ public final class FactionSurfaceRules {
             )
         );
 
-        // Cabal Barrens: scorched Mars/Firebase Hades rust terrain with basalt blast scars
+        // Cabal Barrens: scorched Mars/Firebase Hades rust flats with blackstone & basalt artillery scars
         SurfaceRules.RuleSource cabalSurface = SurfaceRules.ifTrue(
             SurfaceRules.isBiome(FactionBiomes.CABAL_BARRENS),
             SurfaceRules.sequence(
@@ -107,9 +110,10 @@ public final class FactionSurfaceRules {
                 SurfaceRules.ifTrue(
                     SurfaceRules.ON_FLOOR,
                     SurfaceRules.sequence(
-                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.35D, 1.0D), state(Blocks.BASALT)),
-                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.05D, 0.35D), state(Blocks.ORANGE_TERRACOTTA)),
-                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.30D, 0.05D), state(Blocks.RED_SAND)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.48D, 1.0D), state(Blocks.BLACKSTONE)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, 0.24D, 0.48D), state(Blocks.BASALT)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.04D, 0.24D), state(Blocks.ORANGE_TERRACOTTA)),
+                        SurfaceRules.ifTrue(SurfaceRules.noiseCondition(Noises.SURFACE, -0.34D, -0.04D), state(Blocks.RED_SAND)),
                         state(Blocks.COARSE_DIRT)
                     )
                 ),

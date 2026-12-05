@@ -86,9 +86,15 @@ public final class ThirdPersonGunRenderer {
         primary.yRot=model.head.yRot-side*(.13f+.13f*aim+reach*.14f);
         primary.zRot=side*(.035f+reach*.24f);
         if(player.getOffhandItem().isEmpty()){
-            support.xRot=model.head.xRot-1.28f-.23f*aim+.61f*reach;
-            support.yRot=model.head.yRot+side*(.38f+.10f*aim+.18f*reach);
-            support.zRot=side*(.07f+.17f*reach);
+            if("first_and_last".equals(gun.spec.id)){
+                support.xRot=model.head.xRot-1.18f-.37f*aim+reach*.29f-state.stroke()*.09f;
+                support.yRot=model.head.yRot+side*(.13f+.13f*aim+reach*.14f);
+                support.zRot=-side*(.035f+reach*.24f);
+            } else {
+                support.xRot=model.head.xRot-1.28f-.23f*aim+.61f*reach;
+                support.yRot=model.head.yRot+side*(.38f+.10f*aim+.18f*reach);
+                support.zRot=side*(.07f+.17f*reach);
+            }
         }
         model.leftSleeve.copyFrom(model.leftArm);
         model.rightSleeve.copyFrom(model.rightArm);
@@ -109,7 +115,15 @@ public final class ThirdPersonGunRenderer {
                 p.mulPose(Axis.XP.rotationDegrees(-73f));
                 p.translate(0,.10f,-.17f);
             }
-            GunMechanism.renderPose(p,out,stack,gun.spec,light,state);
+            WeaponSpec visualSpec = gun.spec;
+            if ("first_and_last".equals(gun.spec.id)) {
+                boolean offSide = (left && player.getMainArm() == HumanoidArm.RIGHT)
+                        || (!left && player.getMainArm() == HumanoidArm.LEFT);
+                int fcIdx = 9;
+                for (WeaponSpec s : WeaponSpec.ALL) if (s != null && "the_first_curse".equals(s.id)) { fcIdx = s.index; break; }
+                visualSpec = offSide ? WeaponSpec.ALL[fcIdx] : WeaponSpec.ALL[9];
+            }
+            GunMechanism.renderPose(p,out,stack,visualSpec,light,state);
         } finally {p.popPose();}
     }
 }

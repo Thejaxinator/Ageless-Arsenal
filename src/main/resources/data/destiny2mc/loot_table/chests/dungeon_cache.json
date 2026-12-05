@@ -2,7 +2,11 @@
   "type": "minecraft:chest",
   "pools": [
     {
-      "rolls": 4,
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 4,
+        "max": 6
+      },
       "entries": [
         {
           "type": "minecraft:item",
@@ -12,24 +16,69 @@
             {
               "function": "minecraft:set_count",
               "count": {
-                "min": 2,
-                "max": 5,
-                "type": "minecraft:uniform"
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 6
               }
             }
           ]
         },
         {
           "type": "minecraft:item",
-          "name": "destiny2mc:plundered_ether_alloy",
-          "weight": 3,
+          "name": "destiny2mc:ether_induction_coil",
+          "weight": 2,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
+                "type": "minecraft:uniform",
                 "min": 2,
-                "max": 5,
-                "type": "minecraft:uniform"
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "destiny2mc:runed_marrow",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "destiny2mc:conduit_lens",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "destiny2mc:inversion_knot",
+          "weight": 2,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 4
               }
             }
           ]
@@ -37,14 +86,14 @@
         {
           "type": "minecraft:item",
           "name": "minecraft:gold_ingot",
-          "weight": 2,
+          "weight": 3,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
-                "min": 2,
-                "max": 5,
-                "type": "minecraft:uniform"
+                "type": "minecraft:uniform",
+                "min": 3,
+                "max": 6
               }
             }
           ]
@@ -52,14 +101,14 @@
         {
           "type": "minecraft:item",
           "name": "destiny2mc:conquest_token",
-          "weight": 1,
+          "weight": 2,
           "functions": [
             {
               "function": "minecraft:set_count",
               "count": {
-                "min": 2,
-                "max": 5,
-                "type": "minecraft:uniform"
+                "type": "minecraft:uniform",
+                "min": 1,
+                "max": 3
               }
             }
           ]

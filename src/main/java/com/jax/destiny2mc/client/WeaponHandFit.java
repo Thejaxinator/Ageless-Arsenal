@@ -75,5 +75,7 @@ final class WeaponHandFit {
         new Mounts(new Point(0.00000f, -0.13750f, 0.34141f), new Point(0.00000f, -0.06000f, -0.13177f), new Point(0.00000f, -0.16125f, -0.01258f)), // the_recluse
         new Mounts(new Point(0.00000f, -0.13750f, 0.39958f), new Point(0.00000f, -0.06750f, -0.27708f), new Point(0.00000f, -0.13375f, 0.05542f)), // hung_jury_sr4
         new Mounts(new Point(0.00000f, -0.13750f, 0.14531f), new Point(0.00000f, -0.06938f, -0.18203f), new Point(0.00000f, -0.14000f, 0.64766f)), // bxr_55_battler
+        new Mounts(new Point(0.00000f, -0.15625f, 0.29167f), new Point(0.00000f, -0.18750f, 0.25104f), new Point(0.00000f, 0.03313f, 0.08750f)), // the_first_curse
+        new Mounts(new Point(0.00000f, -0.15625f, 0.29167f), new Point(0.00000f, -0.18750f, 0.25104f), new Point(0.00000f, 0.03313f, 0.08750f)), // first_and_last
     };
 }

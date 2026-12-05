@@ -1,0 +1,9 @@
+{
+  "type": "destiny2mc:gunsmith",
+  "result": "destiny2mc:the_first_curse",
+  "costs": [
+    { "item": "minecraft:iron_ingot", "count": 12 },
+    { "item": "minecraft:quartz", "count": 10 },
+    { "item": "destiny2mc:ether_induction_coil", "count": 4 }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "type": "minecraft:disk",
+  "config": {
+    "state_provider": {
+      "fallback": {
+        "type": "minecraft:weighted_state_provider",
+        "entries": [
+          {
+            "weight": 6,
+            "data": {
+              "Name": "minecraft:soul_soil"
+            }
+          },
+          {
+            "weight": 3,
+            "data": {
+              "Name": "minecraft:polished_blackstone_bricks"
+            }
+          },
+          {
+            "weight": 1,
+            "data": {
+              "Name": "minecraft:verdant_froglight"
+            }
+          }
+        ]
+      },
+      "rules": []
+    },
+    "target": {
+      "type": "minecraft:matching_blocks",
+      "blocks": [
+        "minecraft:blackstone",
+        "minecraft:deepslate",
+        "minecraft:basalt",
+        "minecraft:bone_block",
+        "minecraft:red_nether_bricks",
+        "minecraft:soul_soil",
+        "minecraft:tuff"
+      ]
+    },
+    "radius": {
+      "type": "minecraft:uniform",
+      "min_inclusive": 2,
+      "max_inclusive": 4
+    },
+    "half_height": 1
+  }
+}

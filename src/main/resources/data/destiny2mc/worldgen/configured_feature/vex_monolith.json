@@ -11,8 +11,8 @@
       {
         "height": {
           "type": "minecraft:uniform",
-          "min_inclusive": 3,
-          "max_inclusive": 7
+          "min_inclusive": 4,
+          "max_inclusive": 8
         },
         "provider": {
           "type": "minecraft:simple_state_provider",
@@ -31,6 +31,15 @@
           "type": "minecraft:simple_state_provider",
           "state": {
             "Name": "minecraft:smooth_stone"
+          }
+        }
+      },
+      {
+        "height": 1,
+        "provider": {
+          "type": "minecraft:simple_state_provider",
+          "state": {
+            "Name": "minecraft:cut_copper"
           }
         }
       },

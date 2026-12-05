@@ -81,12 +81,12 @@ public class WeaponPerkRegistry {
   if(s.isEmpty()||!(s.getItem() instanceof DestinyGunItem gun))return;
   WeaponSpec w=gun.spec;
   if(!isValidPerkForWeapon(w.index,socket,perk)||getActivePerk(s,w,socket)==perk)return;
-  Item alloy=(Item)ModRegistries.PLUNDERED_ETHER_ALLOY.get();
   if(!p.isCreative()){
-   if(GunsmithRecipes.countInInventory(p,alloy)<1||GunsmithRecipes.countInInventory(p,Items.COPPER_INGOT)<2){
-    p.displayClientMessage(Component.literal("Requires 1 Ether Alloy and 2 Copper Ingots."),true);return;
+   Item salvage=com.jax.destiny2mc.ageless.materials.FactionComponents.findAnySalvageInInventory(p);
+   if(salvage==null||GunsmithRecipes.countInInventory(p,Items.COPPER_INGOT)<2){
+    p.displayClientMessage(Component.literal("Requires 1 Faction Salvage and 2 Copper Ingots."),true);return;
    }
-   GunsmithRecipes.consumeFromInventory(p,alloy,1);GunsmithRecipes.consumeFromInventory(p,Items.COPPER_INGOT,2);
+   GunsmithRecipes.consumeFromInventory(p,salvage,1);GunsmithRecipes.consumeFromInventory(p,Items.COPPER_INGOT,2);
   }
   setActivePerk(s,w,socket,perk);p.getInventory().setChanged();p.containerMenu.broadcastChanges();
   ServerBallisticsEngine.playSound(p.level(),p.getX(),p.getY(),p.getZ(),"block.smithing_table.use",.9f,1.35f);

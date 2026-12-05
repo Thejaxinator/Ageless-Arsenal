@@ -116,7 +116,12 @@ public final class GearHoverCard {
         float range=WeaponPerkRegistry.getEffectiveRange(stack,w,now());
         var stats=new ArrayList<Stat>();
         stats.add(new Stat(capacitor ? "Charge" : "Magazine",loaded+" / "+capacity,loaded/(double)Math.max(1,capacity)));
-        if (!capacitor) stats.add(new Stat("Reserves",w.usesSpecialAmmo ? Integer.toString(GunDataHelper.getReserve(stack,w)) : "Unlimited"));
+        if (!capacitor) {
+            var tier = com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver.of(w);
+            String resLabel = tier == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.HEAVY ? "Heavy Reserves"
+                    : (tier == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.SPECIAL ? "Special Reserves" : "Reserves");
+            stats.add(new Stat(resLabel, tier == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.PRIMARY ? "Unlimited" : Integer.toString(GunDataHelper.getReserve(stack,w))));
+        }
         else stats.add(new Stat("Recovery","1 unit / "+num(program.rechargeTicks()/20.0)+" s"));
         stats.add(new Stat("Range",num(range)+" blocks"));
         if (!capacitor) stats.add(new Stat("Reload",num(WeaponPerkRegistry.getEffectiveReloadTicks(stack,w,now())/20.0)+" s"));

@@ -3,18 +3,19 @@
   "biomes": [
     "minecraft:swamp",
     "minecraft:mangrove_swamp",
-    "minecraft:dark_forest"
+    "minecraft:dark_forest",
+    "minecraft:eroded_badlands"
   ],
   "spawners": [
     {
-      "type": "destiny2mc:scorn_chieftain",
-      "weight": 4,
+      "type": "destiny2mc:scorn_raider",
+      "weight": 2,
       "minCount": 1,
-      "maxCount": 1
+      "maxCount": 2
     },
     {
-      "type": "destiny2mc:scorn_abomination",
-      "weight": 2,
+      "type": "destiny2mc:scorn_chieftain",
+      "weight": 1,
       "minCount": 1,
       "maxCount": 1
     }

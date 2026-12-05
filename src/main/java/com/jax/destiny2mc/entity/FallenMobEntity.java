@@ -1,5 +1,6 @@
 package com.jax.destiny2mc.entity;
 
+import com.jax.destiny2mc.binder.FactionEnemies;
 import com.jax.destiny2mc.combat.CombatSupport;
 import com.jax.destiny2mc.item.DestinyGunItem;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
@@ -15,6 +16,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -85,13 +87,33 @@ public class FallenMobEntity extends Monster {
       this.getEntityData().set(DATA_ANIM_TIMER, var2);
    }
 
+   @Override
+   public boolean isAlliedTo(Entity other) {
+      if (FactionEnemies.areSameFaction(this, other)) {
+         return true;
+      }
+      return super.isAlliedTo(other);
+   }
+
+   protected boolean canRegenerateShield() {
+      return true;
+   }
+
    protected void registerGoals() {
       super.goalSelector.addGoal(1, new FloatGoal(this));
       super.goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.85));
       super.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 20.0F));
       super.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
       super.targetSelector.addGoal(1, new HurtByTargetGoal(this, new Class[0]));
-      super.targetSelector.addGoal(2, new NearestAttackableTargetGoal(this, Player.class, true));
+      super.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+      super.targetSelector.addGoal(
+         3,
+         new NearestAttackableTargetGoal<>(this, Mob.class, 8, true, false, candidate -> FactionEnemies.isRivalFaction(this, candidate))
+      );
+      super.targetSelector.addGoal(
+         4,
+         new NearestAttackableTargetGoal<>(this, Mob.class, 12, true, false, FactionEnemies::isValidMinecraftMobTarget)
+      );
    }
 
    protected void blinkTeleport(ServerLevel var1, double var2, SimpleParticleType var4) {
@@ -120,6 +142,11 @@ public class FallenMobEntity extends Monster {
       super.tick();
       Level var1 = this.level();
       if (!var1.isClientSide) {
+         LivingEntity currentTarget = this.getTarget();
+         if (currentTarget != null && (!currentTarget.isAlive() || this.isAlliedTo(currentTarget))) {
+            this.setTarget(null);
+         }
+
          if (this.attackCd > 0) {
             this.attackCd--;
          }
@@ -162,12 +189,9 @@ public class FallenMobEntity extends Monster {
                   );
             }
 
-            if (this.shieldRegenDelay <= 0 && var3 < this.maxShield) {
-               float var4 = var3 + 0.45F;
-               if (var4 > this.maxShield) {
-                  var4 = this.maxShield;
-               }
-
+            if (this.shieldRegenDelay <= 0 && var3 < this.maxShield && this.canRegenerateShield()) {
+               float regenStep = FactionEnemies.isBoss(this) ? 0.14F : 0.24F;
+               float var4 = Math.min(this.maxShield, var3 + regenStep);
                this.setShieldHp(var4);
             }
          }
@@ -183,13 +207,16 @@ public class FallenMobEntity extends Monster {
 
    public boolean hurt(DamageSource var1, float var2) {
       if (!this.level().isClientSide) {
-         this.shieldRegenDelay = 100;
+         Entity attacker = var1.getEntity();
+         if (attacker != null && FactionEnemies.areSameFaction(this, attacker)) {
+            return false;
+         }
+         this.shieldRegenDelay = FactionEnemies.isBoss(this) ? 180 : 140;
          float var3 = this.getShieldHp();
          if (var3 > 0.0F) {
             float var4 = var2;
-            Entity var5 = var1.getEntity();
-            if (var5 instanceof LivingEntity) {
-               ItemStack var6 = ((LivingEntity)var5).getItemInHand(InteractionHand.MAIN_HAND);
+            if (attacker instanceof LivingEntity) {
+               ItemStack var6 = ((LivingEntity)attacker).getItemInHand(InteractionHand.MAIN_HAND);
                if (var6.getItem() instanceof DestinyGunItem && ((DestinyGunItem)var6.getItem()).spec.element == 2) {
                   var4 = var2 * 2.5F;
                }
@@ -198,7 +225,7 @@ public class FallenMobEntity extends Monster {
             if (!(var3 <= var4)) {
                this.setShieldHp(var3 - var4);
                ServerBallisticsEngine.playSound(this.level(), this.getX(), this.getY(), this.getZ(), "block.amethyst_block.hit", 0.95F, 1.65F);
-               return super.hurt(var1, var2 * 0.15F);
+               return super.hurt(var1, var2 * 0.25F);
             }
 
             this.setShieldHp(0.0F);
@@ -206,7 +233,7 @@ public class FallenMobEntity extends Monster {
             ServerLevel var7 = (ServerLevel)this.level();
             var7.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 1.1, this.getZ(), 40, 0.8, 0.8, 0.8, 0.22);
             ServerBallisticsEngine.playSound(var7, this.getX(), this.getY(), this.getZ(), "block.glass.break", 1.1F, 0.75F);
-            var2 = (var4 - var3) * 0.5F + 1.0F;
+            var2 = (var4 - var3) * 0.65F + 1.5F;
          }
 
          if (!(var2 < 4.0F) && this.getAnimState() == 0) {
@@ -215,6 +242,11 @@ public class FallenMobEntity extends Monster {
       }
 
       return super.hurt(var1, var2);
+   }
+
+   @Override
+   public boolean removeWhenFarAway(double distanceToClosestPlayer) {
+      return !FactionEnemies.isBoss(this);
    }
 
    public static AttributeSupplier makeAttrs(double var0, double var2, double var4, double var6) {
