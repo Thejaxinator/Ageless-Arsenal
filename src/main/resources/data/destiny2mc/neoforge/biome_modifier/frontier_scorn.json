@@ -3,7 +3,8 @@
   "biomes": [
     "minecraft:swamp",
     "minecraft:mangrove_swamp",
-    "minecraft:dark_forest"
+    "minecraft:dark_forest",
+    "minecraft:eroded_badlands"
   ],
   "spawners": [
     {
