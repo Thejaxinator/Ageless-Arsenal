@@ -2,6 +2,7 @@ package com.jax.destiny2mc.tenno.parkour;
 
 import com.jax.destiny2mc.binder.BinderState;
 import com.jax.destiny2mc.binder.WarframeBinderCatalog;
+import com.jax.destiny2mc.frontier.CombatRules;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
 import java.util.EnumMap;
@@ -16,6 +17,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
@@ -24,7 +26,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.registries.RegisterEvent;
-import net.minecraft.world.phys.Vec3;
 
 public final class ServerParkour {
     public static final AttachmentType<ServerData> DATA = AttachmentType.builder(ServerData::new).build();
@@ -158,7 +159,8 @@ public final class ServerParkour {
                 || target.isSpectator()
                 || player.isAlliedTo(target)
                 || (target instanceof ArmorStand stand && stand.isMarker())
-                || (target instanceof OwnableEntity pet && pet.getOwner() == player));
+                || (target instanceof OwnableEntity pet && pet.getOwner() == player))
+                && CombatRules.canDamage(player, target);
     }
 
     private static void kick(ServerPlayer player, ServerData data) {

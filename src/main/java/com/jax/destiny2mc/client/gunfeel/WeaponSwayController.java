@@ -88,9 +88,11 @@ public final class WeaponSwayController {
         lastOnGround = onGround;
         float jumpSway = JUMP_INERTIA.update(dt, jumpTarget);
 
-        boolean groundSprint = onGround
-                && player.isSprinting()
-                && ParkourData.stateOf(player) == ParkourState.NONE;
+        ParkourState parkourState = ParkourData.stateOf(player);
+        boolean groundSprint = player.isSprinting()
+                && onGround
+                && !player.isCrouching()
+                && parkourState == ParkourState.NONE;
         float sprintTarget = (groundSprint && aim < 0.08f && tilt < 0.08f) ? 1.0f : 0.0f;
         float sprint = SPRINT_CANT.update(dt, sprintTarget);
 
@@ -105,7 +107,7 @@ public final class WeaponSwayController {
         float hipFactor = (1.0f - aim * 0.94f) * (1.0f - tilt * 0.55f) * weight;
 
         var mc = Minecraft.getInstance();
-        float stride = (mc.options.bobView().get() && onGround && ParkourData.stateOf(player) == ParkourState.NONE)
+        float stride = (mc.options.bobView().get() && onGround && parkourState != ParkourState.SLIDE)
                 ? Mth.clamp(player.walkAnimation.speed(partial), 0.0f, 1.0f) * (1.0f - aim * 0.96f) * (1.0f - tilt)
                 : 0.0f;
         float step = player.walkAnimation.position(partial) * 0.6662f;

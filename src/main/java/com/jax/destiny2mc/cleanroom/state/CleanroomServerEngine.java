@@ -153,11 +153,10 @@ public final class CleanroomServerEngine {
             st.aiming = false;
             return;
         }
-        ParkourState parkourState = ParkourData.stateOf(player);
-        if (wantAim && ((profile.exitAdsOnReload() && st.reloadPhase.isReloading())
-                || (profile.exitAdsOnBolt() && st.bolting)
-                || parkourState == ParkourState.ROLL
-                || parkourState == ParkourState.MANTLE)) {
+        ParkourState ps = ParkourData.stateOf(player);
+        if (wantAim && (ps == ParkourState.ROLL || ps == ParkourState.MANTLE
+                || (profile.exitAdsOnReload() && st.reloadPhase.isReloading())
+                || (profile.exitAdsOnBolt() && st.bolting))) {
             st.aiming = false;
             return;
         }
@@ -225,13 +224,7 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        ParkourState parkourState = ParkourData.stateOf(player);
-        if (profile.feed() == FeedMechanism.CAPACITOR
-                || st.reloadPhase.isReloading()
-                || st.bolting
-                || parkourState == ParkourState.ROLL
-                || parkourState == ParkourState.MANTLE
-                || remainingDrawMs(st) > 0L) {
+        if (profile.feed() == FeedMechanism.CAPACITOR || st.reloadPhase.isReloading() || st.bolting || remainingDrawMs(st) > 0L) {
             return;
         }
 
@@ -282,13 +275,8 @@ public final class CleanroomServerEngine {
                 profile.weaponId(), 0.85f, 1.0f, CleanroomConfig.FOLEY_SOUND_DISTANCE);
     }
 
-    private static void tryLoadIzanagiHonedEdge(
-            ServerPlayer player,
-            ItemStack held,
-            DestinyGunItem dg,
-            ShooterRuntimeState st,
-            CleanroomGunProfile profile
-    ) {
+    private static void tryLoadIzanagiHonedEdge(ServerPlayer player, ItemStack held, DestinyGunItem dg,
+                                                ShooterRuntimeState st, CleanroomGunProfile profile) {
         if (st.reloadPhase.isReloading()) {
             return;
         }
@@ -380,15 +368,10 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        ParkourState parkourState = ParkourData.stateOf(player);
-        if (parkourState == ParkourState.ROLL || parkourState == ParkourState.MANTLE) {
-            return;
-        }
-        if (parkourState != ParkourState.NONE || !player.onGround()) {
-            st.sprintLockSeconds = 0.0f;
-        }
-
-        if (st.reloadPhase.isReloading() || st.bolting || remainingDrawMs(st) > 0L || st.sprintLockSeconds > 0.01f) {
+        ParkourState ps = ParkourData.stateOf(player);
+        if (ps == ParkourState.ROLL || ps == ParkourState.MANTLE
+                || st.reloadPhase.isReloading() || st.bolting
+                || remainingDrawMs(st) > 0L || st.sprintLockSeconds > 0.01f) {
             return;
         }
 
@@ -525,22 +508,18 @@ public final class CleanroomServerEngine {
                 ? Math.min(1.0f, st.aimProgress + dtAim)
                 : Math.max(0.0f, st.aimProgress - dtAim * 1.12f);
 
-        ParkourState parkourState = ParkourData.stateOf(player);
-        if ((st.aiming || st.reloadPhase.isFeeding()) && parkourState == ParkourState.NONE) {
+        ParkourState ps = ParkourData.stateOf(player);
+        if ((st.aiming || st.reloadPhase.isFeeding()) && player.onGround() && ps == ParkourState.NONE) {
             player.setSprinting(false);
         }
 
         float dtSprint = Math.max(0L, nowMs - st.sprintUpdatedMs) / 1000.0f;
         st.sprintUpdatedMs = nowMs;
-        boolean groundSprint = player.onGround()
-                && player.isSprinting()
-                && !player.isCrouching()
-                && player.getPose() != Pose.SWIMMING
-                && parkourState == ParkourState.NONE;
-        if (groundSprint) {
-            st.sprintLockSeconds = Math.min(profile.sprintRecoverySeconds(), st.sprintLockSeconds + dtSprint);
-        } else if (parkourState != ParkourState.NONE || !player.onGround()) {
+        // Exempt airborne movement and active Parkour 2.0 combat states from sprint-to-fire lockouts
+        if (!player.onGround() || ps != ParkourState.NONE || player.isCrouching() || player.getPose() == Pose.SWIMMING) {
             st.sprintLockSeconds = 0.0f;
+        } else if (player.isSprinting()) {
+            st.sprintLockSeconds = Math.min(profile.sprintRecoverySeconds(), st.sprintLockSeconds + dtSprint);
         } else {
             st.sprintLockSeconds = Math.max(0.0f, st.sprintLockSeconds - dtSprint);
         }
@@ -667,14 +646,8 @@ public final class CleanroomServerEngine {
         broadcastGunCue(shooter, cue, profile.weaponId(), profile.suppressed() ? 0.55f : 0.88f, pitch, dist);
     }
 
-    public static void broadcastGunCue(
-            ServerPlayer shooter,
-            byte cueType,
-            ResourceLocation weaponId,
-            float volume,
-            float pitch,
-            int maxDist
-    ) {
+    public static void broadcastGunCue(ServerPlayer shooter, byte cueType, ResourceLocation weaponId,
+                                       float volume, float pitch, int maxDist) {
         if (!(shooter.level() instanceof ServerLevel serverLevel) || maxDist <= 0) {
             return;
         }
