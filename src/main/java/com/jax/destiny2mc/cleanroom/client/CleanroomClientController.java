@@ -35,6 +35,8 @@ import com.jax.destiny2mc.tenno.TennoGunItem;
 import com.jax.destiny2mc.tenno.TennoGunSpec;
 import com.jax.destiny2mc.tenno.TennoGunStats;
 import com.jax.destiny2mc.tenno.TennoIntent;
+import com.jax.destiny2mc.tenno.parkour.ParkourData;
+import com.jax.destiny2mc.tenno.parkour.ParkourState;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -47,6 +49,8 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -196,7 +200,11 @@ public final class CleanroomClientController {
             event.setSwingHand(false);
             event.setCanceled(true);
             attackEdgeQueued = true;
-        } else if (event.isUseItem() && !player.isShiftKeyDown()) {
+        } else if (event.isUseItem()
+                && !(player.onGround()
+                    && player.isShiftKeyDown()
+                    && mc.hitResult instanceof BlockHitResult bhr
+                    && bhr.getType() == HitResult.Type.BLOCK)) {
             event.setSwingHand(false);
             event.setCanceled(true);
         }
@@ -311,7 +319,11 @@ public final class CleanroomClientController {
             PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(false));
         }
 
-        boolean blockedAim = (profile.exitAdsOnReload() && reloadingClient)
+        ParkourState parkourState = ParkourData.stateOf(player);
+        boolean parkourLocksGun = parkourState == ParkourState.ROLL || parkourState == ParkourState.MANTLE;
+
+        boolean blockedAim = parkourLocksGun
+                || (profile.exitAdsOnReload() && reloadingClient)
                 || (profile.exitAdsOnBolt() && boltingClient)
                 || nowMs < drawReadyAtMs;
         boolean wantAim = !blockedAim && mc.options.keyUse.isDown();
@@ -319,12 +331,13 @@ public final class CleanroomClientController {
             clientAiming = wantAim;
             PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(clientAiming));
         }
-        if (clientAiming || (reloadingClient && prevReloadNorm < 0.76)) {
+        if ((clientAiming || (reloadingClient && prevReloadNorm < 0.76))
+                && parkourState == ParkourState.NONE) {
             player.setSprinting(false);
         }
 
         handleReloadKeyInput(player, held, profile, nowMs);
-        handleTennoAltFireKey(mc, player, held, profile, nowMs);
+        handleTennoAltFireKey(mc, player, held, profile, nowMs, parkourLocksGun);
 
         boolean attackHeld = mc.options.keyAttack.isDown();
         boolean attackPressed = attackEdgeQueued || (attackHeld && !attackHeldPrev);
@@ -334,7 +347,7 @@ public final class CleanroomClientController {
         }
 
         if (profile.fireMechanism() == FireMechanism.SPINNER_AUTO) {
-            spoolProgress = (attackHeld && !reloadingClient && nowMs >= drawReadyAtMs)
+            spoolProgress = (attackHeld && !reloadingClient && !parkourLocksGun && nowMs >= drawReadyAtMs)
                     ? Math.min(1.0f, spoolProgress + 0.045f)
                     : Math.max(0.0f, spoolProgress - 0.09f);
             ClientWeaponState.spinUp = spoolProgress;
@@ -382,7 +395,14 @@ public final class CleanroomClientController {
         }
     }
 
-    private static void handleTennoAltFireKey(Minecraft mc, LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
+    private static void handleTennoAltFireKey(
+            Minecraft mc,
+            LocalPlayer player,
+            ItemStack held,
+            CleanroomGunProfile profile,
+            long nowMs,
+            boolean parkourLocksGun
+    ) {
         if (!(held.getItem() instanceof TennoGunItem tenno) || !tenno.profile().alternate()) {
             tennoAltDryLatched = false;
             return;
@@ -398,7 +418,7 @@ public final class CleanroomClientController {
             if (!altDown) {
                 tennoAltDryLatched = false;
             }
-            if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || nowMs < nextTennoAltWallMs) {
+            if (reloadingClient || boltingClient || parkourLocksGun || nowMs < drawReadyAtMs || nowMs < nextTennoAltWallMs) {
                 return;
             }
             if (spec.family == TennoGunSpec.Family.CEDO) {
@@ -429,7 +449,13 @@ public final class CleanroomClientController {
     }
 
     private static void tryStartClientReload(LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
-        if (profile.feed() == FeedMechanism.CAPACITOR || reloadingClient || boltingClient || nowMs < drawReadyAtMs) {
+        ParkourState parkourState = ParkourData.stateOf(player);
+        if (profile.feed() == FeedMechanism.CAPACITOR
+                || reloadingClient
+                || boltingClient
+                || parkourState == ParkourState.ROLL
+                || parkourState == ParkourState.MANTLE
+                || nowMs < drawReadyAtMs) {
             return;
         }
         GunStateComponent gs = GunStateAccess.getOrInit(held, player);
@@ -466,7 +492,18 @@ public final class CleanroomClientController {
         PacketDistributor.sendToServer(new CleanroomPayloads.ReloadIntentPayload(CleanroomPayloads.RELOAD_START));
     }
 
-    private static boolean isSprintBlockingWeapon(LocalPlayer player) {
+    /**
+     * Blocks weapon discharge during Dodge Roll, Ledge Mantle, and grounded Sprint, while allowing
+     * seamless gunfire and v7 continuous beams during Slide, Bullet Jump, Aim Glide, Wall Latch, and Wall Dash.
+     */
+    private static boolean isSprintOrParkourBlockingWeapon(LocalPlayer player) {
+        ParkourState parkourState = ParkourData.stateOf(player);
+        if (parkourState == ParkourState.ROLL || parkourState == ParkourState.MANTLE) {
+            return true;
+        }
+        if (parkourState != ParkourState.NONE || !player.onGround()) {
+            return false;
+        }
         return player.isSprinting() && !player.isCrouching() && player.getPose() != Pose.SWIMMING;
     }
 
@@ -478,7 +515,7 @@ public final class CleanroomClientController {
             boolean attackPressed,
             long nowMs
     ) {
-        if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || isSprintBlockingWeapon(player)) {
+        if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || isSprintOrParkourBlockingWeapon(player)) {
             continuousBeamActive = false;
             if (chargeProgress > 0.0f) {
                 chargeProgress = Math.max(0.0f, chargeProgress - profile.chargeDecayPerTick());
@@ -620,7 +657,6 @@ public final class CleanroomClientController {
             dualMuzzleToggle = -dualMuzzleToggle;
         }
 
-        // Emit zero-latency v7 1P barrel-aligned tracers & muzzle flashes
         int mainSign = player.getMainArm() == HumanoidArm.LEFT ? -1 : 1;
         GunFxArchetype fxArch = GunFxArchetype.fromHeldStack(held);
         boolean honedActive = held.getItem() instanceof DestinyGunItem dg

@@ -1,16 +1,13 @@
 package com.jax.destiny2mc.client.gunfeel;
 
+import com.jax.destiny2mc.tenno.parkour.ParkourData;
+import com.jax.destiny2mc.tenno.parkour.ParkourState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 
-/**
- * Tactile first-person weapon motion controller for both Destiny and Tenno weapons.
- * Heavily damps walk stride, turn lag, and scope reticle sway during ADS so sights and scopes
- * remain crisp and legible on the move.
- */
 public final class WeaponSwayController {
     private static final SpringDamper LOOK_YAW_LAG = new SpringDamper(4.8f, 0.86f, 0.20f, 0.0f);
     private static final SpringDamper LOOK_PITCH_LAG = new SpringDamper(4.8f, 0.86f, 0.20f, 0.0f);
@@ -91,7 +88,10 @@ public final class WeaponSwayController {
         lastOnGround = onGround;
         float jumpSway = JUMP_INERTIA.update(dt, jumpTarget);
 
-        float sprintTarget = (player.isSprinting() && aim < 0.08f && tilt < 0.08f) ? 1.0f : 0.0f;
+        boolean groundSprint = onGround
+                && player.isSprinting()
+                && ParkourData.stateOf(player) == ParkourState.NONE;
+        float sprintTarget = (groundSprint && aim < 0.08f && tilt < 0.08f) ? 1.0f : 0.0f;
         float sprint = SPRINT_CANT.update(dt, sprintTarget);
 
         double t = nowNanos * 1.0e-9;
@@ -99,14 +99,13 @@ public final class WeaponSwayController {
         float breathX = (float) Math.sin(t * 1.35) * 0.0018f * breathScale;
         float breathY = (float) Math.sin(t * 2.70) * 0.0013f * breathScale;
 
-        // Subtle, ultra-readable scope bezel parallax (<1.2 px while walking)
         currentScopeSwayX = Mth.clamp(yawLag * 0.28f + (float) Math.sin(t * 1.15) * 0.45f, -2.0f, 2.0f);
         currentScopeSwayY = Mth.clamp(pitchLag * 0.28f + (float) Math.sin(t * 2.30) * 0.35f + jumpSway * 1.1f, -2.0f, 2.0f);
 
         float hipFactor = (1.0f - aim * 0.94f) * (1.0f - tilt * 0.55f) * weight;
 
         var mc = Minecraft.getInstance();
-        float stride = (mc.options.bobView().get() && onGround)
+        float stride = (mc.options.bobView().get() && onGround && ParkourData.stateOf(player) == ParkourState.NONE)
                 ? Mth.clamp(player.walkAnimation.speed(partial), 0.0f, 1.0f) * (1.0f - aim * 0.96f) * (1.0f - tilt)
                 : 0.0f;
         float step = player.walkAnimation.position(partial) * 0.6662f;

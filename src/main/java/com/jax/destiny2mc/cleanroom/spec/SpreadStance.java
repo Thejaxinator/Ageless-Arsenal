@@ -1,13 +1,15 @@
 package com.jax.destiny2mc.cleanroom.spec;
 
 import com.jax.destiny2mc.cleanroom.ballistics.LagCompHitboxTracker;
+import com.jax.destiny2mc.tenno.parkour.ParkourData;
+import com.jax.destiny2mc.tenno.parkour.ParkourState;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Clean-room stance inaccuracy selector.
- * Evaluates AIRBORNE -> AIM -> PRONE -> CROUCH -> MOVE -> STAND priority.
+ * Clean-room stance inaccuracy selector with Void-Bound Parkour 2.0 stabilization for
+ * Aim Glide, Wall Latch, and Slide maneuvers.
  */
 public enum SpreadStance {
     STAND,
@@ -18,6 +20,13 @@ public enum SpreadStance {
     AIRBORNE;
 
     public static SpreadStance resolve(LivingEntity shooter, float aimProgress) {
+        ParkourState parkour = shooter instanceof Player p ? ParkourData.stateOf(p) : ParkourState.NONE;
+        if (parkour == ParkourState.AIM_GLIDE || parkour == ParkourState.WALL_LATCH) {
+            return aimProgress >= 0.65f ? AIM : CROUCH;
+        }
+        if (parkour == ParkourState.SLIDE) {
+            return aimProgress >= 0.85f ? AIM : CROUCH;
+        }
         if (!shooter.onGround() && !shooter.isPassenger()) {
             return AIRBORNE;
         }

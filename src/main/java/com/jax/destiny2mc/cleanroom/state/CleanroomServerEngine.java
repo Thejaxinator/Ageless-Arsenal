@@ -5,6 +5,7 @@ import com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver;
 import com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoSystem;
 import com.jax.destiny2mc.cleanroom.api.WeaponCombatHook;
 import com.jax.destiny2mc.cleanroom.ballistics.CleanroomBallistics;
+import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
 import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
 import com.jax.destiny2mc.cleanroom.component.GunStateComponent;
 import com.jax.destiny2mc.cleanroom.config.CleanroomConfig;
@@ -16,13 +17,18 @@ import com.jax.destiny2mc.cleanroom.spec.FeedMechanism;
 import com.jax.destiny2mc.cleanroom.spec.FireMechanism;
 import com.jax.destiny2mc.frontier.FrontierAmmo;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.tenno.parkour.ParkourData;
+import com.jax.destiny2mc.tenno.parkour.ParkourState;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
+import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -34,11 +40,6 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.WeakHashMap;
-
-/**
- * Authoritative NeoForge 1.21.1 server weapon state machine.
- */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class CleanroomServerEngine {
     private static final WeakHashMap<ServerPlayer, ShooterRuntimeState> STATES = new WeakHashMap<>();
@@ -122,12 +123,12 @@ public final class CleanroomServerEngine {
             return;
         }
         GunStateComponent current = GunStateAccess.getOrInit(stack, player);
-        if (stack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get()) == null) {
+        if (stack.get(CleanroomRegistries.GUN_STATE.get()) == null) {
             GunStateAccess.updateHeld(player, stack, prev -> current);
         }
         if (stack.getItem() instanceof DestinyGunItem dg
                 && AmmoTierResolver.of(dg.spec) == AmmoTier.HEAVY
-                && stack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.HEAVY_AMMO.get()) == null) {
+                && stack.get(CleanroomRegistries.HEAVY_AMMO.get()) == null) {
             HeavyAmmoSystem.updateHeldHeavy(player, stack, dg.spec, AmmoTierResolver.defaultHeavyReserve(dg.spec));
         }
         if (profile.feed() == FeedMechanism.CAPACITOR && current.magazineAmmo() < profile.magazineCapacity()) {
@@ -152,8 +153,11 @@ public final class CleanroomServerEngine {
             st.aiming = false;
             return;
         }
+        ParkourState parkourState = ParkourData.stateOf(player);
         if (wantAim && ((profile.exitAdsOnReload() && st.reloadPhase.isReloading())
-                || (profile.exitAdsOnBolt() && st.bolting))) {
+                || (profile.exitAdsOnBolt() && st.bolting)
+                || parkourState == ParkourState.ROLL
+                || parkourState == ParkourState.MANTLE)) {
             st.aiming = false;
             return;
         }
@@ -221,12 +225,17 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        if (profile.feed() == FeedMechanism.CAPACITOR || st.reloadPhase.isReloading() || st.bolting || remainingDrawMs(st) > 0L) {
+        ParkourState parkourState = ParkourData.stateOf(player);
+        if (profile.feed() == FeedMechanism.CAPACITOR
+                || st.reloadPhase.isReloading()
+                || st.bolting
+                || parkourState == ParkourState.ROLL
+                || parkourState == ParkourState.MANTLE
+                || remainingDrawMs(st) > 0L) {
             return;
         }
 
         GunStateComponent gs = GunStateAccess.getOrInit(held, player);
-        // Prevent accidental tap-[R] from wiping an already chambered Honed Edge x2..x4 round!
         if (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5 && gs.altModeFlag() > 1 && gs.magazineAmmo() > 0) {
             return;
         }
@@ -273,12 +282,13 @@ public final class CleanroomServerEngine {
                 profile.weaponId(), 0.85f, 1.0f, CleanroomConfig.FOLEY_SOUND_DISTANCE);
     }
 
-    /**
-     * Izanagi's Burden (perkId == 5): Hold [R] compresses up to 4 rounds (magazine + reserve)
-     * into 1 overcharged Honed Edge round (x2 = 2.0x, x3 = 2.75x, x4 = 3.5x damage).
-     */
-    private static void tryLoadIzanagiHonedEdge(ServerPlayer player, ItemStack held, DestinyGunItem dg,
-                                                ShooterRuntimeState st, CleanroomGunProfile profile) {
+    private static void tryLoadIzanagiHonedEdge(
+            ServerPlayer player,
+            ItemStack held,
+            DestinyGunItem dg,
+            ShooterRuntimeState st,
+            CleanroomGunProfile profile
+    ) {
         if (st.reloadPhase.isReloading()) {
             return;
         }
@@ -318,12 +328,11 @@ public final class CleanroomServerEngine {
             nextReserve = pool - newHoned;
         }
 
-        int durTicks = 22; // 1.1s crisp Honed Edge compression cycle
+        int durTicks = 22;
         long endTick = player.level().getGameTime() + durTicks;
         final int finalHoned = newHoned;
         final int finalRes = nextReserve;
 
-        // Commit compressed round & Honed Edge stack count immediately and run FINISHING animation lock
         st.reloadPhase = ReloadPhase.TACTICAL_FINISHING;
         st.reloadStartedMs = CleanroomClock.nowMillis() - profile.tacticalFeedMs();
         if (profile.exitAdsOnReload()) {
@@ -371,6 +380,14 @@ public final class CleanroomServerEngine {
             return;
         }
 
+        ParkourState parkourState = ParkourData.stateOf(player);
+        if (parkourState == ParkourState.ROLL || parkourState == ParkourState.MANTLE) {
+            return;
+        }
+        if (parkourState != ParkourState.NONE || !player.onGround()) {
+            st.sprintLockSeconds = 0.0f;
+        }
+
         if (st.reloadPhase.isReloading() || st.bolting || remainingDrawMs(st) > 0L || st.sprintLockSeconds > 0.01f) {
             return;
         }
@@ -409,7 +426,6 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        // Capture Izanagi's Burden Honed Edge multiplier before spending the round
         int honedStacks = (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5)
                 ? gs.altModeFlag() : 0;
         float honedDamageMult = honedStacks >= 4 ? 3.5f
@@ -509,14 +525,22 @@ public final class CleanroomServerEngine {
                 ? Math.min(1.0f, st.aimProgress + dtAim)
                 : Math.max(0.0f, st.aimProgress - dtAim * 1.12f);
 
-        if (st.aiming || st.reloadPhase.isFeeding()) {
+        ParkourState parkourState = ParkourData.stateOf(player);
+        if ((st.aiming || st.reloadPhase.isFeeding()) && parkourState == ParkourState.NONE) {
             player.setSprinting(false);
         }
 
         float dtSprint = Math.max(0L, nowMs - st.sprintUpdatedMs) / 1000.0f;
         st.sprintUpdatedMs = nowMs;
-        if (player.isSprinting() && !player.isCrouching()) {
+        boolean groundSprint = player.onGround()
+                && player.isSprinting()
+                && !player.isCrouching()
+                && player.getPose() != Pose.SWIMMING
+                && parkourState == ParkourState.NONE;
+        if (groundSprint) {
             st.sprintLockSeconds = Math.min(profile.sprintRecoverySeconds(), st.sprintLockSeconds + dtSprint);
+        } else if (parkourState != ParkourState.NONE || !player.onGround()) {
+            st.sprintLockSeconds = 0.0f;
         } else {
             st.sprintLockSeconds = Math.max(0.0f, st.sprintLockSeconds - dtSprint);
         }
@@ -643,8 +667,14 @@ public final class CleanroomServerEngine {
         broadcastGunCue(shooter, cue, profile.weaponId(), profile.suppressed() ? 0.55f : 0.88f, pitch, dist);
     }
 
-    public static void broadcastGunCue(ServerPlayer shooter, byte cueType, net.minecraft.resources.ResourceLocation weaponId,
-                                       float volume, float pitch, int maxDist) {
+    public static void broadcastGunCue(
+            ServerPlayer shooter,
+            byte cueType,
+            ResourceLocation weaponId,
+            float volume,
+            float pitch,
+            int maxDist
+    ) {
         if (!(shooter.level() instanceof ServerLevel serverLevel) || maxDist <= 0) {
             return;
         }
