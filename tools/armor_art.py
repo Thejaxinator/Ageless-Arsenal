@@ -122,7 +122,7 @@ def generate(root):
                 lines.append(f'                box(root, "{box.joint}", "{name}", {cx}, {cy}, {params});')
                 cx+=tw+2;row=max(row,th)
             cases.append('\n'.join(lines+['            }']))
-        for layer in ([1,2] if len(items)>1 else [1]):
+        for layer in [1, 2]:
             atlas.save(assets/f'textures/models/armor/{family}_layer_{layer}.png',optimize=True)
         for item in items:
             pic=projected_icon(item,atlas,rects)

@@ -165,21 +165,21 @@ public class LegacyGunsmithRecipes {
       var0[22] = 2;
       var1[22] = 10;
       var2[22] = 9;
-      var3[22] = 4;
-      var4[22] = 10;
-      var5[22] = 1;
+      var3[22] = 5;
+      var4[22] = 5;
+      var5[22] = 4;
       var0[23] = 2;
       var1[23] = 10;
       var2[23] = 9;
-      var3[23] = 4;
-      var4[23] = 10;
-      var5[23] = 2;
+      var3[23] = 6;
+      var4[23] = 4;
+      var5[23] = 4;
       var0[24] = 2;
       var1[24] = 10;
-      var2[24] = 11;
-      var3[24] = 2;
-      var4[24] = 9;
-      var5[24] = 4;
+      var2[24] = 9;
+      var3[24] = 6;
+      var4[24] = 5;
+      var5[24] = 6;
       var0[25] = 2;
       var1[25] = 8;
       var2[25] = 11;
@@ -188,15 +188,15 @@ public class LegacyGunsmithRecipes {
       var5[25] = 4;
       var0[26] = 2;
       var1[26] = 12;
-      var2[26] = 11;
-      var3[26] = 3;
-      var4[26] = 10;
-      var5[26] = 1;
+      var2[26] = 9;
+      var3[26] = 4;
+      var4[26] = 0;
+      var5[26] = 6;
       var0[27] = 2;
       var1[27] = 12;
-      var2[27] = 11;
-      var3[27] = 3;
-      var4[27] = 9;
+      var2[27] = 9;
+      var3[27] = 7;
+      var4[27] = 4;
       var5[27] = 4;
       var0[28] = 12;
       var1[28] = 8;
@@ -291,19 +291,19 @@ public class LegacyGunsmithRecipes {
       var0[43] = 2;
       var1[43] = 8;
       var2[43] = 9;
-      var3[43] = 3;
-      var4[43] = 10;
-      var5[43] = 1;
+      var3[43] = 4;
+      var4[43] = 0;
+      var5[43] = 4;
       var0[44] = 4;
       var1[44] = 6;
-      var2[44] = 10;
-      var3[44] = 1;
+      var2[44] = 15;
+      var3[44] = 2;
       var4[44] = 1;
       var5[44] = 4;
       var0[45] = 1;
       var1[45] = 6;
-      var2[45] = 11;
-      var3[45] = 1;
+      var2[45] = 14;
+      var3[45] = 2;
       var4[45] = 3;
       var5[45] = 2;
       var0[46] = 2;
@@ -351,14 +351,16 @@ public class LegacyGunsmithRecipes {
          return Items.LAPIS_LAZULI;
       } else if (var0 == 8) {
          return Items.EMERALD;
-      } else if (var0 == 9) {
-         return (Item)ModRegistries.PLUNDERED_ETHER_ALLOY.get();
-      } else if (var0 == 10) {
-         return (Item)ModRegistries.SCORCH_ETHER_CORE.get();
-      } else if (var0 == 11) {
-         return (Item)ModRegistries.ECLIPSE_MONOLITH_CIPHER.get();
+      } else if (var0 == 9 || var0 == 10 || var0 == 11) {
+         return com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("fallen");
+      } else if (var0 == 12) {
+         return com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("hive");
+      } else if (var0 == 13) {
+         return com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("vex");
+      } else if (var0 == 14) {
+         return com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("cabal");
       } else {
-         return var0 == 12 ? (Item)ModRegistries.HIVE_CHITIN_FRAGMENT.get() : (Item)ModRegistries.VEX_RADIOLARIAN_CORE.get();
+         return com.jax.destiny2mc.ageless.materials.FactionComponents.itemForFaction("taken");
       }
    }
 

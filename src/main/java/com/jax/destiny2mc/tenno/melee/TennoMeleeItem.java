@@ -1,5 +1,6 @@
 package com.jax.destiny2mc.tenno.melee;
 
+import com.jax.destiny2mc.progression.GearProgressionEngine;
 import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -23,8 +24,6 @@ public final class TennoMeleeItem extends SwordItem {
         super(tier(profile), new Properties().attributes(attributes(profile)));
         this.profile = profile;
     }
-    // TieredItem takes maximum wear from Tier.getUses() at construction.
-    // Preserve vanilla iron repair and enchantment properties across the six distinct lifetimes.
     private static SimpleTier tier(MeleeProfile profile) {
         var iron = Tiers.IRON;
         return new SimpleTier(iron.getIncorrectBlocksForDrops(), profile.durability(), iron.getSpeed(),
@@ -54,6 +53,7 @@ public final class TennoMeleeItem extends SwordItem {
     }
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flags) {
         super.appendHoverText(stack, context, lines, flags);
+        GearProgressionEngine.appendWeaponProgressionTooltip(stack, lines);
         lines.add(Component.literal(profile.trait() + " • " + profile.description()));
         lines.add(Component.literal("Hold Use to guard • Crouch and make a charged attack for a heavy"));
     }

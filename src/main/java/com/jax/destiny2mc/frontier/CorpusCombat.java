@@ -60,16 +60,16 @@ public final class CorpusCombat {
 
     public static float maxShield(FrontierCatalog.Unit unit) {
         return switch (unit.kind()) {
-            case 143 -> 24f;  // Crewman
-            case 144 -> 34f;  // MOA
-            case 145 -> 42f;  // Shield Osprey
-            case 146 -> 20f;  // Prod Crewman
-            case 147 -> 72f;  // Corpus Tech
-            case 148 -> 48f;  // Shockwave MOA
-            case 149 -> 56f;  // Nullifier Crewman
-            case 150 -> 140f; // Isolator Bursa
-            case 151 -> 84f;  // Hyena Proxy
-            case 152 -> 78f;  // Scyto Raknoid
+            case 143 -> 16f;  // Crewman
+            case 144 -> 22f;  // MOA
+            case 145 -> 26f;  // Shield Osprey
+            case 146 -> 14f;  // Prod Crewman
+            case 147 -> 42f;  // Corpus Tech
+            case 148 -> 32f;  // Shockwave MOA
+            case 149 -> 36f;  // Nullifier Crewman
+            case 150 -> 58f;  // Isolator Bursa
+            case 151 -> 46f;  // Hyena Proxy
+            case 152 -> 44f;  // Scyto Raknoid
             default -> 28f;
         };
     }
@@ -104,7 +104,7 @@ public final class CorpusCombat {
         } else if (shield < maxS) {
             boolean ospreyNearby = !level.getEntitiesOfClass(FrontierMob.class, mob.getBoundingBox().inflate(8.5),
                 e -> e.isAlive() && e.unit.kind() == 145).isEmpty();
-            float regen = (maxS * 0.012f) * (ospreyNearby ? 1.75f : 1.0f);
+            float regen = (maxS * 0.0055f) * (ospreyNearby ? 1.35f : 1.0f);
             float next = Math.min(maxS, shield + regen);
             data.putFloat(TAG_SHIELD, next);
             if (mob.tickCount % 12 == 0) {
@@ -220,7 +220,7 @@ public final class CorpusCombat {
                         float shrink = Math.min(perHitCap, damage * domeMult);
                         float nextB = Math.max(0f, bubble - shrink);
                         data.putFloat(TAG_BUBBLE, nextB);
-                        data.putInt(TAG_DELAY, magneticBonus > 0.0 ? 140 : 80);
+                        data.putInt(TAG_DELAY, magneticBonus > 0.0 ? 190 : 140);
                         if (nextB <= 0f) {
                             data.putInt(TAG_BUBBLE_CD, 200);
                             level.playSound(null, mob.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.0f, 1.15f);
@@ -263,7 +263,7 @@ public final class CorpusCombat {
 
         // 5. Corpus Proto-Shield Absorption (Magnetic/Cold shred faster; Toxin bypasses straight to HP)
         float shield = data.getFloat(TAG_SHIELD);
-        data.putInt(TAG_DELAY, magneticBonus > 0.0 ? 140 : 80);
+        data.putInt(TAG_DELAY, magneticBonus > 0.0 ? 190 : 140);
         if (shield > 0f && !toxinBypass) {
             float shieldMult = 1.0f + (float) coldBonus * 0.75f + (float) magneticBonus * 1.25f;
             float shieldDmg = damage * shieldMult;

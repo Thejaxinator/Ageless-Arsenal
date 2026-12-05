@@ -1,49 +1,28 @@
 # Ageless Arsenals visual effects
 
-The effects edition is a complete alternative JAR. Install it in place of the standard Ageless Arsenals JAR on the server and on every client. Both editions retain the saved item, entity and structure namespace `destiny2mc`. The standard edition has the same 70 weapons, encounters and gameplay rules. It uses the engine’s ordinary particle fallback.
+Ageless Arsenals pairs **Minecraft-styled `GL_NEAREST` pixel-art flipbook, ribbon, and shockwave atlases** (`assets/destiny2mc/textures/fx/*.png`) with an **`AAAParticles`-inspired multi-track emitter architecture** (`com.jax.destiny2mc.ageless.fx`). See `docs/particles/README.md` for full subsystem documentation.
 
 ## How an effect is drawn
 
-1. The server finishes ray clipping, spawns a projectile, validates a teleport, or enters an existing attack phase. These are the points that produce effects. They are independent of client prediction, camera framerate and the shooter’s connection speed.
-2. For a spatial event the server sends one `destiny2mc:voxel_cue` to each player within 96 blocks of the nearest point on the effect. Each message includes the dimension, event type, palette, origin, endpoint offset, radius and random seed. A different dimension or invalid coordinate is discarded. Long paths are capped at 512 blocks.
-3. The client keeps transient events on its current world clock. It drops them on expiration, logout and dimension change. Every recipient uses the same seed. This keeps moving shell fragments, zigzags and smoke blocks coherent between frames. Effects have no collision, damage or saved world state.
-4. A single batched pass after the world’s particles draws camera-relative, four-sided bars and shaded cuboids. The pass tests terrain depth and writes only color, so smoke covers neither the depth buffer nor objects behind solid terrain. The camera-relative origin preserves precision far from spawn. Each client has a maximum of 160 transient events and 1,350 prisms per world pass. Fresh attack telegraphs draw first under load.
-5. Traveling shots draw from their own tracked entity transforms in a separate entity pass. A synced profile and the base engine’s attached bit distinguish an airborne bolt from a planted Telesto mine. No world-effect packets stream a projectile’s position every tick. The profile saves in the entity NBT so loading a chunk restores its look.
+1. **Authoritative Server Triggers**: The server finishes ray clipping, spawns or detonates a projectile, triggers an Exotic/perk AoE (`ServerBallisticsEngine#triggerAoE`), validates a teleport, or enters an attack phase. Visuals reflect accepted gameplay state and never raycast for damage.
+2. **Compact Spatial & Named-Emitter Payloads**: Spatial cues (`destiny2mc:voxel_cue` and `destiny2mc:fx_emitter_spawn`) transmit dimension, effect definition/kind, `EffectProfile` 3-tone ramp, origin, relative float endpoint delta (preserving sub-block accuracy near the world border, capped at 512 blocks), radius/parameters, and deterministic seed to players within 96–128 blocks of the closest point along the segment.
+3. **Side-Isolated Client Dispatch & Beam Coalescing**: Payloads enqueue onto the client main thread via `FxClientBridge` (zero client class references in common bytecode). Rapid-fire elemental beams (`Kuva Nukor`, `Ignis`, Trace Rifles) coalesce into `NamedEmitter` instances (`destiny2mc:continuous_beam`) that smoothly pursue barrel and impact endpoints across render frames without choppy per-tick resets.
+4. **Dual-Pass `PARTICLES_TARGET` Rendering**: During `RenderLevelStageEvent.Stage.AFTER_PARTICLES` (and `RenderHandEvent` for 1P muzzle flashes), `FxRenderTypes.Batcher` renders crisp `GL_NEAREST` pixel-art sprites and camera-crossed ribbons in two passes—`TRANSLUCENT_TRANSPARENCY` shaded body (`shade -> color`) plus `ADDITIVE_TRANSPARENCY` emissive core (`core -> color`)—using `DefaultVertexFormat.PARTICLE` + `GameRenderer::getParticleShader` + `0xF000F0` fullbright lightmaps with `LEQUAL_DEPTH_TEST` and `COLOR_WRITE` for Vanilla, Sodium, and Iris compatibility.
+5. **In-Flight Projectiles (`BoltMesh`)**: Replicated projectiles (`FrontierProjectile`, Telesto mines, Outbreak nanites, Scorch rockets, Shock grenades, Hive Soulfire bolts, Vex Slap bolts, Void Axiom bolts) draw animated pixel-art orb/shard billboards, orbiting elemental prongs, and camera-crossed plasma tail ribbons directly from their entity transforms.
 
-## Profiles and timing
+## Profiles and palettes
 
 | Profile | Appearance |
 |---|---|
-| `nanite` | A dark red core orbited by three red micro-cubes on Outbreak’s seeking nanites |
-| `kinetic` | Alternating gunmetal, grey and silver marks on a narrow tracer |
-| `solar` | A hot core inside an amber shell, with orange pulse bands |
-| `arc` | A blue-white beam wrapped in an irregular electrical filament |
-| `void` | Violet pulse bands and three rotating prongs on physical bolts |
-| `stasis` | Cold blue beam, squared ice bands and independently spaced bright chips |
-| `strand` | A green filament winding around the core |
-| `taken` | An ink-dark shell around a pale center; square ground warnings |
-| `soulfire` | Green bone-light, floating chips and a low poison haze |
-| `resonance` | Broad amber bands, three-pronged bolts and triangular telegraphs |
-| `ether` | Ice-blue electricity mixed with darker, rising smoke blocks on a blink |
-| `dark_ether` | A winding mauve filament and hexagonal field boundaries |
-
-When a weapon program supplies an unknown profile, its ordinary elemental palette is used. Legacy kinetic rays live for 5 ticks and energy rays for 7. Impact splinters disperse for 13 ticks. Fallen Captains emit a 17-tick departure and arrival only after a successful blink. Wizard cloud geometry follows the 120-tick spell. Short-lived attack rings are refreshed by their ability’s existing wind-up ticks. Scorn, Taken, Dread and Hive attacks select their faction appearance from their actual owner. Cabal keeps the weapon’s elemental appearance.
-
-## Authoring a new firing mode
-
-Use the base gameplay API once per completed ray:
-
-```java
-WeaponVisuals.trace(level, actualStart, clippedImpact, profile, element);
-```
-
-For an already spawned `FrontierProjectile`, call `WeaponVisuals.projectile(bolt, profile)`. A projectile with no custom selection inherits its owner’s faction or its element. Core gameplay imports these two neutral hooks from `com.jax.destiny2mc.ageless`. All the drawing code, overlay mixins and the visual payload live exclusively in the optional edition under `com.jax.destiny2mc.ageless.fx`.
-
-Inside this edition, an additional world event can use `VoxelEffects.emit`. Supply one of `TRACE`, `BURST`, `RING`, `BLINK_OUT`, `BLINK_IN` or `CLOUD`. Both endpoints must be world coordinates. For a stationary effect supply the same point twice. The ring radius is in blocks. Add behavior-specific hooks where a server action has already succeeded so decorative effects never fire during a rejected attempt. Friendly fire, line of sight, damage, magazine changes and cooldowns belong to the gameplay code.
-
-To introduce a new palette, append its enum value in `EffectProfile.java`, choose a shape in `EffectShapes.java` and update this table. Enum wire ordinals are shared by both ends. Preserve their order when adding profiles. The custom build’s authoritative tests and screenshots are in the FX fixture directory.
-
-
-## Build
-
-Use the Gradle wrapper or build.py in this release folder. Its sources and mixin declarations include the visual implementation.
+| `kinetic` | Supersonic dashed vapor ribbon, crisp 4-frame muzzle star, and directional impact sparks |
+| `solar` | Amber-gold plasma core, billowing pixel fireball flipbooks, rising smoke plumes, and solar shockwaves |
+| `arc` | Cyan-white jagged lightning ribbon filaments, crackling arc sparks, and shockwave rings |
+| `void` | Violet singularity implosion pull, rotating 2-arm rift vortex sprites, and graviton rings |
+| `stasis` | Cobalt-ice beams and faceted crystalline `flipbook_shard` shatter splinters |
+| `strand` | Emerald double-helix braided weave ribbons and suspended thread motes |
+| `taken` | Obsidian-charcoal core paired with pale blight-white corona rifts |
+| `soulfire` | Hive necrotic jade flames, drifting miasma smoke clouds, and chitin/rune splinters |
+| `resonance` | Pyramid amber-bronze beams, hex/tri-segmented telegraph rings, and geometric splinters |
+| `ether` / `dark_ether` | Eliksni ether-cyan and Scorn corrupted violet-ether arcs and warp columns |
+| `nanite` | Crimson-black SIVA core orbited by rotating red diamond `flipbook_shard` swarms |
+| `viral` / `corrosive` / `radiation` / `magnetic` / `blast` / `gas` | Dedicated Warframe combined-elemental 3-tone ramps |

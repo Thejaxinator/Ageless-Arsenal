@@ -47,11 +47,42 @@ public final class TennoBallistics {
         if(now<t.ready)return;
         if(action==2&&!spec.alternate())return;
         var stats=TennoGunStats.of(p,stack);
-        if(action==2&&spec.family==Family.CEDO){
+        if(action==2&&"phantasma_prime".equals(spec.id())&&com.jax.destiny2mc.progression.GearProgressionEngine.isRank20Awakened(p,stack)){
             if(now<t.nextDisc)return;
-            t.nextDisc=now+stats.shotTicks(36); t.ready=stats.nextShot(now,t.ready,5);
+            t.nextDisc=now+28;
+            Vec3 eye=p.getEyePosition();Vec3 look=p.getLookAngle().normalize();
+            for(int k=0;k<5;k++){
+                Vec3 dir=look.add((p.getRandom().nextDouble()-0.5)*0.32,0.18+k*0.04,(p.getRandom().nextDouble()-0.5)*0.32).normalize();
+                com.jax.destiny2mc.frontier.FrontierProjectile.launch(p.serverLevel(),p,eye,dir,0.82f,8.5f,1,8,2.4f);
+            }
+            sound(p,spec,true);
+            return;
+        }
+        if(action==2&&spec.family==Family.CEDO){
+            // Cedo Glaive: strict 50-tick (2.5s) cooldown, consumes ZERO ammo!
+            if(now<t.nextDisc)return;
+            t.nextDisc=now+stats.shotTicks(50);
+            t.ready=stats.nextShot(now,t.ready,4);
             TennoFlights.launch(p,stack,stats,TennoFlights.Type.GLAIVE);
-            sound(p,spec,true);return;
+            sound(p,spec,true);
+            return;
+        }
+        if(action==2&&spec.family==Family.BUBONICO){
+            // Bubonico Viral Salvo: full-auto while held (5-tick cadence), consumes 9 battery rounds upfront!
+            int curMag=TennoGunItem.loaded(stack,stats);
+            if(!p.isCreative() && curMag<9)return;
+            if(!p.isCreative()){
+                final int nextMag=Math.max(0,curMag-9);
+                com.jax.destiny2mc.cleanroom.component.GunStateAccess.updateHeld(
+                        p,stack,prev->prev.withShotRecorded(nextMag,false,prev.heat(),false,now));
+                GunDataHelper.setInt(stack,"wf_mag",nextMag);
+            }
+            t.ready=stats.nextShot(now,t.ready,5);
+            for(int b=0;b<3;b++){
+                TennoFlights.launch(p,stack,stats,TennoFlights.Type.VIRAL);
+            }
+            sound(p,spec,true);
+            return;
         }
         int minimum=action==2?3:1;
         if(TennoGunItem.loaded(stack,stats)<minimum){startReload(p,stack,spec,now);return;}
@@ -76,7 +107,11 @@ public final class TennoBallistics {
         GunDataHelper.setInt(stack,"wf_sequence",sequence);
         boolean gale=spec.family==Family.PERIGALE&&GunDataHelper.getLong(stack,"wf_gale")>now;
         boolean hipSaver=spec.family==Family.AX&&!t.ads&&Math.floorMod(sequence,4)!=1;
-        if(!gale&&!hipSaver)GunDataHelper.setInt(stack,"wf_mag",mag-spend);
+        if(!gale&&!hipSaver){
+            final int nextM = Math.max(0, mag - spend);
+            com.jax.destiny2mc.cleanroom.component.GunStateAccess.updateHeld(p, stack, prev -> prev.withShotRecorded(nextM, nextM > 0, prev.heat(), false, now));
+            GunDataHelper.setInt(stack,"wf_mag",nextM);
+        }
         if(spec.family==Family.BUBONICO)GunDataHelper.setLong(stack,"wf_charge_at",now+stats.rechargeTicks(TennoGunItem.magazine(stack)==0?2:30));
         t.remaining--;t.nextRound=stats.nextShot(now,t.nextRound,t.salvo?3:2);t.lastShot=now;
         // Emit both tracers from their own muzzles even when the last cycle contains only one bullet.

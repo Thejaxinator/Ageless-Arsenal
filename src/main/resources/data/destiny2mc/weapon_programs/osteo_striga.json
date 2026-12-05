@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "trigger": "automatic",
+  "delivery": "projectile",
+  "flight": "seeker",
+  "speed": 1.95,
+  "fx": "strand",
+  "cooldown": 2
+}

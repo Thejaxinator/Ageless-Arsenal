@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "projectile",
+  "flight": "lob",
+  "speed": 1.65,
+  "radius": 3.2,
+  "fx": "strand",
+  "cooldown": 16
+}

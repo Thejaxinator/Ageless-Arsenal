@@ -122,12 +122,12 @@ public final class GunsmithLayout {
                 c.text(x + 9, y + 25, s.sockets.length == 6 ? s.sockets[slot] : "--", TEXT, .8f);
             }
             c.wrap(248, 356, s.description, 72, TEXT);
-            c.text(248, 391, "Reshape cost: 1 Ether Alloy + 2 Copper Ingots  /  Creative: free", MUTED, .78f);
-            button(c, 631, 411, 141, s.canApply ? "APPLY PERK" : "NO CHANGE", s.canApply);
+            c.text(248, 391, "Slots 1-4: Pin for Polarization | Slots 5-6: Calibrate (500G + 2 MC)", MUTED, .75f);
+            button(c, 631, 411, 141, s.socket < 4 ? "PIN / UNPIN" : (s.canApply ? "CALIBRATE" : "NO CHANGE"), s.socket < 4 || s.canApply);
         }
 
         if (!s.status.isEmpty()) c.text(246, 429, s.status, 0xff8fd0ff, .82f);
-        c.text(26, 429, "[ESC] Close    [TAB] Switch Franchise", MUTED, .82f);
+        c.text(26, 429, "[TAB] Franchise  [P] Polarize  [K] Awaken/Catalyst  [Shift+X] Dismantle", MUTED, .76f);
     }
 
     private static void button(UiCanvas c, int x, int y, int w, String label, boolean enabled) {

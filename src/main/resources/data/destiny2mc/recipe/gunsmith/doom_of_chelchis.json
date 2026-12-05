@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:gunsmith",
+  "result": "destiny2mc:doom_of_chelchis",
+  "costs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 10
+    },
+    {
+      "item": "destiny2mc:foundry_calibration_data",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:inversion_knot",
+      "count": 6
+    }
+  ]
+}

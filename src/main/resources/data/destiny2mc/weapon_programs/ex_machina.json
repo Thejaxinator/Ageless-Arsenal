@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "ray",
+  "fx": "solar",
+  "cooldown": 16,
+  "pierce": 2,
+  "on_hit": "swarm"
+}

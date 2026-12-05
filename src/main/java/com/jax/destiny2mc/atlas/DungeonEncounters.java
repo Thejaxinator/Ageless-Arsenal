@@ -39,7 +39,7 @@ public final class DungeonEncounters {
    tell(p,"The arena center is obstructed. Clear the center before activating this altar.");return false;
   }
   int count=l.getEntitiesOfClass(Player.class,new AABB(center).inflate(32),v->!v.isSpectator()).size();
-  double total=boss.getMaxHealth()*(1+Math.min(3,Math.max(0,count-1))*.45);
+  double total=boss.getMaxHealth()*(1+Math.min(3,Math.max(0,count-1))*.30);
   boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.min(1024,total));boss.setHealth(boss.getMaxHealth());
   boss.getPersistentData().putFloat("frontier_damage_scale",(float)(total/boss.getMaxHealth()));
   boss.getPersistentData().putBoolean("frontier_encounter",true);boss.setPersistenceRequired();
@@ -93,8 +93,8 @@ public final class DungeonEncounters {
   if(players.isEmpty()){
    b.setTarget(null);b.setAggressive(false);b.getNavigation().stop();b.setDeltaMovement(0,b.unit.flying()?0:b.getDeltaMovement().y,0);
    int idle=d.getInt("Idle")+1;d.putInt("Idle",idle);
-   if(idle==200){cleanup(b);d.putBoolean("Started",false);d.putInt("Phase",PREPARE);b.setHealth(b.getMaxHealth());b.teleportTo(center(b).getX()+.5,center(b).getY()+(b.unit.flying()?2.2:.05),center(b).getZ()+.5);}
-   b.encounterTitle(idle>=200?"RESET - approach to begin":"WAITING FOR GUARDIANS");return;
+   if(idle==900){cleanup(b);d.putBoolean("Started",false);d.putInt("Phase",PREPARE);b.setHealth(b.getMaxHealth());b.teleportTo(center(b).getX()+.5,center(b).getY()+(b.unit.flying()?2.2:.05),center(b).getZ()+.5);}
+   b.encounterTitle(idle>=900?"RESET - approach to begin":"WAITING FOR GUARDIANS");return;
   }
   d.putInt("Idle",0);Player target=players.stream().min(Comparator.comparingDouble(b::distanceToSqr)).orElseThrow();b.setTarget(target);b.setAggressive(true);
   if(!d.getBoolean("Started"))setup(b);
@@ -182,5 +182,5 @@ public final class DungeonEncounters {
   if(role.equals("rich")&&phase(b)==PREPARE)for(int j=0;j<2;j++)node(b,mob.position().add(j==0?-.4:.4,.6,0),3,i*2+j,"Cursed engram");
   if(role.equals("conduit")&&phase(b)==PREPARE)for(Player p:players(b)){p.getPersistentData().putUUID("AtlasArcOwner",b.getUUID());p.getPersistentData().putLong("AtlasArcUntil",l.getGameTime()+600);tell(p,"ARCTRICIAN - 30 seconds. Shoot terminal 1 then 2 on all four circuits.");}
  }
- public static void complete(FrontierMob b){if(!isDungeon(b)||!(b.level() instanceof ServerLevel l))return;cleanup(b);CompoundTag d=data(b);if(d.contains("Altar"))DungeonMemory.get(l).complete(BlockPos.of(d.getLong("Altar")),l.getGameTime());announce(b,"Dungeon complete. Three Conquest Tokens and an Exotic Engram earned. Altar recharges in 5 minutes.");}
+ public static void complete(FrontierMob b){if(!isDungeon(b)||!(b.level() instanceof ServerLevel l))return;cleanup(b);CompoundTag d=data(b);if(d.contains("Altar"))DungeonMemory.get(l).complete(BlockPos.of(d.getLong("Altar")),l.getGameTime());for(Player p:players(b)){if(p instanceof ServerPlayer sp){com.jax.destiny2mc.progression.PlayerWallet.addGlimmer(sp,1200);com.jax.destiny2mc.progression.PlayerWallet.addEnhancementCores(sp,2);sp.addItem(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(com.jax.destiny2mc.binder.BinderContent.MOTE),8));sp.addItem(com.jax.destiny2mc.progression.ExoticRitualAndLoadoutEngine.createVolatileExoticEngram());}}announce(b,"Dungeon complete! Earned 8 Motes of Light, 2 Enhancement Cores & a Volatile Exotic Engram. Altar recharges in 5 minutes.");}
 }

@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "destiny2mc:hive_darkblade_pit",
+      "weight": 1
+    },
+    {
+      "structure": "destiny2mc:hive_scarlet_spire",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 21,
+    "separation": 9,
+    "salt": 520193993
+  }
+}

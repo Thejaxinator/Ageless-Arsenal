@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "ray",
+  "fx": "void",
+  "cooldown": 15,
+  "count": 8,
+  "pattern": "cone",
+  "angle": 3.3,
+  "on_hit": "swarm"
+}

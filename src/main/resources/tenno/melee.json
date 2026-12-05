@@ -76,5 +76,70 @@
     "technique": "crosscut",
     "trait": "Mountain’s Edge",
     "description": "Land two consecutive charged cuts on one target to add 2 HP to the second. Heavy strikes spend the combo."
+  },
+  {
+    "id": "skana",
+    "name": "Skana",
+    "family": "Sword",
+    "damage": 5.8,
+    "attackSpeed": 1.75,
+    "reach": 3.05,
+    "guardAngle": 55,
+    "durability": 420,
+    "technique": "reap",
+    "trait": "Void Edge",
+    "description": "Balanced Tenno slash sword. Quick-melee sweeps have a 25% intrinsic chance to generate Void Traces."
+  },
+  {
+    "id": "mk1_bo",
+    "name": "MK1-Bo",
+    "family": "Staff",
+    "damage": 5.6,
+    "attackSpeed": 1.65,
+    "reach": 3.85,
+    "guardAngle": 80,
+    "durability": 450,
+    "technique": "resonance",
+    "trait": "Concussive Sweep",
+    "description": "Wide radial Tenno staff sweeps deliver high concussive Impact stagger and crowd knockback."
+  },
+  {
+    "id": "stropha",
+    "name": "Stropha",
+    "family": "Gunblade",
+    "damage": 7.2,
+    "attackSpeed": 1.65,
+    "reach": 3.25,
+    "guardAngle": 65,
+    "durability": 680,
+    "technique": "ignition",
+    "trait": "Plasmic Shockwave",
+    "description": "Corpus gunblade weaving close-quarters slashes with wide short-range plasmic shockwave blasts."
+  },
+  {
+    "id": "plague_kripath",
+    "name": "Plague-Kripath",
+    "family": "SIVA Infested Zaw",
+    "damage": 7.6,
+    "attackSpeed": 1.8,
+    "reach": 3.65,
+    "guardAngle": 70,
+    "durability": 720,
+    "technique": "reap",
+    "trait": "Nanite Contagion",
+    "description": "SIVA-spliced Infested Zaw. Slide and crouch strikes launch an infested Viral nanite wave."
+  },
+  {
+    "id": "xoris",
+    "name": "Xoris",
+    "family": "Exotic Glaive",
+    "damage": 8.0,
+    "attackSpeed": 1.7,
+    "reach": 3.5,
+    "guardAngle": 70,
+    "durability": 900,
+    "technique": "resonance",
+    "trait": "Volatile Discharge",
+    "description": "Infinite melee combo duration. At Rank 20, crouch heavy detonation unleashes a 10m shield-stripping blast."
   }
 ]

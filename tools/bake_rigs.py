@@ -4,10 +4,16 @@ Geometry slots are stable renderer binding IDs. Some Eliksni use a logical unit 
 different from their geometry slot. Never derive the slot from a display name.
 """
 from pathlib import Path
-import argparse,json
+import argparse, json, runpy
 from build_rigs import build_geometry
 
 def bake(project, output):
+    sp = project / 'tools/generate_particle_sprites.py'
+    if sp.is_file():
+        runpy.run_path(str(sp))
+    ic = project / 'tools/generate_mod_icon.py'
+    if ic.is_file():
+        runpy.run_path(str(ic), run_name="__main__")
     seen = set()
     for path in sorted((project / "models/rigs").glob("*.json")):
         rig = json.loads(path.read_text(encoding="utf-8"))

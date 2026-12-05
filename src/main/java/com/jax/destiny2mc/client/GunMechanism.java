@@ -36,6 +36,17 @@ public final class GunMechanism {
         }
     }
     public static float progress(ItemStack stack,WeaponSpec spec,long now,float partial) {
+        var player=Minecraft.getInstance().player;
+        if(player!=null && player.getMainHandItem()==stack){
+            float cr=com.jax.destiny2mc.cleanroom.client.CleanroomClientController.reloadNormalized(
+                    com.jax.destiny2mc.cleanroom.state.CleanroomClock.nowMillis());
+            if(cr>0f)return cr;
+        }
+        var gs=stack.get(com.jax.destiny2mc.cleanroom.component.CleanroomRegistries.GUN_STATE.get());
+        if(gs!=null && gs.reloadEndGameTick()>now){
+            int dur=Math.max(1,gs.reloadDurationTicks()>0?gs.reloadDurationTicks():spec.reloadTicks);
+            return Mth.clamp(1-((float)(gs.reloadEndGameTick()-now)-partial)/dur,0,1);
+        }
         long end=GunDataHelper.getLong(stack,"d2_rel_end");
         if(end<=now)return 0;
         int duration=Math.max(1,GunDataHelper.getInt(stack,"d2_rel_dur",spec.reloadTicks));
@@ -64,7 +75,7 @@ public final class GunMechanism {
     static MechanismPose localPose(WeaponSpec spec,float reload,float partial){
         var mc=Minecraft.getInstance();
         float impulse=Mth.clamp((ClientWeaponState.muzzleFlashTicks-partial)/2f,0,1);
-        float charge=FrontierWeaponInput.duration>0?Mth.clamp((float)FrontierWeaponInput.charge/FrontierWeaponInput.duration,0,1):0;
+        float charge=Math.max(com.jax.destiny2mc.cleanroom.client.CleanroomClientController.chargeRatio(), FrontierWeaponInput.duration>0?Mth.clamp((float)FrontierWeaponInput.charge/FrontierWeaponInput.duration,0,1):0);
         float stroke=Math.max(impulse,Math.min(1,ClientWeaponState.getSmoothRecoil(partial)*.50f));
         float cooldown=Mth.clamp((ClientWeaponState.fireCooldown-partial)/Math.max(1f,spec.fireDelayTicks),0,1);
         if(SightFit.ACTION[spec.index]==Action.SPIN){

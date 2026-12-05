@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "M M",
+    "MAM",
+    "MMM"
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:copper_ingot"
+    },
+    "A": {
+      "item": "destiny2mc:fieldron_cell"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:coolant_jacket",
+    "count": 1
+  }
+}

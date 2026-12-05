@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:tenno_foundry",
+  "result": "destiny2mc:amprex",
+  "materials": [
+    {
+      "item": "minecraft:gold_ingot",
+      "count": 6
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
+      "count": 6
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 6
+    }
+  ]
+}

@@ -24,7 +24,7 @@ public final class GuardianJumpInput {
         if(previous!=p){previous=p;held=down;sent=false;return;}
         if(p!=null && down!=held){
             if(!down&&sent){PacketDistributor.sendToServer(new JumpIntent(false,(byte)0,(byte)0));sent=false;}
-            else if(down && !p.onGround() && !p.getAbilities().flying && BinderClientState.snapshot().passive().stream().anyMatch(PassiveAbilities::movement)){
+            else if(down && !p.onGround() && !p.getAbilities().flying && !com.jax.destiny2mc.tenno.parkour.client.ClientParkour.willHandleMidAirJump(p) && BinderClientState.snapshot().passive().stream().anyMatch(PassiveAbilities::movement)){
                 byte f=(byte)((mc.options.keyUp.isDown()?1:0)-(mc.options.keyDown.isDown()?1:0));
                 byte l=(byte)((mc.options.keyLeft.isDown()?1:0)-(mc.options.keyRight.isDown()?1:0));
                 PacketDistributor.sendToServer(new JumpIntent(true,f,l));sent=true;

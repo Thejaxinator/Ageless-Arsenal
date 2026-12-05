@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "trigger": "release",
+  "charge_ticks": 12,
+  "cooldown": 14,
+  "delivery": "projectile",
+  "flight": "frost",
+  "speed": 3.2,
+  "fx": "stasis"
+}

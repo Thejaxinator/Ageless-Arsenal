@@ -5,6 +5,7 @@ import com.jax.destiny2mc.ageless.fx.VoxelCue;
 import com.jax.destiny2mc.ageless.fx.VoxelEffects;
 import com.jax.destiny2mc.binder.FactionEnemies;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
+import com.jax.destiny2mc.world.FactionBiomes;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -29,17 +30,23 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Coordinates squad-based natural spawning (1 leader + 2-5 smaller units) and
- * staggered faction-themed materialization animations across all 7 factions.
+ * Coordinates rare squad-based natural spawning (1 leader + 1-2 smaller escorts) and
+ * staggered faction-themed materialization animations across all 7 squad factions.
+ *
+ * Rebalanced so full squad transmats are rare events (18% in faction home biomes, 10%
+ * outside, never on structure garrisons) and strictly capped by local enemy density.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class FactionSquads {
     public static final String SQUAD_LEADER_TAG = "AgelessSquadLeader";
     public static final String SQUAD_MEMBER_TAG = "AgelessSquadMember";
-    public static final int MIN_MINIONS = 2;
-    public static final int MAX_MINIONS = 5;
-    private static final int STAGGER_TICKS = 4;
-    private static final int MAX_PENDING = 256;
+    public static final int MIN_MINIONS = 1;
+    public static final int MAX_MINIONS = 2;
+    public static final float HOME_BIOME_SQUAD_CHANCE = 0.18f;
+    public static final float OUTLAND_SQUAD_CHANCE = 0.10f;
+    public static final int MAX_NEARBY_FOR_SQUAD = 5;
+    private static final int STAGGER_TICKS = 5;
+    private static final int MAX_PENDING = 96;
 
     public record SquadRoster(
         String faction,
@@ -188,8 +195,8 @@ public final class FactionSquads {
     public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
         Mob mob = event.getEntity();
         if (!(mob.level() instanceof ServerLevel level)) return;
-        MobSpawnType spawnType = event.getSpawnType();
-        if (spawnType != MobSpawnType.NATURAL && spawnType != MobSpawnType.STRUCTURE) return;
+        // Only natural wild spawns can trigger squad drop-ins; structure garrisons stay exact.
+        if (event.getSpawnType() != MobSpawnType.NATURAL) return;
         if (!FactionEnemies.isEnemy(mob) || FactionEnemies.isBoss(mob)) return;
         if (mob.getPersistentData().getBoolean(SQUAD_MEMBER_TAG)
             || mob.getPersistentData().getBoolean(SQUAD_LEADER_TAG)) return;
@@ -199,21 +206,41 @@ public final class FactionSquads {
         SquadRoster roster = rosterFor(key.getPath());
         if (roster == null) return;
 
+        BlockPos anchor = mob.blockPosition();
+        int nearbyEnemies = level.getEntitiesOfClass(
+            Mob.class,
+            mob.getBoundingBox().inflate(42.0, 20.0, 42.0),
+            FactionEnemies::isEnemy
+        ).size();
+        if (nearbyEnemies >= MAX_NEARBY_FOR_SQUAD) {
+            mob.getPersistentData().putBoolean(SQUAD_MEMBER_TAG, true);
+            return;
+        }
+
         RandomSource random = mob.getRandom();
+        var biome = level.getBiome(anchor);
+        boolean inFactionBiome = biome.is(FactionBiomes.FALLEN_TIMBERLAND)
+            || biome.is(FactionBiomes.HIVE_CRAGS)
+            || biome.is(FactionBiomes.VEX_EXPANSE)
+            || biome.is(FactionBiomes.CABAL_BARRENS);
+        float squadChance = inFactionBiome ? HOME_BIOME_SQUAD_CHANCE : OUTLAND_SQUAD_CHANCE;
+
+        // Most spawns remain solo scouts; only rare rolls warp in an escort squad.
+        if (random.nextFloat() >= squadChance) {
+            mob.getPersistentData().putBoolean(SQUAD_MEMBER_TAG, true);
+            return;
+        }
+
         boolean spawnedAsLeader = roster.isLeader(key.getPath());
         mob.getPersistentData().putBoolean(spawnedAsLeader ? SQUAD_LEADER_TAG : SQUAD_MEMBER_TAG, true);
         applyMaterializePose(mob, spawnedAsLeader ? 16 : 12);
         playSpawnAnimation(level, mob.position(), roster, spawnedAsLeader);
 
-        // Always form 1 leader + 2-5 smaller units total.
         int minionCount = MIN_MINIONS + random.nextInt(MAX_MINIONS - MIN_MINIONS + 1);
-        BlockPos anchor = mob.blockPosition();
         float yaw = mob.getYRot();
         int step = 1;
 
         if (!spawnedAsLeader) {
-            // If a structure override spawned a minion first, warp in its leader immediately next,
-            // then remaining smaller units so the squad has 1 leader + 2-5 smaller units.
             enqueue(new PendingMember(level, anchor, roster, roster.pickLeader(random), true, yaw, step * STAGGER_TICKS));
             step++;
             minionCount = Math.max(1, minionCount - 1);
@@ -267,19 +294,11 @@ public final class FactionSquads {
         }
     }
 
-    /**
-     * Brief materialize settle so units animate in cleanly rather than snapping immediately.
-     * Uses short timed effects (never permanent NoAI) so chunk unloads cannot freeze mobs.
-     */
     private static void applyMaterializePose(Mob mob, int ticks) {
         mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 4, false, false, false));
         mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, ticks, 2, false, false, false));
     }
 
-    /**
-     * Emits faction-themed voxel spawn animations (transmat beam or warp burst, ground ring,
-     * arrival column, and faction arrival audio) via the mod's native VoxelEffects pipeline.
-     */
     public static void playSpawnAnimation(ServerLevel level, Vec3 pos, SquadRoster roster, boolean leader) {
         EffectProfile profile = roster.fx();
         Vec3 center = pos.add(0.0, 0.2, 0.0);

@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:tenno_foundry",
+  "result": "destiny2mc:dera",
+  "materials": [
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 8
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
+      "count": 4
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 4
+    }
+  ]
+}

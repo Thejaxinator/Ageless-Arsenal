@@ -1,11 +1,6 @@
 {
   "type": "minecraft:jigsaw",
-  "biomes": [
-    "minecraft:badlands",
-    "minecraft:wooded_badlands",
-    "minecraft:desert",
-    "minecraft:savanna"
-  ],
+  "biomes": "#destiny2mc:has_hive_citadel",
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin",
   "start_pool": "destiny2mc:dungeons/heresy_pit",

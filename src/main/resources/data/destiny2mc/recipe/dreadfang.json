@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " K ",
+    " K ",
+    " D "
+  ],
+  "key": {
+    "K": {
+      "item": "destiny2mc:inversion_knot"
+    },
+    "D": {
+      "item": "minecraft:diamond"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:dreadfang",
+    "count": 1
+  }
+}

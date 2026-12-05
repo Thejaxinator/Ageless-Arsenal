@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "destiny2mc:scorch_ether_core"
+    }
+  ],
+  "result": {
+    "id": "destiny2mc:ether_induction_coil",
+    "count": 1
+  }
+}

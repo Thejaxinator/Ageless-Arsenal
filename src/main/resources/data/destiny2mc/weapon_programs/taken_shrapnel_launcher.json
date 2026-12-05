@@ -6,7 +6,7 @@
   "cooldown": 12,
   "count": 5,
   "pattern": "fan",
-  "angle": 6,
+  "angle": 5.5,
   "flight": "bolt",
-  "speed": 1.4
+  "speed": 2.45
 }

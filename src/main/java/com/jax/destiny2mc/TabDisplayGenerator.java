@@ -22,11 +22,6 @@ implements CreativeModeTab.DisplayItemsGenerator {
         output.accept((ItemLike)ModRegistries.VANGUARD_COMMUNICATOR.get());
         output.accept((ItemLike)ModRegistries.SPECIAL_AMMO.get());
         output.accept((ItemLike)ModRegistries.EXOTIC_ENGRAM.get());
-        output.accept((ItemLike)ModRegistries.PLUNDERED_ETHER_ALLOY.get());
-        output.accept((ItemLike)ModRegistries.SCORCH_ETHER_CORE.get());
-        output.accept((ItemLike)ModRegistries.ECLIPSE_MONOLITH_CIPHER.get());
-        output.accept((ItemLike)ModRegistries.HIVE_CHITIN_FRAGMENT.get());
-        output.accept((ItemLike)ModRegistries.VEX_RADIOLARIAN_CORE.get());
         output.accept((ItemLike)ModRegistries.GUNSMITH_FUI_ITEM.get());
         output.accept((ItemLike)ModRegistries.GUNSMITH_MC_ITEM.get());
         output.accept((ItemLike)ModRegistries.COSMODROME_CHEST_ITEM.get());

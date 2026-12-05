@@ -2,13 +2,17 @@
   "structures": [
     {
       "structure": "destiny2mc:fallen_outpost",
-      "weight": 1
+      "weight": 3
+    },
+    {
+      "structure": "destiny2mc:cosmodrome_remnant",
+      "weight": 2
     }
   ],
   "placement": {
     "type": "minecraft:random_spread",
-    "spacing": 18,
-    "separation": 8,
+    "spacing": 15,
+    "separation": 6,
     "salt": 410928371
   }
 }

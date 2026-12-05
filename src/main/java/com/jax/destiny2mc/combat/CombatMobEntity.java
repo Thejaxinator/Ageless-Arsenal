@@ -1,5 +1,6 @@
 package com.jax.destiny2mc.combat;
 
+import com.jax.destiny2mc.binder.FactionEnemies;
 import com.jax.destiny2mc.entity.*;
 
 import net.minecraft.core.BlockPos;
@@ -12,7 +13,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
@@ -66,8 +66,8 @@ public class CombatMobEntity extends FallenMobEntity {
         double distance=distanceTo(target);
         boolean sight=hasLineOfSight(target);
         if(special<=0) {
-            if(knight()&&getHealth()<getMaxHealth()*.72f) {start(SHIELD);special=240;return;}
-            if(unitKind==33&&getHealth()<getMaxHealth()*.68f) {start(STASIS);special=260;return;}
+            if(knight()&&getHealth()<getMaxHealth()*.65f) {start(SHIELD);special=280;return;}
+            if(unitKind==33&&getHealth()<getMaxHealth()*.60f) {start(STASIS);special=300;return;}
             if((captain()||unitKind==35||unitKind==45)&&sight&&distance<22) {start(BLINK);special=captain()?150:130;return;}
             if(unitKind==25&&sight&&distance<20) {start(CLOUD);special=180;return;}
             if(wyvern()&&onGround()&&sight&&distance>3&&distance<15) {start(CROUCH);special=180;return;}
@@ -114,7 +114,6 @@ public class CombatMobEntity extends FallenMobEntity {
             getNavigation().stop();Vec3 away=position().subtract(target.position()).multiply(1,0,1).normalize().scale(.075);
             if(level.noCollision(this,getBoundingBox().move(away)))setDeltaMovement(away.x,getDeltaMovement().y,away.z);
         } else if(tickCount%24==0) {
-            // Short alternating strafe while keeping the upper body aimed.
             Vec3 f=target.position().subtract(position()).multiply(1,0,1).normalize();double sign=((tickCount/72+getId())%2==0)?1:-1;
             getNavigation().moveTo(getX()+f.z*2*sign,getY(),getZ()-f.x*2*sign,.65);
         }
@@ -156,7 +155,7 @@ public class CombatMobEntity extends FallenMobEntity {
             }
             case SHIELD,STASIS -> {
                 stop();
-                if(actionAge>10&&actionAge<duration(action)-10&&actionAge%10==0) {heal(action==SHIELD?2:1);particles(level,ParticleTypes.HAPPY_VILLAGER,4,.35,.6);}
+                if(actionAge>10&&actionAge<duration(action)-10&&actionAge%15==0) {heal(action==SHIELD?1.0f:0.6f);particles(level,ParticleTypes.HAPPY_VILLAGER,4,.35,.6);}
                 if(actionAge%4==0)particles(level,action==SHIELD?ParticleTypes.SOUL_FIRE_FLAME:ParticleTypes.FLAME,4,.55,.7);
             }
             case CLOUD -> {
@@ -218,7 +217,6 @@ public class CombatMobEntity extends FallenMobEntity {
         if(actionAge>=duration(action)) {
             if(action==CROUCH) {start(LEAP);return;}
             if(action==LEAP) {start(DIVE);return;}
-            // Timeout never deals dive damage in mid-air.
             if(action==DIVE) {start(LAND);return;}
             int delay=action==THRALL_SWIPE?THRALL_SWIPE_COOLDOWN:unitKind==33?36:unitKind==26?12:22;finish(delay);
         }
@@ -226,7 +224,6 @@ public class CombatMobEntity extends FallenMobEntity {
     private void strikeClaw(ServerLevel level,LivingEntity target) {
         DamageSource source=damageSources().mobAttack(this);
         if(actionAge==THRALL_LEFT_HIT_TICK) {
-            // A first hit landing during another attack's protection cannot earn a bypass.
             boolean fresh=target.invulnerableTime<=10;
             if(target.hurt(source,THRALL_CLAW_DAMAGE) && fresh && target.getLastDamageSource()==source) {
                 swipeVictim=target;
@@ -234,8 +231,6 @@ public class CombatMobEntity extends FallenMobEntity {
             }
             return;
         }
-        // Revalidate range/LOS in the caller at each contact. Use a distinct damage type only
-        // while this very opening hit is still the victim's most recent accepted damage.
         if(target==swipeVictim && target.invulnerableTime>10 && target.getLastDamageSource()==openingClaw) {
             var holder=level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(THRALL_FOLLOW_THROUGH);
             source=new DamageSource(holder,this);
@@ -254,7 +249,6 @@ public class CombatMobEntity extends FallenMobEntity {
         Vec3 right=new Vec3(-forward.z,0,forward.x);
         double offset=wyvern()?(actionAge%2==0?-.7:.7):unitKind==26?0:.23;
         Vec3 muzzle=position().add(0,unitKind==45?2.8:getBbHeight()*(unitKind==26?.84:.72),0).add(forward.scale(.55)).add(right.scale(offset));
-        // Do not create a projectile on the far side of an adjacent wall.
         if(!level.noCollision(p,p.getBoundingBox().move(muzzle.subtract(p.position()))))muzzle=getEyePosition();
         p.setPos(muzzle.x,muzzle.y,muzzle.z);
         Vec3 aim=target.getEyePosition().add(0,-.2,0).subtract(muzzle);
@@ -279,9 +273,8 @@ public class CombatMobEntity extends FallenMobEntity {
     private void blast(ServerLevel level,Vec3 center,double radius,float damage,double knockback) {
         ring(level,center,radius,ParticleTypes.SOUL_FIRE_FLAME,40);
         for(LivingEntity victim:level.getEntitiesOfClass(LivingEntity.class,new AABB(center,center).inflate(radius))) {
-            if(victim==this||!victim.isAlive()||victim.isAlliedTo(this)||!(victim instanceof Player)&&victim!=getTarget())continue;
+            if(!FactionEnemies.canEnemyHarm(this,victim))continue;
             if(victim.position().distanceToSqr(center)>radius*radius||!hasLineOfSight(victim))continue;
-            if(victim instanceof Player player&&(player.isCreative()||player.isSpectator()))continue;
             victim.hurt(damageSources().mobAttack(this),damage);
             victim.knockback(knockback,center.x-victim.getX(),center.z-victim.getZ());
         }
@@ -296,23 +289,21 @@ public class CombatMobEntity extends FallenMobEntity {
         if(!level().isClientSide) {
             if(action==SHIELD&&actionAge>=10&&actionAge<=60&&source.getEntity()!=null) {
                 Vec3 toward=source.getEntity().position().subtract(position()).multiply(1,0,1).normalize();
-                if(toward.dot(getLookAngle().multiply(1,0,1).normalize())>.2) amount*=.12f;
+                if(toward.dot(getLookAngle().multiply(1,0,1).normalize())>.2) amount*=.22f;
             }
-            if(action==STASIS&&actionAge>8&&actionAge<47)amount*=.18f;
+            if(action==STASIS&&actionAge>8&&actionAge<47)amount*=.28f;
             if(unitKind==36&&source.getEntity()!=null) {
                 Vec3 d=source.getEntity().position().subtract(position());
                 double angle=Math.atan2(d.x,d.z)-tickCount*.045;
                 if(Math.abs(Math.sin(angle*1.5))<.43)amount*=.25f;
             }
             if(unitKind==31&&action==DARKNESS) {
-                // Sustained damage interrupts the charged Darkness attack; no unavoidable wipe.
                 chargeDamage+=amount;
-                if(chargeDamage>=28){start(STAGGER);special=120;}
+                if(chargeDamage>=22){start(STAGGER);special=120;}
                 amount*=1.5f;
             }
         }
         boolean result=super.hurt(source,amount);
-        // Shield-break feedback in the old base may replace its animation; restore active timeline.
         if(result&&action!=0&&isAlive())setAnim(action,Math.max(1,duration(action)-actionAge));
         if(!level().isClientSide&&!isAlive()&&unitKind==28&&!ghostSpawned&&level() instanceof ServerLevel server){ghostSpawned=true;CombatSupport.spawnLucentHiveGhost(server,this);}
         return result;

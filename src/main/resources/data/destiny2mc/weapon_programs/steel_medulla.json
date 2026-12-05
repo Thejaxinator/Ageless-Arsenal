@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "trigger": "automatic",
+  "delivery": "ray",
+  "fx": "void",
+  "cooldown": 9,
+  "burst": 4,
+  "interval": 2,
+  "last_mult": 1.35,
+  "on_hit": "swarm"
+}

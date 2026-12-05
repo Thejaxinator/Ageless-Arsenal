@@ -1,10 +1,8 @@
 {
   "type": "minecraft:jigsaw",
   "biomes": [
-    "minecraft:plains",
-    "minecraft:taiga",
-    "minecraft:snowy_plains",
-    "minecraft:snowy_taiga"
+    "destiny2mc:fallen_timberland",
+    "destiny2mc:hive_crags"
   ],
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin",

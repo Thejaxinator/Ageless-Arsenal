@@ -110,9 +110,9 @@ public enum WeaponMod {
         if (item.getItem() instanceof TennoMeleeItem) return Equipment.MELEE;
         if (!(item.getItem() instanceof TennoGunItem weapon)) return null;
         return switch (weapon.profile().family) {
-            case AX, GRAKATA, RIFLE, BURST, FLAME, PERIGALE, SOMA, TORID -> Equipment.RIFLE;
-            case CEDO, BUBONICO -> Equipment.SHOTGUN;
-            case TWINS, BRAKK, MICROWAVE, VESPER, CANTARE, AKSONDOL -> Equipment.PISTOL;
+            case AX, GRAKATA, RIFLE, BURST, FLAME, PERIGALE, SOMA, TORID, BOW, AMPREX -> Equipment.RIFLE;
+            case CEDO, BUBONICO, STRUN, PHANTASMA -> Equipment.SHOTGUN;
+            case TWINS, BRAKK, MICROWAVE, VESPER, CANTARE, AKSONDOL, KUNAI, EPITAPH -> Equipment.PISTOL;
         };
     }
 

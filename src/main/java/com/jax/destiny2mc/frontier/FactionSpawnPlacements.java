@@ -1,6 +1,7 @@
 package com.jax.destiny2mc.frontier;
 
 import com.jax.destiny2mc.ModRegistries;
+import com.jax.destiny2mc.binder.FactionEnemies;
 import com.jax.destiny2mc.world.FactionBiomes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,23 +18,27 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 
 /**
- * Registers natural spawn placements for Fallen, Hive, Vex, and Cabal entities.
- * Inside each faction's home biome (fallen_timberland, hive_crags, vex_expanse, cabal_barrens),
- * that faction's units spawn during both day and night. Outside home biomes, standard dark/underground
- * spawn rules remain in effect.
+ * Registers natural spawn placements across Ageless Arsenals factions with local enemy
+ * density caps and throttled daytime patrol rates so encounters stay tactical rather than
+ * overwhelming swarms.
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
 public final class FactionSpawnPlacements {
     public static final TagKey<Biome> HIVE_SURFACE_BIOMES = TagKey.create(
         Registries.BIOME, ResourceLocation.fromNamespaceAndPath("destiny2mc", "has_hive_surface"));
     private static final int SURFACE_Y_THRESHOLD = 56;
-    private static final int HIVE_SURFACE_RARITY = 8; // ~12.5% of valid dark surface checks in fields/forests
+    private static final int HIVE_SURFACE_RARITY = 12;
+    private static final int HOME_BIOME_SPAWN_RARITY = 3;
+    private static final int OUTLAND_SPAWN_RARITY = 3;
+    private static final int MAX_NEARBY_FACTION_ENEMIES = 6;
+    private static final double DENSITY_CHECK_RADIUS = 44.0;
 
     private static final String[] CABAL_IDS = {
         "cabal_legionary",
@@ -50,7 +55,6 @@ public final class FactionSpawnPlacements {
     @SubscribeEvent(priority = EventPriority.LOW)
     @SuppressWarnings("unchecked")
     public static void register(RegisterSpawnPlacementsEvent event) {
-        // Fallen (day + night in fallen_timberland; standard dark monster rules elsewhere)
         EntityType<Monster>[] fallen = new EntityType[] {
             (EntityType<Monster>) ModRegistries.FALLEN_CAPTAIN_RIFLE.get(),
             (EntityType<Monster>) ModRegistries.FALLEN_CAPTAIN_SCORCH.get(),
@@ -74,7 +78,6 @@ public final class FactionSpawnPlacements {
             );
         }
 
-        // Vex (day + night in vex_expanse; standard dark monster rules elsewhere)
         EntityType<Monster>[] vex = new EntityType[] {
             (EntityType<Monster>) ModRegistries.VEX_MINOTAUR.get(),
             (EntityType<Monster>) ModRegistries.VEX_HYDRA.get(),
@@ -93,7 +96,6 @@ public final class FactionSpawnPlacements {
             );
         }
 
-        // Hive (day + night in hive_crags; underground + rare dark surface in fields/forests elsewhere)
         EntityType<Monster>[] hive = new EntityType[] {
             (EntityType<Monster>) ModRegistries.HIVE_KNIGHT.get(),
             (EntityType<Monster>) ModRegistries.HIVE_WIZARD.get(),
@@ -113,7 +115,6 @@ public final class FactionSpawnPlacements {
             );
         }
 
-        // Cabal (day + night in cabal_barrens; standard dark monster rules elsewhere)
         for (String id : CABAL_IDS) {
             ResourceLocation rl = ResourceLocation.fromNamespaceAndPath("destiny2mc", id);
             if (!BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) {
@@ -130,6 +131,15 @@ public final class FactionSpawnPlacements {
         }
     }
 
+    private static boolean underLocalDensityCap(ServerLevelAccessor level, MobSpawnType spawnType, BlockPos pos) {
+        if (spawnType != MobSpawnType.NATURAL) {
+            return true;
+        }
+        AABB box = new AABB(pos).inflate(DENSITY_CHECK_RADIUS, 22.0, DENSITY_CHECK_RADIUS);
+        int nearby = level.getEntitiesOfClass(Mob.class, box, FactionEnemies::isEnemy).size();
+        return nearby < MAX_NEARBY_FACTION_ENEMIES;
+    }
+
     public static boolean checkDaytimeFactionSpawnRules(
         EntityType<? extends Mob> type,
         ServerLevelAccessor level,
@@ -137,8 +147,28 @@ public final class FactionSpawnPlacements {
         BlockPos pos,
         RandomSource random
     ) {
-        return level.getDifficulty() != Difficulty.PEACEFUL
-            && Mob.checkMobSpawnRules(type, level, spawnType, pos, random);
+        if (level.getDifficulty() == Difficulty.PEACEFUL) {
+            return false;
+        }
+        if (spawnType == MobSpawnType.NATURAL && random.nextInt(HOME_BIOME_SPAWN_RARITY) != 0) {
+            return false;
+        }
+        return Mob.checkMobSpawnRules(type, level, spawnType, pos, random)
+            && underLocalDensityCap(level, spawnType, pos);
+    }
+
+    public static boolean checkOutlandFactionSpawnRules(
+        EntityType<? extends Monster> type,
+        ServerLevelAccessor level,
+        MobSpawnType spawnType,
+        BlockPos pos,
+        RandomSource random
+    ) {
+        if (spawnType == MobSpawnType.NATURAL && random.nextInt(OUTLAND_SPAWN_RARITY) != 0) {
+            return false;
+        }
+        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random)
+            && underLocalDensityCap(level, spawnType, pos);
     }
 
     public static boolean checkFallenSpawnRules(
@@ -151,7 +181,7 @@ public final class FactionSpawnPlacements {
         if (level.getBiome(pos).is(FactionBiomes.FALLEN_TIMBERLAND)) {
             return checkDaytimeFactionSpawnRules(type, level, spawnType, pos, random);
         }
-        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
+        return checkOutlandFactionSpawnRules(type, level, spawnType, pos, random);
     }
 
     public static boolean checkVexSpawnRules(
@@ -164,7 +194,7 @@ public final class FactionSpawnPlacements {
         if (level.getBiome(pos).is(FactionBiomes.VEX_EXPANSE)) {
             return checkDaytimeFactionSpawnRules(type, level, spawnType, pos, random);
         }
-        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
+        return checkOutlandFactionSpawnRules(type, level, spawnType, pos, random);
     }
 
     public static boolean checkCabalSpawnRules(
@@ -177,14 +207,9 @@ public final class FactionSpawnPlacements {
         if (level.getBiome(pos).is(FactionBiomes.CABAL_BARRENS)) {
             return checkDaytimeFactionSpawnRules(type, level, spawnType, pos, random);
         }
-        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
+        return checkOutlandFactionSpawnRules(type, level, spawnType, pos, random);
     }
 
-    /**
-     * Hive spawns day and night in their home biome ({@code destiny2mc:hive_crags}).
-     * Elsewhere, Hive spawns freely underground (no sky view or below Y=56) and rarely
-     * (~12.5%) on dark surfaces in field/forest biomes tagged by {@code #destiny2mc:has_hive_surface}.
-     */
     public static boolean checkHiveSpawnRules(
         EntityType<? extends Monster> type,
         ServerLevelAccessor level,
@@ -202,9 +227,12 @@ public final class FactionSpawnPlacements {
         if (spawnType != MobSpawnType.NATURAL) {
             return true;
         }
+        if (!underLocalDensityCap(level, spawnType, pos)) {
+            return false;
+        }
         boolean underground = !level.canSeeSky(pos) || pos.getY() < SURFACE_Y_THRESHOLD;
         if (underground) {
-            return true;
+            return random.nextInt(OUTLAND_SPAWN_RARITY) == 0;
         }
         return biome.is(HIVE_SURFACE_BIOMES) && random.nextInt(HIVE_SURFACE_RARITY) == 0;
     }

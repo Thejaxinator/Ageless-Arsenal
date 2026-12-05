@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:gunsmith",
+  "result": "destiny2mc:chaos_dogma",
+  "costs": [
+    {
+      "item": "destiny2mc:siva_particulate",
+      "count": 12
+    },
+    {
+      "item": "destiny2mc:dormant_siva_cluster",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:ether_induction_coil",
+      "count": 6
+    }
+  ]
+}

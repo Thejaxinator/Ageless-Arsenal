@@ -4,11 +4,11 @@ license="Non-Commercial Fan Mod (All Rights Reserved)"
 
 [[mods]]
 modId="destiny2mc"
-version="6.3.1"
-displayName="Ageless Arsenals"
-logoFile="ageless_arsenals.png"
+version="8.0"
+displayName="Ageless Arsenal"
+logoFile="ageless_arsenal_8_0.png"
 authors="Thejaxinator"
-description='''Collect and fuse weapon mods for 33 Warframe weapons. Craft mod packs, install cards at the Gunsmith and personalize 70 Destiny firearms. Includes the Energy Binder, raid armor, Corpus faction combat, and equippable Proto-Shields.'''
+description='''Ageless Arsenal 8.0: Master 148 Destiny & Warframe weapons and 60 wearable armor pieces across 12 sets and 12 Exotics. Features Unified Rank 0-30 Weapon XP & Polarization, Rank 0-20 Armor XP & 3+1 Set Synergies, 4-Currency Wallet, 4-Slot Prismatic x Helminth Energy Binder, Void-Bound 2-Way Siphon & 4-Status Primer/Detonator Combat, SIVA Splice Arsenal, Weapon Fouling & Acoustic Aggro, Cryptarch Volatile Engram Rituals, and 8-Faction Strongholds.'''
 
 [[dependencies.destiny2mc]]
 modId="neoforge"
@@ -48,3 +48,6 @@ config="ageless.career.mixins.json"
 
 [[mixins]]
 config="ageless.world.mixins.json"
+
+[[mixins]]
+config="ageless.parkour.mixins.json"

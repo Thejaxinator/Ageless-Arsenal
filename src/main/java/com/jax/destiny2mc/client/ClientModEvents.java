@@ -1,6 +1,9 @@
 package com.jax.destiny2mc.client;
 
 import com.jax.destiny2mc.ModRegistries;
+import com.jax.destiny2mc.cleanroom.client.CleanroomBulletRenderer;
+import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
+import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -10,6 +13,10 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterLayerDef
 import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers;
 
 public class ClientModEvents {
+   public static void initCleanroomClient() {
+      CleanroomClientController.initClient();
+   }
+
    @SubscribeEvent
    public static void onRegisterKeys(RegisterKeyMappingsEvent var0) {
       KeyMapping var1 = ClientWeaponState.RELOAD_KEY = new KeyMapping("key.destiny2mc.reload", 82, "key.categories.destiny2mc");
@@ -87,5 +94,6 @@ public class ClientModEvents {
       var0.registerEntityRenderer((EntityType)ModRegistries.HIVE_SOULFIRE_BOLT_ENTITY.get(), new V200FactionRendererProvider(42));
       var0.registerEntityRenderer((EntityType)ModRegistries.VEX_SLAP_BOLT_ENTITY.get(), new V200FactionRendererProvider(43));
       var0.registerEntityRenderer((EntityType)ModRegistries.VOID_AXIOM_BOLT_ENTITY.get(), new V200FactionRendererProvider(44));
+      var0.registerEntityRenderer(CleanroomRegistries.KINETIC_BULLET.get(), CleanroomBulletRenderer::new);
    }
 }

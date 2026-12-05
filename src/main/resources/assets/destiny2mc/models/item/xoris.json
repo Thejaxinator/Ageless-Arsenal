@@ -1,0 +1,427 @@
+{
+  "credit": "Ageless Arsenal 8.0",
+  "ambientocclusion": false,
+  "textures": {
+    "metal": "destiny2mc:item/tenno_blades/xoris",
+    "particle": "destiny2mc:item/tenno_blades/xoris"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        55
+      ],
+      "translation": [
+        0,
+        4.0,
+        0.5
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -55
+      ],
+      "translation": [
+        0,
+        4.0,
+        0.5
+      ],
+      "scale": [
+        0.85,
+        0.85,
+        0.85
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        25
+      ],
+      "translation": [
+        1.13,
+        3.2,
+        1.13
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        -25
+      ],
+      "translation": [
+        1.13,
+        3.2,
+        1.13
+      ],
+      "scale": [
+        0.68,
+        0.68,
+        0.68
+      ]
+    },
+    "gui": {
+      "rotation": [
+        0,
+        0,
+        -45
+      ],
+      "translation": [
+        0,
+        -1.2,
+        0
+      ],
+      "scale": [
+        0.62,
+        0.62,
+        0.62
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        -45
+      ],
+      "translation": [
+        0,
+        -1,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ]
+    }
+  },
+  "elements": [
+    {
+      "name": "shaft",
+      "from": [
+        7.55,
+        3.0,
+        7.55
+      ],
+      "to": [
+        8.45,
+        8.5,
+        8.45
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            8.18,
+            11.86,
+            15.82
+          ]
+        },
+        "south": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            8.18,
+            11.86,
+            15.82
+          ]
+        },
+        "up": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            8.18,
+            11.86,
+            15.82
+          ]
+        },
+        "down": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            8.18,
+            11.86,
+            15.82
+          ]
+        },
+        "east": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            8.18,
+            11.86,
+            15.82
+          ]
+        },
+        "west": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            8.18,
+            11.86,
+            15.82
+          ]
+        }
+      }
+    },
+    {
+      "name": "glaive_ring",
+      "from": [
+        3.9,
+        6.9,
+        7.675
+      ],
+      "to": [
+        12.1,
+        15.1,
+        8.325
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "south": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "up": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "down": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "east": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "west": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        }
+      }
+    },
+    {
+      "name": "glaive_ring",
+      "from": [
+        3.9,
+        6.9,
+        7.675
+      ],
+      "to": [
+        12.1,
+        15.1,
+        8.325
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "south": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "up": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "down": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "east": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        },
+        "west": {
+          "texture": "#metal",
+          "uv": [
+            8.14,
+            0.18,
+            11.86,
+            7.82
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": 45,
+        "origin": [
+          8,
+          11.0,
+          8
+        ],
+        "rescale": false
+      }
+    },
+    {
+      "name": "core_void_lens",
+      "from": [
+        6.4,
+        9.4,
+        7.525
+      ],
+      "to": [
+        9.6,
+        12.6,
+        8.475
+      ],
+      "faces": {
+        "north": {
+          "texture": "#metal",
+          "uv": [
+            4.14,
+            8.18,
+            7.86,
+            15.82
+          ]
+        },
+        "south": {
+          "texture": "#metal",
+          "uv": [
+            4.14,
+            8.18,
+            7.86,
+            15.82
+          ]
+        },
+        "up": {
+          "texture": "#metal",
+          "uv": [
+            4.14,
+            8.18,
+            7.86,
+            15.82
+          ]
+        },
+        "down": {
+          "texture": "#metal",
+          "uv": [
+            4.14,
+            8.18,
+            7.86,
+            15.82
+          ]
+        },
+        "east": {
+          "texture": "#metal",
+          "uv": [
+            4.14,
+            8.18,
+            7.86,
+            15.82
+          ]
+        },
+        "west": {
+          "texture": "#metal",
+          "uv": [
+            4.14,
+            8.18,
+            7.86,
+            15.82
+          ]
+        }
+      },
+      "rotation": {
+        "axis": "z",
+        "angle": 45,
+        "origin": [
+          8,
+          11.0,
+          8
+        ],
+        "rescale": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "ray",
+  "fx": "stasis",
+  "cooldown": 13,
+  "pierce": 2
+}

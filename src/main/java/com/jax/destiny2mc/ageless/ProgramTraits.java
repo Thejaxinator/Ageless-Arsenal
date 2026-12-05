@@ -23,7 +23,7 @@ public final class ProgramTraits {
             p.getPersistentData().putLong("aa_arc_until",p.level().getGameTime()+100);
         }
     }
-    static float multiplier(WeaponProgram.Hit trait,ServerPlayer p,ItemStack s,LivingEntity v,boolean crit,long now){
+    public static float multiplier(WeaponProgram.Hit trait,ServerPlayer p,ItemStack s,LivingEntity v,boolean crit,long now){
         return switch(trait){
             case PRECISION_STACK -> 1f+(GunDataHelper.getLong(s,"aa_precision_until")>now?GunDataHelper.getInt(s,"aa_precision",0)*.07f:0);
             case MASTER -> GunDataHelper.getLong(s,"aa_master_until")>now?1.25f:1;
@@ -32,7 +32,7 @@ public final class ProgramTraits {
             default -> 1;
         };
     }
-    static void hit(WeaponProgram prog,ServerPlayer p,ItemStack s,WeaponSpec w,LivingEntity v,Vec3 pos,boolean crit){
+    public static void hit(WeaponProgram prog,ServerPlayer p,ItemStack s,WeaponSpec w,LivingEntity v,Vec3 pos,boolean crit){
         long t=p.level().getGameTime();boolean kill=!v.isAlive();
         switch(prog.onHit()){
             case PRECISION_STACK -> {

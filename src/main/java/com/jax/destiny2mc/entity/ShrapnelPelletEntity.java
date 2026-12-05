@@ -1,6 +1,7 @@
 package com.jax.destiny2mc.entity;
 
 import com.jax.destiny2mc.ModRegistries;
+import com.jax.destiny2mc.binder.FactionEnemies;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -33,11 +34,8 @@ public class ShrapnelPelletEntity extends ThrowableItemProjectile {
       super.tick();
       if (super.tickCount > 55) {
          this.discard();
-      } else {
-         Level var1 = this.level();
-         if (var1 instanceof ServerLevel) {
-            ((ServerLevel)var1).sendParticles(ParticleTypes.FLAME, this.getX(), this.getY(), this.getZ(), 1, 0.03, 0.03, 0.03, 0.01);
-         }
+      } else if (this.level() instanceof ServerLevel sl) {
+         sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY(), this.getZ(), 1, 0.03, 0.03, 0.03, 0.01);
       }
    }
 
@@ -46,14 +44,17 @@ public class ShrapnelPelletEntity extends ThrowableItemProjectile {
       Level var2 = this.level();
       if (!var2.isClientSide) {
          Entity var3 = var1.getEntity();
-         if (!(var3 instanceof FallenMobEntity)) {
+         Entity owner = this.getOwner();
+         if (FactionEnemies.areSameFaction(owner != null ? owner : this, var3)) {
+            return;
+         }
+         if (FactionEnemies.canEnemyHarm(owner != null ? owner : this, var3)) {
             var3.igniteForSeconds(2.0F);
-            var3.hurt(this.damageSources().thrown(this, this.getOwner()), 3.8F);
-            if (var2 instanceof ServerLevel) {
-               ((ServerLevel)var2).sendParticles(ParticleTypes.LAVA, this.getX(), this.getY(), this.getZ(), 10, 0.18, 0.18, 0.18, 0.08);
+            var3.hurt(this.damageSources().thrown(this, owner), 3.8F);
+            if (var2 instanceof ServerLevel sl) {
+               sl.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY(), this.getZ(), 10, 0.18, 0.18, 0.18, 0.08);
             }
          }
-
          this.discard();
       }
    }
@@ -62,10 +63,9 @@ public class ShrapnelPelletEntity extends ThrowableItemProjectile {
       super.onHitBlock(var1);
       Level var2 = this.level();
       if (!var2.isClientSide) {
-         if (var2 instanceof ServerLevel) {
-            ((ServerLevel)var2).sendParticles(ParticleTypes.LAVA, this.getX(), this.getY(), this.getZ(), 6, 0.12, 0.12, 0.12, 0.04);
+         if (var2 instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.LAVA, this.getX(), this.getY(), this.getZ(), 6, 0.12, 0.12, 0.12, 0.04);
          }
-
          this.discard();
       }
    }

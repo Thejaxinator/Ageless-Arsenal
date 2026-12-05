@@ -76,7 +76,7 @@ public final class WarframeBinderCatalog {
 
     private static final List<BinderAbility> PASSIVES = List.of(
         new BinderAbility(TENNO_PARKOUR, "Void-Bound Parkour", "kinetic", "warframe_movement",
-            "Unlock Void-Bound movement: Crouch+Jump to Bullet Jump, Double Jump, Wall Hop, Wall Latch, Aim Glide, and Slide.",
+            "Unlock Void-Bound Parkour 2.0: Bullet Jump (with stamina bar), Double Jump, 1-block Slide, Jump Kick, Tap-Sprint Dodge Roll (75% DR), Aim Glide, Chained Wall Dash, Wall Latch, and Ledge Mantle.",
             12, 3, 0),
         passive(PASSIVE_EXCALIBUR, "Excalibur: Swordsmanship", "kinetic",
             "Swords strike 25% harder and grant Haste II while held.", 14, 3),

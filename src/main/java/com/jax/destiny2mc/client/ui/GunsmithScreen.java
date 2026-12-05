@@ -103,7 +103,7 @@ public class GunsmithScreen extends Screen {
                 options.add(new GunsmithLayout.Row(idOption, WeaponPerkRegistry.getPerkName(idOption), ""));
             }
             description = WeaponPerkRegistry.getPerkDesc(chosen);
-            canApply = chosen != active && cooldown == 0;
+            canApply = (socket < 4 || chosen != active) && cooldown == 0;
         }
         return new GunsmithLayout.State(activeTool(), selected, scroll, rows,
             gun == null ? "NO WEAPON SELECTED" : gun.displayName, gun == null ? "" : gun.frameLabel,
@@ -194,9 +194,69 @@ public class GunsmithScreen extends Screen {
             navigate(franchise, 1 - activeTool());
             return true;
         }
-        boolean used = franchise == DESTINY ? destinyKey(key, (modifiers & GLFW.GLFW_MOD_SHIFT) != 0)
+        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        if (minecraft != null && minecraft.player != null && handleProgressionHotkeys(key, shift)) {
+            return true;
+        }
+        boolean used = franchise == DESTINY ? destinyKey(key, shift)
             : onMods() ? mods.key(key, minecraft.player) : foundry.key(key, minecraft.player);
         return used || super.keyPressed(key, scan, modifiers);
+    }
+
+
+    private boolean handleProgressionHotkeys(int key, boolean shift) {
+        Player p = minecraft.player;
+        int invSlot = -1;
+        if (franchise == DESTINY && activeTool() == SECOND_TOOL) {
+            var st = snapshot();
+            if (st.item() >= 1000) invSlot = st.item() - 1000;
+        }
+        if (invSlot < 0) invSlot = p.getInventory().selected;
+        ItemStack target = p.getInventory().getItem(invSlot);
+        if (target.isEmpty()) return false;
+
+        if (key == GLFW.GLFW_KEY_P) {
+            if (target.getItem() instanceof DestinyGunItem) {
+                String stat = shift ? "STABILITY" : "RANGE";
+                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_DESTINY_POLARIZE, invSlot, 0, 0, stat));
+                status = "Requested Destiny Polarization.";
+            } else if (com.jax.destiny2mc.progression.GearProgressionEngine.isProgressableArmor(target)) {
+                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_ARMOR_POLARIZE, invSlot, 0, 0, "cdr_node"));
+                status = "Requested Armor Polarization.";
+            } else {
+                int polCode = shift ? 1 : 2; // Shift=Vazarin, Normal=Madurai
+                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_WARFRAME_FORMA, invSlot, 0, polCode, ""));
+                status = "Requested Warframe Forma Polarization.";
+            }
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_K) {
+            String wid = com.jax.destiny2mc.progression.WeaponTierClassifier.itemId(target);
+            if ("khvostov_7g_02".equals(wid)) {
+                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_EVOLVE_KHVOSTOV, invSlot, 0, 0, ""));
+                status = "Requested Khvostov 7G-0X Evolution.";
+            } else if (shift || com.jax.destiny2mc.progression.ProgressionComponents.isExoticAwakened(target)) {
+                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_INSTALL_CATALYST, invSlot, 0, 0, ""));
+                status = "Requested Catalyst / Reactor Installation.";
+            } else {
+                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_EXOTIC_AWAKEN, invSlot, 0, 0, ""));
+                status = "Requested Rank 20 Exotic Signature Awakening.";
+            }
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_X && shift) {
+            PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                    com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_DISMANTLE_SLOT, invSlot, 0, 0, ""));
+            status = "Dismantled item in slot " + (invSlot + 1) + ".";
+            return true;
+        }
+        return false;
     }
 
     private boolean destinyKey(int key, boolean shift) {
