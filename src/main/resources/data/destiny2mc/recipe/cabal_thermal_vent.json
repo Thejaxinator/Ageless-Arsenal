@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BSB",
+    "SFS",
+    "BSB"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:magma_block"
+    },
+    "S": {
+      "item": "minecraft:cobbled_deepslate"
+    },
+    "F": {
+      "item": "destiny2mc:breech_seal"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:cabal_thermal_vent",
+    "count": 8
+  }
+}

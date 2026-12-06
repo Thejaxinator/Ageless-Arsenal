@@ -2,7 +2,7 @@
   "type": "minecraft:forest_rock",
   "config": {
     "state": {
-      "Name": "minecraft:polished_deepslate"
+      "Name": "destiny2mc:vex_machined_stone"
     }
   }
 }

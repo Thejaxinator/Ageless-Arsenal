@@ -3,6 +3,8 @@ package com.jax.destiny2mc.cleanroom.spec;
 import com.jax.destiny2mc.ageless.WeaponProgram;
 import com.jax.destiny2mc.ageless.WeaponPrograms;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.progression.FoulingAndAcoustics;
+import com.jax.destiny2mc.progression.WeaponTierClassifier;
 import com.jax.destiny2mc.tenno.TennoGunItem;
 import com.jax.destiny2mc.tenno.TennoGunSpec;
 import com.jax.destiny2mc.tenno.TennoGunStats;
@@ -66,8 +68,8 @@ public final class CleanroomProfileResolver {
         float chargeDecay = 0.08f;
 
         FeedMechanism feed = (spec.perkId == 17) ? FeedMechanism.CAPACITOR : FeedMechanism.MAGAZINE;
-        long capRechargeMs = (spec.perkId == 17) ? 2500L : 0L;
-        long capDelayMs = (spec.perkId == 17) ? 2500L : 0L;
+        long capRechargeMs = (spec.perkId == 17) ? 4000L : 0L;
+        long capDelayMs = (spec.perkId == 17) ? 4000L : 0L;
 
         int pellets = Math.max(1, spec.pellets);
         ShotPattern pattern = pellets > 1 ? ShotPattern.DISK_CONE : ShotPattern.SINGLE;
@@ -181,9 +183,18 @@ public final class CleanroomProfileResolver {
         }
 
         // Destiny snipers (including Izanagi's Burden & Whisper of the Worm) are semi-automatic CLOSED_BOLT, never manual bolt-action.
+        rpm = Math.max(30, Math.round(rpm * WeaponPerkRegistry.getRpmMultiplier(stack, spec, gameTick)));
+        if (chargeMs > 0L) {
+            chargeMs = Math.max(150L, Math.round(chargeMs * WeaponPerkRegistry.getChargeDurationMultiplier(stack, spec)));
+        }
+        pierce += WeaponPerkRegistry.getBonusPierce(stack, spec);
+        if (explosionRadius > 0.0f && WeaponPerkRegistry.getActivePerk(stack, spec, 4) == 507) {
+            explosionRadius *= 1.15f;
+        }
         BoltMechanism bolt = resolveDestinyBolt(spec, feed);
 
-        long emptyFinishMs = Math.max(350L, reloadTicks * 50L);
+        float foulReload = FoulingAndAcoustics.reloadDurationMultiplier(stack);
+        long emptyFinishMs = Math.round(Math.max(350L, reloadTicks * 50L) * foulReload);
         long emptyFeedMs = Math.round(emptyFinishMs * 0.76f);
         long tacticalFinishMs = Math.max(280L, Math.round(emptyFinishMs * 0.82f));
         long tacticalFeedMs = Math.round(tacticalFinishMs * 0.76f);
@@ -223,9 +234,12 @@ public final class CleanroomProfileResolver {
 
         boolean infiniteRes = !spec.usesSpecialAmmo && feed == FeedMechanism.MAGAZINE;
         int defaultRes = !spec.usesSpecialAmmo ? 999 : (spec.archetype == 6 ? 300 : spec.archetype == 7 ? 6 : 21);
-        boolean holdR = (spec.perkId == 5 || spec.perkId == 20 || spec.perkId == 36);
+        boolean holdR = (spec.perkId == 5 || spec.perkId == 20 || spec.perkId == 36 || "cerberus_plus_1".equals(spec.id) || "forerunner".equals(spec.id) || "murmur".equals(spec.id) || "chroniton_trace_carbine".equals(spec.id));
+        boolean silentDestiny = WeaponTierClassifier.SILENT_ZERO_ACOUSTIC_IDS.contains(spec.id);
 
         boolean destinyDual = "first_and_last".equals(spec.id);
+        if ("buried_bloodline".equals(spec.id)) { pellets = 2; pattern = ShotPattern.TWIN_PARALLEL; }
+        if ("dera".equals(spec.id)) { recoil = RecoilEnvelope.fromPitchYaw(0.15f, 0.05f, 0.0f, 0.92f); }
         return new CleanroomGunProfile(
                 ResourceLocation.fromNamespaceAndPath("destiny2mc", spec.id),
                 spec.archetype,
@@ -278,8 +292,8 @@ public final class CleanroomProfileResolver {
                 spread,
                 spec.stability,
                 recoil,
-                sniperOptic || spec.archetype == 7 ? 112 : 80,
-                false,
+                silentDestiny ? 0 : (sniperOptic || spec.archetype == 7 ? 112 : WeaponTierClassifier.baseAcousticRadius(stack)),
+                silentDestiny,
                 holdR
         );
     }
@@ -299,7 +313,8 @@ public final class CleanroomProfileResolver {
 
         FireMechanism fireMech = switch (spec.family) {
             case BURST, PERIGALE -> FireMechanism.BURST;
-            case FLAME, MICROWAVE -> FireMechanism.BEAM_CONTINUOUS;
+            case FLAME, MICROWAVE, AMPREX, PHANTASMA -> FireMechanism.BEAM_CONTINUOUS;
+            case BOW, EPITAPH -> FireMechanism.CHARGE_HOLD_RELEASE;
             case SOMA -> FireMechanism.SPINNER_AUTO;
             default -> spec.automatic() ? FireMechanism.AUTO : FireMechanism.SEMI;
         };
@@ -308,20 +323,22 @@ public final class CleanroomProfileResolver {
         int burstRpm = Math.max(rpm, (int) Math.round(600.0 * rateFactor));
         long burstMinMs = Math.max(120L, Math.round((delayTicks / rateFactor) * 50.0));
 
-        FeedMechanism feed = spec.family == TennoGunSpec.Family.BUBONICO
+        FeedMechanism feed = (spec.family == TennoGunSpec.Family.BUBONICO || spec == TennoGunSpec.NATARUK)
                 ? FeedMechanism.CAPACITOR : FeedMechanism.MAGAZINE;
         long capRechargeMs = spec == TennoGunSpec.CODA_BUBONICO ? 100L : 150L;
         long capDelayMs = stats != null ? stats.rechargeTicks(30) * 50L : 1500L;
 
         int reloadTicks = stats != null ? stats.reloadTicks() : Math.max(10, spec.reloadTicks());
-        long emptyFinishMs = Math.max(250L, reloadTicks * 50L);
+        float foulReloadTenno = FoulingAndAcoustics.reloadDurationMultiplier(stack);
+        long emptyFinishMs = Math.round(Math.max(250L, reloadTicks * 50L) * foulReloadTenno);
         long emptyFeedMs = Math.round(emptyFinishMs * 0.75f);
         long tacFinishMs = Math.max(220L, Math.round(emptyFinishMs * 0.84f));
         long tacFeedMs = Math.round(tacFinishMs * 0.75f);
 
         int pellets = switch (spec.family) {
             case BRAKK -> 10;
-            case CEDO -> 6;
+            case STRUN -> 8;
+            case CEDO, PHANTASMA -> 6;
             case BUBONICO -> 7;
             case TWINS -> 2;
             default -> 1;
@@ -350,7 +367,7 @@ public final class CleanroomProfileResolver {
             case SOMA -> 1.9f;
             default -> 1.4f;
         };
-        boolean suppressed = spec.family == TennoGunSpec.Family.VESPER;
+        boolean suppressed = spec.family == TennoGunSpec.Family.VESPER || WeaponTierClassifier.SILENT_ZERO_ACOUSTIC_IDS.contains(spec.id());
 
         float explosionRadius = spec.family == TennoGunSpec.Family.TORID ? 3.2f : 0.0f;
         float splashRatio = explosionRadius > 0.0f ? 0.80f : 0.0f;
@@ -384,8 +401,8 @@ public final class CleanroomProfileResolver {
                 burstMinMs,
                 1,
                 0L,
-                0L,
-                1.0f,
+                (spec.family == TennoGunSpec.Family.BOW ? 750L : (spec.family == TennoGunSpec.Family.EPITAPH ? 600L : 0L)),
+                (spec.family == TennoGunSpec.Family.EPITAPH ? 0.12f : 0.35f),
                 0.10f,
                 magCap,
                 999,
@@ -408,10 +425,10 @@ public final class CleanroomProfileResolver {
                 dmg,
                 critMult,
                 spec.range(),
-                spec.family == TennoGunSpec.Family.TORID ? 1.6f : 5.8f,
-                spec.family == TennoGunSpec.Family.TORID ? 0.042f : 0.002f,
+                spec.family == TennoGunSpec.Family.TORID ? 1.6f : (spec.family == TennoGunSpec.Family.KUNAI ? 3.2f : (spec == TennoGunSpec.NATARUK ? 8.5f : 5.8f)),
+                spec.family == TennoGunSpec.Family.TORID ? 0.042f : (spec.family == TennoGunSpec.Family.KUNAI ? 0.022f : (spec == TennoGunSpec.MK1_PARIS ? 0.014f : (spec == TennoGunSpec.NATARUK ? 0.0f : 0.002f))),
                 0.01f,
-                1,
+                (spec == TennoGunSpec.NATARUK ? 8 : 1),
                 pellets,
                 pattern,
                 hipSpread,
@@ -421,7 +438,7 @@ public final class CleanroomProfileResolver {
                 spread,
                 72,
                 recoil,
-                suppressed ? 18 : 76,
+                WeaponTierClassifier.SILENT_ZERO_ACOUSTIC_IDS.contains(spec.id()) ? 0 : (suppressed ? 16 : WeaponTierClassifier.baseAcousticRadius(stack)),
                 suppressed,
                 false
         );
@@ -463,7 +480,8 @@ public final class CleanroomProfileResolver {
     private static boolean isDestinyScopedSniper(WeaponSpec spec) {
         return switch (spec.id) {
             case "izanagis_burden", "cloudstrike", "whisper_of_the_worm",
-                 "darci", "ice_breaker", "praedyths_revenge", "wire_rifle" -> true;
+                 "darci", "ice_breaker", "praedyths_revenge", "wire_rifle",
+                 "ex_machina", "critical_anomaly" -> true;
             default -> false;
         };
     }

@@ -13,7 +13,7 @@
     "barrier": {
       "type": "minecraft:simple_state_provider",
       "state": {
-        "Name": "minecraft:polished_deepslate"
+        "Name": "destiny2mc:vex_machined_stone"
       }
     }
   }

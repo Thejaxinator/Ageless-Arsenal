@@ -103,7 +103,7 @@ public final class TennoFirstPerson {
             case BURSTON_PRIME -> 14.23f;
             case PERIGALE -> 13.44f;
             case PERIGALE_PRIME -> 14.14f;
-            case VESPER_77 -> 12.15f;
+            case VESPER_77, MK1_KUNAI, EPITAPH_PRIME -> 12.15f;
             default -> 12.8f;
         };
     }

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BSB",
+    "SFS",
+    "BSB"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:smooth_stone"
+    },
+    "S": {
+      "item": "minecraft:stone"
+    },
+    "F": {
+      "item": "destiny2mc:conduit_lens"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:vex_machined_stone",
+    "count": 8
+  }
+}

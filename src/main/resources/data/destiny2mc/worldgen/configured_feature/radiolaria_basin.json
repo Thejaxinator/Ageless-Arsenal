@@ -24,7 +24,9 @@
         "minecraft:terracotta",
         "minecraft:deepslate",
         "minecraft:grass_block",
-        "minecraft:dirt"
+        "minecraft:dirt",
+        "destiny2mc:vex_machined_stone",
+        "destiny2mc:vex_brass_casing"
       ]
     },
     "radius": {

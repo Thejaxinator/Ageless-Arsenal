@@ -3,16 +3,16 @@
   "result": "destiny2mc:ax_52",
   "materials": [
     {
-      "item": "minecraft:iron_ingot",
-      "count": 8
+      "item": "destiny2mc:rare_engram",
+      "count": 1
     },
     {
-      "item": "minecraft:copper_ingot",
+      "item": "destiny2mc:fieldron_cell",
       "count": 4
     },
     {
-      "item": "minecraft:oak_planks",
-      "count": 3
+      "item": "minecraft:iron_ingot",
+      "count": 6
     }
   ]
 }

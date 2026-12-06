@@ -7,6 +7,20 @@
     "destiny2mc:fallen_chest",
     "destiny2mc:awoken_chest",
     "destiny2mc:leviathan_chest",
-    "destiny2mc:energy_binder"
+    "destiny2mc:energy_binder",
+    "destiny2mc:fallen_ketch_plating",
+    "destiny2mc:fallen_splice_grate",
+    "destiny2mc:fallen_ether_conduit",
+    "destiny2mc:hive_chitin_stone",
+    "destiny2mc:hive_runed_basalt",
+    "destiny2mc:hive_soulfire_brazier",
+    "destiny2mc:vex_machined_stone",
+    "destiny2mc:vex_brass_casing",
+    "destiny2mc:vex_optic_core",
+    "destiny2mc:cabal_imperial_plating",
+    "destiny2mc:cabal_bastion_trim",
+    "destiny2mc:cabal_thermal_vent",
+    "destiny2mc:cryptarch_decoder",
+    "destiny2mc:vanguard_bounty_board"
   ]
 }

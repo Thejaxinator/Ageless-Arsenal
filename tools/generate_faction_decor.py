@@ -434,6 +434,8 @@ def main():
         }
         (SET_DIR / f"{set_name}.json").write_text(json.dumps(ss, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote structure_set {set_name}.json ({len(entries)} structures)")
+    import apply_80_worldgen_and_loot_normalization as _norm80
+    _norm80.main()
 
 
 if __name__ == "__main__":

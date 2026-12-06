@@ -3,16 +3,16 @@
   "result": "destiny2mc:brakk",
   "materials": [
     {
-      "item": "minecraft:iron_ingot",
+      "item": "destiny2mc:rare_engram",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
       "count": 4
     },
     {
-      "item": "minecraft:copper_ingot",
-      "count": 3
-    },
-    {
-      "item": "minecraft:gunpowder",
-      "count": 2
+      "item": "minecraft:iron_ingot",
+      "count": 6
     }
   ]
 }

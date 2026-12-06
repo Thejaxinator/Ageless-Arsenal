@@ -4,149 +4,154 @@ import java.util.Properties;
 import net.minecraft.client.Minecraft;
 
 public class HudConfig {
-   public static int hudStyle;
-   public static int scalePreset;
-   public static int recoilPreset;
-   public static boolean showIcon;
-   public static boolean showPerks;
-   public static boolean customCrosshair;
-   public static boolean showDamageNums;
-   /** The inventory toggle and in-world visibility are independent per-client preferences. */
-   public static boolean showAbilities = true;
-   public static boolean inventoryDrawerOpen = false;
-   public static boolean loaded = false;
+    public static int hudStyle;
+    public static int scalePreset;
+    public static int recoilPreset;
+    public static boolean showIcon;
+    public static boolean showPerks;
+    public static boolean customCrosshair;
+    public static boolean showDamageNums;
+    /** The inventory toggle and in-world visibility are independent per-client preferences. */
+    public static boolean showAbilities = true;
+    public static boolean inventoryDrawerOpen = false;
+    /** Icon art toggle for Weapon Perks & Abilities: false = Official HD (64x64), true = PixelForge 16x16 Pixel Art. */
+    public static boolean pixelArtIcons = false;
+    public static boolean loaded = false;
 
-   public static void resetDefaults() {
-      hudStyle = 0;
-      scalePreset = 1;
-      recoilPreset = 1;
-      showIcon = true;
-      showPerks = true;
-      customCrosshair = true;
-      showDamageNums = true;
-   }
+    public static void resetDefaults() {
+        hudStyle = 0;
+        scalePreset = 1;
+        recoilPreset = 1;
+        showIcon = true;
+        showPerks = true;
+        customCrosshair = true;
+        showDamageNums = true;
+        pixelArtIcons = false;
+    }
 
-   static {
-      resetDefaults();
-   }
+    static {
+        resetDefaults();
+    }
 
-   public static float getScale() {
-      int var0 = scalePreset;
-      if (var0 == 0) {
-         return 0.7F;
-      } else if (var0 == 1) {
-         return 0.82F;
-      } else {
-         return var0 == 2 ? 0.95F : 1.1F;
-      }
-   }
+    public static String getIconArtStyleName() {
+        return pixelArtIcons ? "Pixel Art (16x)" : "Official HD";
+    }
 
-   public static float getRecoilMultiplier() {
-      int var0 = recoilPreset;
-      if (var0 == 0) {
-         return 0.75F;
-      } else if (var0 == 1) {
-         return 1.0F;
-      } else {
-         return var0 == 2 ? 1.35F : 1.7F;
-      }
-   }
+    public static void toggleIconArtStyle() {
+        ensureLoaded();
+        pixelArtIcons = !pixelArtIcons;
+        save();
+    }
 
-   public static String getStyleName() {
-      int var0 = hudStyle;
-      if (var0 == 0) {
-         return "Destiny 2 FUI";
-      } else if (var0 == 1) {
-         return "Minecraft Compact";
-      } else if (var0 == 2) {
-         return "Simple Minimal";
-      } else if (var0 == 3) {
-         return "Borderlands 2";
-      } else {
-         return var0 == 4 ? "Borderlands 4" : "Warframe Tenno";
-      }
-   }
+    public static float getScale() {
+        return switch (scalePreset) {
+            case 0 -> 0.7F;
+            case 1 -> 0.82F;
+            case 2 -> 0.95F;
+            default -> 1.1F;
+        };
+    }
 
-   public static String getScaleName() {
-      int var0 = scalePreset;
-      if (var0 == 0) {
-         return "Small (70%)";
-      } else if (var0 == 1) {
-         return "Compact (82%)";
-      } else {
-         return var0 == 2 ? "Normal (95%)" : "Large (110%)";
-      }
-   }
+    public static float getRecoilMultiplier() {
+        return switch (recoilPreset) {
+            case 0 -> 0.75F;
+            case 1 -> 1.0F;
+            case 2 -> 1.35F;
+            default -> 1.7F;
+        };
+    }
 
-   public static String getRecoilName() {
-      int var0 = recoilPreset;
-      if (var0 == 0) {
-         return "Soft (0.75x)";
-      } else if (var0 == 1) {
-         return "Standard (1.0x)";
-      } else {
-         return var0 == 2 ? "Heavy (1.35x)" : "Brutal (1.7x)";
-      }
-   }
+    public static String getStyleName() {
+        return switch (hudStyle) {
+            case 0 -> "Destiny 2 FUI";
+            case 1 -> "Minecraft Compact";
+            case 2 -> "Simple Minimal";
+            case 3 -> "Borderlands 2";
+            case 4 -> "Borderlands 4";
+            default -> "Warframe Tenno";
+        };
+    }
 
-   private static int getPropInt(Properties var0, String var1, int var2, int var3) {
-      String var4 = var0.getProperty(var1);
-      if (var4 != null && var4.length() == 1) {
-         int var5 = var4.charAt(0) - '0';
-         if (var5 >= 0 && var5 <= var3) {
-            return var5;
-         }
-      }
+    public static String getScaleName() {
+        return switch (scalePreset) {
+            case 0 -> "Small (70%)";
+            case 1 -> "Compact (82%)";
+            case 2 -> "Normal (95%)";
+            default -> "Large (110%)";
+        };
+    }
 
-      return var2;
-   }
+    public static String getRecoilName() {
+        return switch (recoilPreset) {
+            case 0 -> "Soft (0.75x)";
+            case 1 -> "Standard (1.0x)";
+            case 2 -> "Heavy (1.35x)";
+            default -> "Brutal (1.7x)";
+        };
+    }
 
-   // Keep the existing filename so upgrades retain the player's HUD and input preferences.
-   private static java.nio.file.Path preferences() {
-      return Minecraft.getInstance().gameDirectory.toPath().resolve("config/destiny2mc_client.properties");
-   }
+    private static int getPropInt(Properties props, String key, int def, int max) {
+        String raw = props.getProperty(key);
+        if (raw != null && raw.length() == 1) {
+            int val = raw.charAt(0) - '0';
+            if (val >= 0 && val <= max) {
+                return val;
+            }
+        }
+        return def;
+    }
 
-   public static void ensureLoaded() {
-      if (loaded) return;
-      loaded = true;
-      var path = preferences();
-      if (!java.nio.file.Files.exists(path)) return;
-      Properties properties = new Properties();
-      try (var stream = java.nio.file.Files.newInputStream(path)) {
-         properties.load(stream);
-         hudStyle = getPropInt(properties, "hudStyle", 0, 5);
-         scalePreset = getPropInt(properties, "scalePreset", 1, 3);
-         recoilPreset = getPropInt(properties, "recoilPreset", 1, 3);
-         showIcon = getPropInt(properties, "showIcon", 1, 1) != 0;
-         showAbilities = getPropInt(properties, "showAbilities", 1, 1) != 0;
-         inventoryDrawerOpen = getPropInt(properties, "inventoryDrawerOpen", 0, 1) != 0;
-         showPerks = getPropInt(properties, "showPerks", 1, 1) != 0;
-         customCrosshair = getPropInt(properties, "customCrosshair", 1, 1) != 0;
-         showDamageNums = getPropInt(properties, "showDamageNums", 1, 1) != 0;
-      } catch (java.io.IOException | IllegalArgumentException failure) {
-         org.slf4j.LoggerFactory.getLogger("Ageless Arsenals").warn("Could not read HUD preferences", failure);
-      }
-   }
+    private static java.nio.file.Path preferences() {
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("config/destiny2mc_client.properties");
+    }
 
-   public static void save() {
-      Properties properties = new Properties();
-      properties.setProperty("hudStyle", Integer.toString(hudStyle));
-      properties.setProperty("scalePreset", Integer.toString(scalePreset));
-      properties.setProperty("recoilPreset", Integer.toString(recoilPreset));
-      properties.setProperty("showIcon", showIcon ? "1" : "0");
-      properties.setProperty("showAbilities", showAbilities ? "1" : "0");
-      properties.setProperty("inventoryDrawerOpen", inventoryDrawerOpen ? "1" : "0");
-      properties.setProperty("showPerks", showPerks ? "1" : "0");
-      properties.setProperty("customCrosshair", customCrosshair ? "1" : "0");
-      properties.setProperty("showDamageNums", showDamageNums ? "1" : "0");
-      var path = preferences();
-      try {
-         java.nio.file.Files.createDirectories(path.getParent());
-         try (var stream = java.nio.file.Files.newOutputStream(path)) {
-            properties.store(stream, "Ageless Arsenals HUD and recoil preferences");
-         }
-      } catch (java.io.IOException failure) {
-         org.slf4j.LoggerFactory.getLogger("Ageless Arsenals").warn("Could not save HUD preferences", failure);
-      }
-   }
+    public static void ensureLoaded() {
+        if (loaded) return;
+        loaded = true;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.gameDirectory == null) return;
+        var path = preferences();
+        if (!java.nio.file.Files.exists(path)) return;
+        Properties properties = new Properties();
+        try (var stream = java.nio.file.Files.newInputStream(path)) {
+            properties.load(stream);
+            hudStyle = getPropInt(properties, "hudStyle", 0, 5);
+            scalePreset = getPropInt(properties, "scalePreset", 1, 3);
+            recoilPreset = getPropInt(properties, "recoilPreset", 1, 3);
+            showIcon = getPropInt(properties, "showIcon", 1, 1) != 0;
+            showAbilities = getPropInt(properties, "showAbilities", 1, 1) != 0;
+            inventoryDrawerOpen = getPropInt(properties, "inventoryDrawerOpen", 0, 1) != 0;
+            showPerks = getPropInt(properties, "showPerks", 1, 1) != 0;
+            customCrosshair = getPropInt(properties, "customCrosshair", 1, 1) != 0;
+            showDamageNums = getPropInt(properties, "showDamageNums", 1, 1) != 0;
+            pixelArtIcons = getPropInt(properties, "pixelArtIcons", 0, 1) != 0;
+        } catch (java.io.IOException | IllegalArgumentException failure) {
+            org.slf4j.LoggerFactory.getLogger("Ageless Arsenals").warn("Could not read HUD preferences", failure);
+        }
+    }
+
+    public static void save() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.gameDirectory == null) return;
+        Properties properties = new Properties();
+        properties.setProperty("hudStyle", Integer.toString(hudStyle));
+        properties.setProperty("scalePreset", Integer.toString(scalePreset));
+        properties.setProperty("recoilPreset", Integer.toString(recoilPreset));
+        properties.setProperty("showIcon", showIcon ? "1" : "0");
+        properties.setProperty("showAbilities", showAbilities ? "1" : "0");
+        properties.setProperty("inventoryDrawerOpen", inventoryDrawerOpen ? "1" : "0");
+        properties.setProperty("showPerks", showPerks ? "1" : "0");
+        properties.setProperty("customCrosshair", customCrosshair ? "1" : "0");
+        properties.setProperty("showDamageNums", showDamageNums ? "1" : "0");
+        properties.setProperty("pixelArtIcons", pixelArtIcons ? "1" : "0");
+        var path = preferences();
+        try {
+            java.nio.file.Files.createDirectories(path.getParent());
+            try (var stream = java.nio.file.Files.newOutputStream(path)) {
+                properties.store(stream, "Ageless Arsenals HUD, icon style, and recoil preferences");
+            }
+        } catch (java.io.IOException failure) {
+            org.slf4j.LoggerFactory.getLogger("Ageless Arsenals").warn("Could not save HUD preferences", failure);
+        }
+    }
 }

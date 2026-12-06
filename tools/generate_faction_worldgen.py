@@ -156,7 +156,7 @@ def generate_loot_tables() -> None:
                     _item_entry("minecraft:diamond", 4, (2, 4)),
                     _item_entry("minecraft:gold_ingot", 4, (4, 9)),
                     _item_entry("minecraft:golden_apple", 2, (1, 2)),
-                    _item_entry("minecraft:netherite_scrap", 1, (1, 2)),
+                    _item_entry("destiny2mc:polarization_core", 1, (1, 2)),
                 ],
             },
             {
@@ -187,7 +187,7 @@ def generate_loot_tables() -> None:
                     _item_entry("minecraft:gunpowder", 4, (3, 8)),
                     _item_entry("minecraft:blaze_powder", 3, (1, 3)),
                     _item_entry("minecraft:diamond", 2, (1, 2)),
-                    _item_entry("minecraft:netherite_scrap", 1),
+                    _item_entry("destiny2mc:polarization_core", 1),
                 ],
             },
             {
@@ -1524,6 +1524,8 @@ def main() -> None:
     update_mods_toml()
     update_lang()
     generate_nbt_structures()
+    import apply_80_worldgen_and_loot_normalization as _norm80
+    _norm80.main()
 
 
 if __name__ == "__main__":

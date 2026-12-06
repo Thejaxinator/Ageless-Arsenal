@@ -1,10 +1,12 @@
 package com.jax.destiny2mc.binder.client;
 
+import com.jax.destiny2mc.binder.AbilityTierSystem;
 import com.jax.destiny2mc.binder.BinderAbility;
 import com.jax.destiny2mc.binder.BinderCatalog;
 import com.jax.destiny2mc.binder.BinderClientState;
 import com.jax.destiny2mc.binder.BinderSnapshot;
 import com.jax.destiny2mc.binder.WarframeBinderCatalog;
+import com.jax.destiny2mc.progression.PlayerWallet;
 import com.jax.destiny2mc.tenno.abilities.WarframeId;
 import com.jax.destiny2mc.tenno.client.VitruvianUi;
 import java.util.ArrayList;
@@ -21,8 +23,6 @@ import static com.jax.destiny2mc.binder.client.BinderGraphics.color;
 import static com.jax.destiny2mc.binder.client.BinderGraphics.frame;
 import static com.jax.destiny2mc.binder.client.BinderGraphics.text;
 
-/** Separate Void-Bound powers screen inside the Energy Binder station, sharing the same
- * 4 active slots, 2 passive slots, Motes/XP unlock ledger, and Z/X/C/V HUD bindings. */
 public final class WarframeBinderScreen extends Screen {
     private static final int W = 560, H = 330, ROWS = 6;
     private static final String[] TABS = {"Active", "Passive"};
@@ -36,13 +36,11 @@ public final class WarframeBinderScreen extends Screen {
     private float scale;
     private int ox, oy;
 
-    public WarframeBinderScreen() {
-        super(Component.literal("Void-Bound Powers"));
-    }
-
+    public WarframeBinderScreen() { super(Component.literal("Void-Bound Powers")); }
     @Override public boolean isPauseScreen() { return false; }
 
-    @Override protected void init() {
+    @Override
+    protected void init() {
         scale = Math.min(width / (float) W, height / (float) H);
         ox = Math.round((width - W * scale) / 2);
         oy = Math.round((height - H * scale) / 2);
@@ -52,13 +50,13 @@ public final class WarframeBinderScreen extends Screen {
         sync();
     }
 
-    @Override public void removed() {
-        if (!switchingScreen && minecraft != null && minecraft.getConnection() != null) {
-            BinderClientState.close();
-        }
+    @Override
+    public void removed() {
+        if (!switchingScreen && minecraft != null && minecraft.getConnection() != null) BinderClientState.close();
     }
 
-    @Override public void tick() {
+    @Override
+    public void tick() {
         if (pending && (BinderClientState.snapshot() != beforeRequest || --pendingTicks <= 0)) pending = false;
         sync();
     }
@@ -71,19 +69,10 @@ public final class WarframeBinderScreen extends Screen {
     }
 
     private BinderAbility byId(String id) { return BinderCatalog.get(id); }
-
-    private String installed(BinderSnapshot s, int index) {
-        return index < 4 ? s.active().get(index) : s.passive().get(index - 4);
-    }
+    private String installed(BinderSnapshot s, int index) { return index < 4 ? s.active().get(index) : s.passive().get(index - 4); }
 
     private void tab(int next) {
-        tab = next;
-        scroll = 0;
-        selected = "";
-        slot = next == 1 ? 4 : 0;
-        focus = "tab" + tab;
-        signature = null;
-        sync();
+        tab = next; scroll = 0; selected = ""; slot = next == 1 ? 4 : 0; focus = "tab" + tab; signature = null; sync();
     }
 
     private void scroll(int amount) {
@@ -103,9 +92,7 @@ public final class WarframeBinderScreen extends Screen {
 
     private void sync() {
         List<BinderAbility> list = entries();
-        if (!list.isEmpty() && list.stream().noneMatch(a -> a.id().equals(selected))) {
-            selected = list.getFirst().id();
-        }
+        if (!list.isEmpty() && list.stream().noneMatch(a -> a.id().equals(selected))) selected = list.getFirst().id();
         BinderSnapshot state = BinderClientState.snapshot();
         Object next = List.of(tab, scroll, slot, selected, state, pending);
         if (next.equals(signature)) return;
@@ -123,10 +110,15 @@ public final class WarframeBinderScreen extends Screen {
             minecraft.setScreen(new EnergyBinderScreen());
         });
 
+        for (int p = 0; p < AbilityTierSystem.PRESET_COUNT; p++) {
+            final int presetIdx = p;
+            add("preset" + p, "Load " + AbilityTierSystem.presetName(p), 228 + p * 35, 22, 32, 18, !pending,
+                    () -> send(() -> BinderClientState.loadPreset(presetIdx)));
+        }
+
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
             BinderAbility a = list.get(scroll + i);
-            add("entry" + a.id(), a.name() + ", " + (state.unlocked().contains(a.id()) ? "owned" : "locked"),
-                    14, 79 + i * 24, 204, 22, true, () -> { selected = a.id(); }).ability = a;
+            add("entry" + a.id(), a.name(), 14, 79 + i * 24, 204, 22, true, () -> { selected = a.id(); }).ability = a;
         }
         add("prev", "Previous abilities", 14, 225, 24, 15, scroll > 0, () -> scroll(-ROWS));
         add("next", "More abilities", 193, 225, 25, 15, scroll + ROWS < list.size(), () -> scroll(ROWS));
@@ -134,18 +126,27 @@ public final class WarframeBinderScreen extends Screen {
         BinderAbility a = byId(selected);
         if (a != null) {
             boolean owned = state.unlocked().contains(selected);
+            boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+            int reqCareer = AbilityTierSystem.requiredCareerLevelForUnlock(a);
+            boolean tierOk = creative || state.careerLevel() >= reqCareer;
             boolean available = owned
                     ? !installed(state, slot).equals(selected)
-                    : state.motes() >= a.motes() && state.levels() >= a.levels();
-            add("commit", owned ? "Bind " + a.name() + " to " + slotLabel(slot)
-                            : "Unlock " + a.name() + " for " + a.motes() + " motes and " + a.levels() + " levels",
-                    235, 211, 185, 27, available && !pending,
+                    : (tierOk && (creative || (state.motes() >= a.motes() && state.levels() >= a.levels())));
+            add("commit", owned ? "Bind " + a.name() : "Unlock " + a.name(), 235, 211, 128, 27, available && !pending,
                     () -> send(() -> {
                         if (owned) BinderClientState.equip(a.id(), slot);
                         else BinderClientState.purchase(a.id());
                     }));
-            add("clear", "Clear " + slotLabel(slot), 425, 211, 114, 27,
-                    !installed(state, slot).isEmpty() && !pending,
+
+            int rank = state.rankOf(a.id());
+            boolean canUpgrade = owned && rank < AbilityTierSystem.MAX_RANK && (creative || (
+                    state.careerLevel() >= AbilityTierSystem.requiredCareerLevelForUpgrade(a, rank + 1)
+                            && state.motes() >= AbilityTierSystem.upgradeMoteCost(a, rank + 1)
+                            && (minecraft.player != null && PlayerWallet.glimmer(minecraft.player) >= AbilityTierSystem.upgradeGlimmerCost(a, rank + 1))));
+            add("upgrade", "Upgrade " + a.name(), 367, 211, 102, 27, canUpgrade && !pending,
+                    () -> send(() -> BinderClientState.upgrade(a.id())));
+
+            add("clear", "Clear " + slotLabel(slot), 473, 211, 67, 27, !installed(state, slot).isEmpty() && !pending,
                     () -> send(() -> BinderClientState.equip("", slot)));
         }
 
@@ -153,42 +154,26 @@ public final class WarframeBinderScreen extends Screen {
             final int k = i;
             String id = installed(state, i);
             BinderAbility cur = byId(id);
-            add("slot" + i, slotLabel(i) + ", " + (cur == null ? "empty" : cur.name()),
-                    14 + i * 89, 267, 85, 40, true, () -> {
-                        if ((tab == 1) != (k >= 4)) {
-                            tab = k >= 4 ? 1 : 0;
-                            scroll = 0;
-                            selected = "";
-                        }
-                        slot = k;
-                    }).ability = cur;
+            add("slot" + i, slotLabel(i) + ", " + (cur == null ? "empty" : cur.name()), 14 + i * 89, 267, 85, 40, true, () -> {
+                if ((tab == 1) != (k >= 4)) { tab = k >= 4 ? 1 : 0; scroll = 0; selected = ""; }
+                slot = k;
+            }).ability = cur;
         }
 
-        for (var c : controls) {
-            if (c.id.equals(focus) && c.active) {
-                setFocused(c);
-                break;
-            }
-        }
+        for (var c : controls) if (c.id.equals(focus) && c.active) { setFocused(c); break; }
         if (!state.message().isBlank() && !state.message().equals(lastMessage)) {
             lastMessage = state.message();
             minecraft.getNarrator().sayNow(Component.literal(lastMessage));
         }
     }
 
-    private static String slotLabel(int i) {
-        return i < 4 ? "active " + (i + 1) : "passive " + (i - 3);
-    }
+    private static String slotLabel(int i) { return i < 4 ? "active " + (i + 1) : "passive " + (i - 3); }
 
-    private static String subtitleFor(BinderAbility a) {
+    private static String subtitleFor(BinderAbility a, int tier, int rank, boolean owned, int reqCareer) {
         WarframeId wf = WarframeBinderCatalog.warframeFor(a.id());
-        String frame = wf != null ? wf.displayName().toUpperCase(Locale.ROOT) : "VOID-BOUND";
-        String role = switch (a.category()) {
-            case "warframe_movement" -> "PARKOUR";
-            case "warframe_passive" -> "PASSIVE";
-            default -> "ABILITY";
-        };
-        return frame + "  /  " + role;
+        String frameName = wf != null ? wf.displayName().toUpperCase(Locale.ROOT) : "VOID-BOUND";
+        return frameName + "  •  TIER " + AbilityTierSystem.tierRoman(tier)
+                + (owned ? (" • RANK " + AbilityTierSystem.rankRoman(rank)) : (" (LVL " + reqCareer + ")"));
     }
 
     private final class Control extends AbstractWidget {
@@ -198,32 +183,21 @@ public final class WarframeBinderScreen extends Screen {
 
         Control(String id, String name, int x, int y, int w, int h, boolean enabled, Runnable action) {
             super(ox + Math.round(x * scale), oy + Math.round(y * scale),
-                    Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)),
-                    Component.literal(name));
+                    Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)), Component.literal(name));
             this.id = id;
             this.action = action;
             active = enabled;
         }
 
         void activate() {
-            if (active) {
-                focus = id;
-                action.run();
-                signature = null;
-                sync();
-            }
+            if (active) { focus = id; action.run(); signature = null; sync(); }
         }
 
         @Override public void onClick(double x, double y) { activate(); }
-
         @Override public boolean keyPressed(int k, int sc, int mods) {
-            if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_SPACE || k == GLFW.GLFW_KEY_KP_ENTER) {
-                activate();
-                return true;
-            }
+            if (k == GLFW.GLFW_KEY_ENTER || k == GLFW.GLFW_KEY_SPACE || k == GLFW.GLFW_KEY_KP_ENTER) { activate(); return true; }
             return false;
         }
-
         @Override protected void renderWidget(GuiGraphics g, int x, int y, float t) {}
         @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
     }
@@ -236,14 +210,11 @@ public final class WarframeBinderScreen extends Screen {
     }
 
     private boolean hover(String id, int mx, int my) {
-        for (var c : controls) {
-            if (c.id.equals(id)) return c.active && (c.isMouseOver(mx, my) || c.isFocused());
-        }
+        for (var c : controls) if (c.id.equals(id)) return c.active && (c.isMouseOver(mx, my) || c.isFocused());
         return false;
     }
 
-    private void button(GuiGraphics g, String id, String label, int x, int y, int w, int h,
-                        boolean primary, boolean enabled, int mx, int my) {
+    private void button(GuiGraphics g, String id, String label, int x, int y, int w, int h, boolean primary, boolean enabled, int mx, int my) {
         boolean over = hover(id, mx, my);
         int bg = !enabled ? VitruvianUi.SLATE_BAR_DARK : primary ? VitruvianUi.GOLD : over ? VitruvianUi.ROW_ACTIVE : VitruvianUi.PANEL_ELEVATED;
         int fg = !enabled ? VitruvianUi.MUTED : primary ? VitruvianUi.FROST_INK : VitruvianUi.IVORY;
@@ -256,7 +227,8 @@ public final class WarframeBinderScreen extends Screen {
 
     @Override public void renderBackground(GuiGraphics g, int x, int y, float t) {}
 
-    @Override public void render(GuiGraphics g, int mx, int my, float t) {
+    @Override
+    public void render(GuiGraphics g, int mx, int my, float t) {
         sync();
         var s = BinderClientState.snapshot();
         var list = entries();
@@ -267,23 +239,30 @@ public final class WarframeBinderScreen extends Screen {
         g.pose().translate(ox, oy, 0);
         g.pose().scale(scale, scale, 1);
 
-        // Translucent charcoal Void-Bound station frame with crisp top overhang rail
         g.fillGradient(0, 0, W, H, 0xF0161B23, 0xF60C1016);
         g.fill(0, 0, W, 1, VitruvianUi.WHITE_RAIL);
         g.fill(14, 10, 17, 41, VitruvianUi.SKY_BLUE);
-        text(g, font, "VOID-BOUND  ·  ENERGY BINDER", 23, 10, VitruvianUi.SKY_BLUE);
+        text(g, font, "VOID-BOUND  ·  LVL " + s.careerLevel(), 23, 10, VitruvianUi.SKY_BLUE);
         g.pose().pushPose();
         g.pose().translate(22, 24, 0);
-        g.pose().scale(1.7f, 1.7f, 1);
+        g.pose().scale(1.55f, 1.55f, 1);
         text(g, font, "Void-Bound Powers", 0, 0, VitruvianUi.IVORY);
         g.pose().popPose();
 
-        text(g, font, "MOTES OF LIGHT", 363, 12, VitruvianUi.MUTED);
-        text(g, font, Integer.toString(s.motes()), 363, 27, VitruvianUi.GOLD);
-        text(g, font, "XP LEVELS", 475, 12, VitruvianUi.MUTED);
-        text(g, font, Integer.toString(s.levels()), 475, 27, VitruvianUi.IVORY);
+        text(g, font, "LOADOUT SETS ([G])", 228, 10, VitruvianUi.MUTED);
+        for (int p = 0; p < AbilityTierSystem.PRESET_COUNT; p++) {
+            String lbl = "Set " + (char) ('A' + p);
+            button(g, "preset" + p, lbl, 228 + p * 35, 22, 32, 18, s.activePreset() == p, !pending, mx, my);
+        }
 
-        // Tabs & Destiny switch button
+        text(g, font, "MOTES", 378, 12, VitruvianUi.MUTED);
+        text(g, font, Integer.toString(s.motes()), 378, 27, VitruvianUi.GOLD);
+        text(g, font, "XP LVL", 435, 12, VitruvianUi.MUTED);
+        text(g, font, Integer.toString(s.levels()), 435, 27, VitruvianUi.IVORY);
+        int glim = minecraft != null && minecraft.player != null ? PlayerWallet.glimmer(minecraft.player) : 0;
+        text(g, font, "GLIMMER", 488, 12, VitruvianUi.MUTED);
+        text(g, font, Integer.toString(glim), 488, 27, VitruvianUi.GOLD);
+
         for (int i = 0; i < TABS.length; i++) {
             int tx = 14 + i * 106;
             boolean activeTab = tab == i;
@@ -296,12 +275,13 @@ public final class WarframeBinderScreen extends Screen {
         }
         button(g, "destiny", "‹ Destiny", 449, 50, 97, 19, false, true, mx, my);
 
-        // Left Void-Bound ability catalog
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
             var row = list.get(scroll + i);
             int y = 79 + i * 24;
             boolean chosen = row.id().equals(selected);
             boolean owned = s.unlocked().contains(row.id());
+            int tier = AbilityTierSystem.tierOf(row);
+            int rank = s.rankOf(row.id());
             int accent = WarframeBinderCatalog.accentColor(row.id());
             if (chosen) {
                 g.fill(14, y, 218, y + 22, VitruvianUi.FROST_LIGHT);
@@ -313,72 +293,81 @@ public final class WarframeBinderScreen extends Screen {
                 g.fill(14, y + 21, 218, y + 22, VitruvianUi.RULE_SUBTLE);
             }
             AbilityGlyph.draw(g, row.id(), 20, y + 3, 16, chosen ? VitruvianUi.FROST_INK : accent);
-            text(g, font, clip(font, row.name(), 142), 38, y + 7, chosen ? VitruvianUi.FROST_INK : VitruvianUi.IVORY);
-            text(g, font, owned ? "✓" : "", 196, y + 7, chosen ? 0xFF1D6E2E : VitruvianUi.POSITIVE);
+            text(g, font, clip(font, row.name(), 126), 38, y + 7, chosen ? VitruvianUi.FROST_INK : VitruvianUi.IVORY);
+            String badge = owned ? ("R" + AbilityTierSystem.rankRoman(rank)) : ("T" + tier);
+            text(g, font, badge, 214 - font.width(badge), y + 7, chosen ? VitruvianUi.FROST_INK : (owned ? VitruvianUi.POSITIVE : VitruvianUi.GOLD));
             if (hover("entry" + row.id(), mx, my)) frame(g, 14, y, 204, 22, VitruvianUi.WHITE_RAIL);
         }
 
         button(g, "prev", "‹", 14, 225, 24, 15, false, scroll > 0, mx, my);
         button(g, "next", "›", 193, 225, 25, 15, false, scroll + ROWS < list.size(), mx, my);
-        text(g, font, (list.isEmpty() ? 0 : scroll + 1) + "–" + Math.min(scroll + ROWS, list.size()) + " / " + list.size(),
-                86, 229, VitruvianUi.MUTED);
+        text(g, font, (list.isEmpty() ? 0 : scroll + 1) + "–" + Math.min(scroll + ROWS, list.size()) + " / " + list.size(), 86, 229, VitruvianUi.MUTED);
 
-        // Right detail panel
         g.fill(229, 79, 546, 243, VitruvianUi.PANEL_FILL);
         frame(g, 229, 79, 317, 164, VitruvianUi.BORDER_HAIRLINE);
         if (a != null) {
             int accent = WarframeBinderCatalog.accentColor(a.id());
+            int tier = AbilityTierSystem.tierOf(a);
+            int reqCareer = AbilityTierSystem.requiredCareerLevelForUnlock(a);
+            boolean owned = s.unlocked().contains(selected);
+            int rank = owned ? s.rankOf(a.id()) : 1;
+
             g.fill(229, 79, 546, 81, accent);
             g.fill(235, 86, 276, 127, VitruvianUi.PANEL_WELL);
             frame(g, 235, 86, 41, 41, accent);
             AbilityGlyph.draw(g, a.id(), 239, 90, 32, accent);
 
-            text(g, font, subtitleFor(a), 284, 89, accent);
+            text(g, font, subtitleFor(a, tier, rank, owned, reqCareer), 284, 89, accent);
             String n = clip(font, a.name(), 186);
             g.pose().pushPose();
             g.pose().translate(284, 104, 0);
-            g.pose().scale(1.35f, 1.35f, 1);
+            g.pose().scale(1.30f, 1.30f, 1);
             text(g, font, n, 0, 0, VitruvianUi.IVORY);
             g.pose().popPose();
 
-            int yy = 133;
+            int yy = 131;
             for (var line : font.split(Component.literal(a.description()), 295)) {
-                if (yy >= 175) break;
+                if (yy >= 168) break;
                 g.drawString(font, line, 236, yy, VitruvianUi.MUTED, false);
                 yy += 10;
             }
-            String cooldown = a.cooldownTicks() > 0
-                    ? "Cooldown  " + (a.cooldownTicks() / 20f == a.cooldownTicks() / 20
-                            ? Integer.toString(a.cooldownTicks() / 20)
-                            : String.format(Locale.ROOT, "%.1f", a.cooldownTicks() / 20f)) + " s"
+            int effCd = AbilityTierSystem.effectiveCooldownTicks(a, rank);
+            String cdLine = effCd > 0
+                    ? String.format(Locale.ROOT, "Cooldown %.1fs  •  Potency +%d%%", effCd / 20f, Math.round((AbilityTierSystem.potencyMultiplier(rank) - 1f) * 100))
                     : "Always on while bound";
-            text(g, font, cooldown, 236, 176, VitruvianUi.SKY_BLUE_SOFT);
-            g.fill(235, 189, 539, 190, VitruvianUi.BORDER_HAIRLINE);
+            text(g, font, cdLine, 236, 174, VitruvianUi.SKY_BLUE_SOFT);
+            g.fill(235, 187, 539, 188, VitruvianUi.BORDER_HAIRLINE);
 
-            boolean owned = s.unlocked().contains(selected);
             boolean bound = installed(s, slot).equals(selected);
-            boolean canPay = s.motes() >= a.motes() && s.levels() >= a.levels();
-            text(g, font,
-                    owned ? "Unlocked   /   Selected " + slotLabel(slot) : a.motes() + " Motes of Light  +  " + a.levels() + " XP levels",
-                    236, 196, owned ? VitruvianUi.POSITIVE : canPay ? VitruvianUi.GOLD : VitruvianUi.MUTED);
-            button(g, "commit", owned ? (bound ? "Bound" : "Bind to " + slotLabel(slot)) : "Unlock",
-                    235, 211, 185, 27, true, !pending && (owned ? !bound : canPay), mx, my);
-            button(g, "clear", "Clear slot",
-                    425, 211, 114, 27, false, !pending && !installed(s, slot).isEmpty(), mx, my);
+            boolean tierOk = s.careerLevel() >= reqCareer;
+            boolean canPay = tierOk && s.motes() >= a.motes() && s.levels() >= a.levels();
+            String costInfo = !owned
+                    ? (!tierOk ? ("Requires Paracausal Level " + reqCareer) : ("Unlock: " + a.motes() + " Motes + " + a.levels() + " XP Levels"))
+                    : (rank < AbilityTierSystem.MAX_RANK
+                    ? ("Rank " + AbilityTierSystem.rankRoman(rank + 1) + ": " + AbilityTierSystem.upgradeMoteCost(a, rank + 1) + " Motes + " + AbilityTierSystem.upgradeGlimmerCost(a, rank + 1) + "G")
+                    : "MASTERED (Rank III)");
+            text(g, font, clip(font, costInfo, 302), 236, 194, owned ? VitruvianUi.POSITIVE : (canPay ? VitruvianUi.GOLD : VitruvianUi.MUTED));
+
+            button(g, "commit", owned ? (bound ? "Bound" : "Bind Slot") : "Unlock", 235, 211, 128, 27, true, !pending && (owned ? !bound : canPay), mx, my);
+            boolean upEnabled = false;
+            for (var c : controls) if ("upgrade".equals(c.id)) upEnabled = c.active;
+            button(g, "upgrade", !owned ? "Locked" : (rank >= AbilityTierSystem.MAX_RANK ? "Mastered" : "Upgrade R" + AbilityTierSystem.rankRoman(rank + 1)),
+                    367, 211, 102, 27, false, upEnabled, mx, my);
+            button(g, "clear", "Clear", 473, 211, 67, 27, false, !pending && !installed(s, slot).isEmpty(), mx, my);
         }
 
-        // Shared 4 Active + 2 Passive loadout slots
-        text(g, font, "ACTIVE SLOTS", 14, 253, VitruvianUi.MUTED);
+        text(g, font, "ACTIVE SLOTS (" + AbilityTierSystem.presetName(s.activePreset()) + ")", 14, 253, VitruvianUi.MUTED);
         text(g, font, "PASSIVES", 370, 253, VitruvianUi.MUTED);
         for (int i = 0; i < 6; i++) {
             int x = 14 + i * 89;
             var current = byId(installed(s, i));
             boolean chosen = slot == i;
             g.fill(x, 267, x + 85, 307, chosen ? VitruvianUi.ROW_ACTIVE : VitruvianUi.PANEL_FILL);
-            frame(g, x, 267, 85, 40, hover("slot" + i, mx, my) ? VitruvianUi.WHITE_RAIL : chosen ? VitruvianUi.SKY_BLUE : VitruvianUi.BORDER_HAIRLINE);
+            frame(g, x, 267, x + 85, 40, hover("slot" + i, mx, my) ? VitruvianUi.WHITE_RAIL : chosen ? VitruvianUi.SKY_BLUE : VitruvianUi.BORDER_HAIRLINE);
             if (chosen) g.fill(x, 267, x + 85, 269, VitruvianUi.SKY_BLUE);
             String key = i < 4 ? BinderKeys.keyName(i) : "P" + (i - 3);
-            text(g, font, clip(font, key, 69), x + 6, 272, chosen ? VitruvianUi.SKY_BLUE_SOFT : VitruvianUi.MUTED);
+            String rk = current != null ? (" R" + AbilityTierSystem.rankRoman(s.rankOf(current.id()))) : "";
+            text(g, font, clip(font, key + rk, 62), x + 6, 272, chosen ? VitruvianUi.SKY_BLUE_SOFT : VitruvianUi.MUTED);
             if (current != null) {
                 int glyphColor = current.isWarframe() ? WarframeBinderCatalog.accentColor(current.id()) : color(current.element());
                 AbilityGlyph.draw(g, current.id(), x + 65, 268, 16, glyphColor);
@@ -391,9 +380,8 @@ public final class WarframeBinderScreen extends Screen {
                 y += 9;
             }
         }
-
-        text(g, font, clip(font, pending ? "Waiting for the station…"
-                : s.message().isBlank() ? "Mix Destiny & Void-Bound powers across your 6 binder slots." : s.message(), W - 28),
+        text(g, font, clip(font, pending ? "Synchronizing Binder…"
+                : s.message().isBlank() ? "Press [G] anytime in combat to swap Loadout Sets A-D on the fly!" : s.message(), W - 28),
                 14, 315, VitruvianUi.MUTED);
         g.pose().popPose();
         drawInspectCard(g, mx, my, a);
@@ -417,7 +405,6 @@ public final class WarframeBinderScreen extends Screen {
     }
 
     @Override public void mouseMoved(double x, double y) { inspectFocus = false; super.mouseMoved(x, y); }
-
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
         if (x >= ox + 14 * scale && x < ox + 219 * scale && y >= oy + 79 * scale && y < oy + 240 * scale && dy != 0) {
             scroll(dy > 0 ? -2 : 2);
@@ -425,7 +412,6 @@ public final class WarframeBinderScreen extends Screen {
         }
         return super.mouseScrolled(x, y, dx, dy);
     }
-
     @Override public boolean keyPressed(int key, int scan, int mods) {
         inspectFocus = true;
         if (key == GLFW.GLFW_KEY_PAGE_DOWN || key == GLFW.GLFW_KEY_PAGE_UP) {

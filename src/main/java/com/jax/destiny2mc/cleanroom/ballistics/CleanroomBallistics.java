@@ -77,7 +77,7 @@ public final class CleanroomBallistics {
         RandomSource rng = shooter.getRandom();
         float aim = state.aimProgress;
         SpreadStance stance = SpreadStance.resolve(shooter, aim);
-        float baseSpreadDeg = profile.spreadFor(stance, aim);
+        float baseSpreadDeg = profile.spreadFor(stance, aim) * (stance == SpreadStance.AIM ? 1.0f : com.jax.destiny2mc.progression.FoulingAndAcoustics.hipSpreadMultiplier(stack));
         float bloomDeg = stepDynamicBloomDeg(state, profile, aim, System.nanoTime() / 1_000_000L);
         float totalSpreadDeg = Math.max(0.0f, baseSpreadDeg + bloomDeg);
 
@@ -230,7 +230,7 @@ public final class CleanroomBallistics {
             float dmg = profile.baseDamage() * (headshot ? profile.headshotMultiplier() : 1.0f);
             applyBeamDamage(level, shooter, stack, profile, hitEntity, hitPoint, dmg, headshot, src);
 
-            if ("kuva_nukor".equals(path)) {
+            if ("kuva_nukor".equals(path) || "amprex".equals(path)) {
                 Set<UUID> visited = new HashSet<>();
                 visited.add(hitEntity.getUUID());
                 LivingEntity prev = hitEntity;

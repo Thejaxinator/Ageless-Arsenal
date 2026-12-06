@@ -1,1580 +1,989 @@
 package com.jax.destiny2mc.weapon;
 
-import com.jax.destiny2mc.ModRegistries;
+import com.jax.destiny2mc.ageless.fx.EffectProfile;
+import com.jax.destiny2mc.ageless.fx.VoxelCue;
+import com.jax.destiny2mc.ageless.fx.VoxelEffects;
+import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
+import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
+import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
+import com.jax.destiny2mc.frontier.CombatRules;
+import com.jax.destiny2mc.frontier.FrontierProjectile;
 import com.jax.destiny2mc.gunsmith.GunsmithRecipes;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.progression.ElementalPrimerEngine;
+import com.jax.destiny2mc.progression.GearProgressionEngine;
+import com.jax.destiny2mc.progression.VoidBoundCombatEngine;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public class LegacyWeaponPerks {
-   public static final int[] POOLS;
-   public static boolean jsonLoaded = false;
+    public static final int[] POOLS = new int[832];
+    public static boolean jsonLoaded = false;
 
-   static {
-      int[] var0 = POOLS = new int[832];
-      var0[0] = 104;
-      var0[1] = 101;
-      var0[2] = 103;
-      var0[3] = 106;
-      var0[4] = 203;
-      var0[5] = 202;
-      var0[6] = 205;
-      var0[7] = 206;
-      var0[8] = 303;
-      var0[9] = 302;
-      var0[10] = 305;
-      var0[11] = 301;
-      var0[12] = 402;
-      var0[13] = 404;
-      var0[14] = 401;
-      var0[15] = 406;
-      var0[16] = 101;
-      var0[17] = 103;
-      var0[18] = 106;
-      var0[19] = 104;
-      var0[20] = 202;
-      var0[21] = 205;
-      var0[22] = 206;
-      var0[23] = 203;
-      var0[24] = 302;
-      var0[25] = 305;
-      var0[26] = 301;
-      var0[27] = 303;
-      var0[28] = 404;
-      var0[29] = 401;
-      var0[30] = 406;
-      var0[31] = 402;
-      var0[32] = 103;
-      var0[33] = 106;
-      var0[34] = 104;
-      var0[35] = 101;
-      var0[36] = 205;
-      var0[37] = 206;
-      var0[38] = 203;
-      var0[39] = 202;
-      var0[40] = 305;
-      var0[41] = 301;
-      var0[42] = 303;
-      var0[43] = 302;
-      var0[44] = 401;
-      var0[45] = 406;
-      var0[46] = 402;
-      var0[47] = 404;
-      var0[48] = 106;
-      var0[49] = 104;
-      var0[50] = 101;
-      var0[51] = 103;
-      var0[52] = 206;
-      var0[53] = 203;
-      var0[54] = 202;
-      var0[55] = 205;
-      var0[56] = 301;
-      var0[57] = 303;
-      var0[58] = 302;
-      var0[59] = 305;
-      var0[60] = 406;
-      var0[61] = 402;
-      var0[62] = 404;
-      var0[63] = 401;
-      var0[64] = 104;
-      var0[65] = 101;
-      var0[66] = 103;
-      var0[67] = 106;
-      var0[68] = 203;
-      var0[69] = 202;
-      var0[70] = 205;
-      var0[71] = 206;
-      var0[72] = 303;
-      var0[73] = 302;
-      var0[74] = 305;
-      var0[75] = 301;
-      var0[76] = 402;
-      var0[77] = 404;
-      var0[78] = 401;
-      var0[79] = 406;
-      var0[80] = 106;
-      var0[81] = 103;
-      var0[82] = 105;
-      var0[83] = 101;
-      var0[84] = 204;
-      var0[85] = 205;
-      var0[86] = 206;
-      var0[87] = 201;
-      var0[88] = 302;
-      var0[89] = 306;
-      var0[90] = 304;
-      var0[91] = 301;
-      var0[92] = 405;
-      var0[93] = 402;
-      var0[94] = 406;
-      var0[95] = 401;
-      var0[96] = 103;
-      var0[97] = 105;
-      var0[98] = 101;
-      var0[99] = 106;
-      var0[100] = 205;
-      var0[101] = 206;
-      var0[102] = 201;
-      var0[103] = 204;
-      var0[104] = 306;
-      var0[105] = 304;
-      var0[106] = 301;
-      var0[107] = 302;
-      var0[108] = 402;
-      var0[109] = 406;
-      var0[110] = 401;
-      var0[111] = 405;
-      var0[112] = 105;
-      var0[113] = 101;
-      var0[114] = 106;
-      var0[115] = 103;
-      var0[116] = 206;
-      var0[117] = 201;
-      var0[118] = 204;
-      var0[119] = 205;
-      var0[120] = 304;
-      var0[121] = 301;
-      var0[122] = 302;
-      var0[123] = 306;
-      var0[124] = 406;
-      var0[125] = 401;
-      var0[126] = 405;
-      var0[127] = 402;
-      var0[128] = 101;
-      var0[129] = 106;
-      var0[130] = 103;
-      var0[131] = 105;
-      var0[132] = 201;
-      var0[133] = 204;
-      var0[134] = 205;
-      var0[135] = 206;
-      var0[136] = 301;
-      var0[137] = 302;
-      var0[138] = 306;
-      var0[139] = 304;
-      var0[140] = 401;
-      var0[141] = 405;
-      var0[142] = 402;
-      var0[143] = 406;
-      var0[144] = 106;
-      var0[145] = 103;
-      var0[146] = 105;
-      var0[147] = 101;
-      var0[148] = 204;
-      var0[149] = 205;
-      var0[150] = 206;
-      var0[151] = 201;
-      var0[152] = 302;
-      var0[153] = 306;
-      var0[154] = 304;
-      var0[155] = 301;
-      var0[156] = 405;
-      var0[157] = 402;
-      var0[158] = 406;
-      var0[159] = 401;
-      var0[160] = 101;
-      var0[161] = 102;
-      var0[162] = 104;
-      var0[163] = 105;
-      var0[164] = 201;
-      var0[165] = 204;
-      var0[166] = 202;
-      var0[167] = 203;
-      var0[168] = 305;
-      var0[169] = 306;
-      var0[170] = 304;
-      var0[171] = 302;
-      var0[172] = 405;
-      var0[173] = 401;
-      var0[174] = 403;
-      var0[175] = 404;
-      var0[176] = 102;
-      var0[177] = 104;
-      var0[178] = 105;
-      var0[179] = 101;
-      var0[180] = 204;
-      var0[181] = 202;
-      var0[182] = 203;
-      var0[183] = 201;
-      var0[184] = 306;
-      var0[185] = 304;
-      var0[186] = 302;
-      var0[187] = 305;
-      var0[188] = 401;
-      var0[189] = 403;
-      var0[190] = 404;
-      var0[191] = 405;
-      var0[192] = 104;
-      var0[193] = 105;
-      var0[194] = 101;
-      var0[195] = 102;
-      var0[196] = 202;
-      var0[197] = 203;
-      var0[198] = 201;
-      var0[199] = 204;
-      var0[200] = 304;
-      var0[201] = 302;
-      var0[202] = 305;
-      var0[203] = 306;
-      var0[204] = 403;
-      var0[205] = 404;
-      var0[206] = 405;
-      var0[207] = 401;
-      var0[208] = 105;
-      var0[209] = 101;
-      var0[210] = 102;
-      var0[211] = 104;
-      var0[212] = 203;
-      var0[213] = 201;
-      var0[214] = 204;
-      var0[215] = 202;
-      var0[216] = 302;
-      var0[217] = 305;
-      var0[218] = 306;
-      var0[219] = 304;
-      var0[220] = 404;
-      var0[221] = 405;
-      var0[222] = 401;
-      var0[223] = 403;
-      var0[224] = 101;
-      var0[225] = 102;
-      var0[226] = 104;
-      var0[227] = 105;
-      var0[228] = 201;
-      var0[229] = 204;
-      var0[230] = 202;
-      var0[231] = 203;
-      var0[232] = 305;
-      var0[233] = 306;
-      var0[234] = 304;
-      var0[235] = 302;
-      var0[236] = 405;
-      var0[237] = 401;
-      var0[238] = 403;
-      var0[239] = 404;
-      var0[240] = 102;
-      var0[241] = 105;
-      var0[242] = 106;
-      var0[243] = 103;
-      var0[244] = 204;
-      var0[245] = 201;
-      var0[246] = 203;
-      var0[247] = 202;
-      var0[248] = 305;
-      var0[249] = 303;
-      var0[250] = 306;
-      var0[251] = 301;
-      var0[252] = 406;
-      var0[253] = 403;
-      var0[254] = 402;
-      var0[255] = 401;
-      var0[256] = 105;
-      var0[257] = 106;
-      var0[258] = 103;
-      var0[259] = 102;
-      var0[260] = 201;
-      var0[261] = 203;
-      var0[262] = 202;
-      var0[263] = 204;
-      var0[264] = 303;
-      var0[265] = 306;
-      var0[266] = 301;
-      var0[267] = 305;
-      var0[268] = 403;
-      var0[269] = 402;
-      var0[270] = 401;
-      var0[271] = 406;
-      var0[272] = 106;
-      var0[273] = 103;
-      var0[274] = 102;
-      var0[275] = 105;
-      var0[276] = 203;
-      var0[277] = 202;
-      var0[278] = 204;
-      var0[279] = 201;
-      var0[280] = 306;
-      var0[281] = 301;
-      var0[282] = 305;
-      var0[283] = 303;
-      var0[284] = 402;
-      var0[285] = 401;
-      var0[286] = 406;
-      var0[287] = 403;
-      var0[288] = 103;
-      var0[289] = 102;
-      var0[290] = 105;
-      var0[291] = 106;
-      var0[292] = 202;
-      var0[293] = 204;
-      var0[294] = 201;
-      var0[295] = 203;
-      var0[296] = 301;
-      var0[297] = 305;
-      var0[298] = 303;
-      var0[299] = 306;
-      var0[300] = 401;
-      var0[301] = 406;
-      var0[302] = 403;
-      var0[303] = 402;
-      var0[304] = 102;
-      var0[305] = 105;
-      var0[306] = 106;
-      var0[307] = 103;
-      var0[308] = 204;
-      var0[309] = 201;
-      var0[310] = 203;
-      var0[311] = 202;
-      var0[312] = 305;
-      var0[313] = 303;
-      var0[314] = 306;
-      var0[315] = 301;
-      var0[316] = 406;
-      var0[317] = 403;
-      var0[318] = 402;
-      var0[319] = 401;
-      var0[320] = 104;
-      var0[321] = 101;
-      var0[322] = 103;
-      var0[323] = 106;
-      var0[324] = 203;
-      var0[325] = 202;
-      var0[326] = 205;
-      var0[327] = 206;
-      var0[328] = 303;
-      var0[329] = 302;
-      var0[330] = 305;
-      var0[331] = 301;
-      var0[332] = 402;
-      var0[333] = 404;
-      var0[334] = 401;
-      var0[335] = 406;
-      var0[336] = 106;
-      var0[337] = 103;
-      var0[338] = 105;
-      var0[339] = 101;
-      var0[340] = 204;
-      var0[341] = 205;
-      var0[342] = 206;
-      var0[343] = 201;
-      var0[344] = 302;
-      var0[345] = 306;
-      var0[346] = 304;
-      var0[347] = 301;
-      var0[348] = 405;
-      var0[349] = 402;
-      var0[350] = 406;
-      var0[351] = 401;
-      var0[352] = 101;
-      var0[353] = 102;
-      var0[354] = 104;
-      var0[355] = 105;
-      var0[356] = 201;
-      var0[357] = 204;
-      var0[358] = 202;
-      var0[359] = 203;
-      var0[360] = 305;
-      var0[361] = 306;
-      var0[362] = 304;
-      var0[363] = 302;
-      var0[364] = 405;
-      var0[365] = 401;
-      var0[366] = 403;
-      var0[367] = 404;
-      var0[368] = 102;
-      var0[369] = 105;
-      var0[370] = 106;
-      var0[371] = 103;
-      var0[372] = 204;
-      var0[373] = 201;
-      var0[374] = 203;
-      var0[375] = 202;
-      var0[376] = 305;
-      var0[377] = 303;
-      var0[378] = 306;
-      var0[379] = 301;
-      var0[380] = 406;
-      var0[381] = 403;
-      var0[382] = 402;
-      var0[383] = 401;
-      var0[384] = 104;
-      var0[385] = 101;
-      var0[386] = 103;
-      var0[387] = 106;
-      var0[388] = 203;
-      var0[389] = 202;
-      var0[390] = 205;
-      var0[391] = 206;
-      var0[392] = 303;
-      var0[393] = 302;
-      var0[394] = 305;
-      var0[395] = 301;
-      var0[396] = 402;
-      var0[397] = 404;
-      var0[398] = 401;
-      var0[399] = 406;
-      var0[400] = 106;
-      var0[401] = 103;
-      var0[402] = 105;
-      var0[403] = 101;
-      var0[404] = 204;
-      var0[405] = 205;
-      var0[406] = 206;
-      var0[407] = 201;
-      var0[408] = 302;
-      var0[409] = 306;
-      var0[410] = 304;
-      var0[411] = 301;
-      var0[412] = 405;
-      var0[413] = 402;
-      var0[414] = 406;
-      var0[415] = 401;
-      var0[416] = 101;
-      var0[417] = 102;
-      var0[418] = 104;
-      var0[419] = 105;
-      var0[420] = 201;
-      var0[421] = 204;
-      var0[422] = 202;
-      var0[423] = 203;
-      var0[424] = 305;
-      var0[425] = 306;
-      var0[426] = 304;
-      var0[427] = 302;
-      var0[428] = 405;
-      var0[429] = 401;
-      var0[430] = 403;
-      var0[431] = 404;
-      var0[432] = 102;
-      var0[433] = 105;
-      var0[434] = 106;
-      var0[435] = 103;
-      var0[436] = 204;
-      var0[437] = 201;
-      var0[438] = 203;
-      var0[439] = 202;
-      var0[440] = 305;
-      var0[441] = 303;
-      var0[442] = 306;
-      var0[443] = 301;
-      var0[444] = 406;
-      var0[445] = 403;
-      var0[446] = 402;
-      var0[447] = 401;
-      var0[448] = 101;
-      var0[449] = 103;
-      var0[450] = 102;
-      var0[451] = 104;
-      var0[452] = 202;
-      var0[453] = 206;
-      var0[454] = 203;
-      var0[455] = 201;
-      var0[456] = 301;
-      var0[457] = 303;
-      var0[458] = 302;
-      var0[459] = 306;
-      var0[460] = 406;
-      var0[461] = 402;
-      var0[462] = 404;
-      var0[463] = 405;
-      var0[464] = 101;
-      var0[465] = 102;
-      var0[466] = 104;
-      var0[467] = 105;
-      var0[468] = 206;
-      var0[469] = 203;
-      var0[470] = 201;
-      var0[471] = 202;
-      var0[472] = 303;
-      var0[473] = 301;
-      var0[474] = 305;
-      var0[475] = 302;
-      var0[476] = 406;
-      var0[477] = 402;
-      var0[478] = 401;
-      var0[479] = 404;
-      var0[480] = 101;
-      var0[481] = 103;
-      var0[482] = 102;
-      var0[483] = 105;
-      var0[484] = 202;
-      var0[485] = 201;
-      var0[486] = 205;
-      var0[487] = 203;
-      var0[488] = 302;
-      var0[489] = 305;
-      var0[490] = 304;
-      var0[491] = 301;
-      var0[492] = 405;
-      var0[493] = 403;
-      var0[494] = 404;
-      var0[495] = 406;
-      var0[496] = 101;
-      var0[497] = 104;
-      var0[498] = 103;
-      var0[499] = 102;
-      var0[500] = 206;
-      var0[501] = 202;
-      var0[502] = 203;
-      var0[503] = 201;
-      var0[504] = 302;
-      var0[505] = 303;
-      var0[506] = 301;
-      var0[507] = 306;
-      var0[508] = 406;
-      var0[509] = 401;
-      var0[510] = 404;
-      var0[511] = 402;
-      var0[512] = 102;
-      var0[513] = 103;
-      var0[514] = 104;
-      var0[515] = 101;
-      var0[516] = 201;
-      var0[517] = 202;
-      var0[518] = 206;
-      var0[519] = 203;
-      var0[520] = 301;
-      var0[521] = 303;
-      var0[522] = 306;
-      var0[523] = 302;
-      var0[524] = 406;
-      var0[525] = 401;
-      var0[526] = 402;
-      var0[527] = 405;
-      var0[528] = 105;
-      var0[529] = 106;
-      var0[530] = 102;
-      var0[531] = 103;
-      var0[532] = 201;
-      var0[533] = 204;
-      var0[534] = 203;
-      var0[535] = 202;
-      var0[536] = 303;
-      var0[537] = 306;
-      var0[538] = 301;
-      var0[539] = 302;
-      var0[540] = 402;
-      var0[541] = 403;
-      var0[542] = 406;
-      var0[543] = 404;
-      var0[544] = 101;
-      var0[545] = 104;
-      var0[546] = 102;
-      var0[547] = 105;
-      var0[548] = 204;
-      var0[549] = 203;
-      var0[550] = 205;
-      var0[551] = 206;
-      var0[552] = 305;
-      var0[553] = 303;
-      var0[554] = 304;
-      var0[555] = 302;
-      var0[556] = 406;
-      var0[557] = 403;
-      var0[558] = 402;
-      var0[559] = 404;
-      var0[560] = 101;
-      var0[561] = 104;
-      var0[562] = 102;
-      var0[563] = 103;
-      var0[564] = 206;
-      var0[565] = 202;
-      var0[566] = 201;
-      var0[567] = 205;
-      var0[568] = 302;
-      var0[569] = 301;
-      var0[570] = 303;
-      var0[571] = 306;
-      var0[572] = 402;
-      var0[573] = 406;
-      var0[574] = 404;
-      var0[575] = 401;
-      var0[576] = 102;
-      var0[577] = 103;
-      var0[578] = 104;
-      var0[579] = 105;
-      var0[580] = 201;
-      var0[581] = 202;
-      var0[582] = 206;
-      var0[583] = 203;
-      var0[584] = 301;
-      var0[585] = 305;
-      var0[586] = 306;
-      var0[587] = 302;
-      var0[588] = 405;
-      var0[589] = 406;
-      var0[590] = 401;
-      var0[591] = 404;
-      var0[592] = 101;
-      var0[593] = 102;
-      var0[594] = 104;
-      var0[595] = 105;
-      var0[596] = 205;
-      var0[597] = 202;
-      var0[598] = 206;
-      var0[599] = 201;
-      var0[600] = 305;
-      var0[601] = 302;
-      var0[602] = 304;
-      var0[603] = 301;
-      var0[604] = 406;
-      var0[605] = 404;
-      var0[606] = 403;
-      var0[607] = 402;
-      var0[608] = 103;
-      var0[609] = 101;
-      var0[610] = 102;
-      var0[611] = 105;
-      var0[612] = 203;
-      var0[613] = 202;
-      var0[614] = 204;
-      var0[615] = 205;
-      var0[616] = 305;
-      var0[617] = 304;
-      var0[618] = 302;
-      var0[619] = 306;
-      var0[620] = 403;
-      var0[621] = 404;
-      var0[622] = 405;
-      var0[623] = 401;
-      var0[624] = 106;
-      var0[625] = 105;
-      var0[626] = 102;
-      var0[627] = 104;
-      var0[628] = 201;
-      var0[629] = 203;
-      var0[630] = 204;
-      var0[631] = 202;
-      var0[632] = 306;
-      var0[633] = 303;
-      var0[634] = 301;
-      var0[635] = 305;
-      var0[636] = 401;
-      var0[637] = 403;
-      var0[638] = 406;
-      var0[639] = 402;
-      var0[640] = 106;
-      var0[641] = 105;
-      var0[642] = 102;
-      var0[643] = 104;
-      var0[644] = 201;
-      var0[645] = 203;
-      var0[646] = 204;
-      var0[647] = 202;
-      var0[648] = 306;
-      var0[649] = 303;
-      var0[650] = 301;
-      var0[651] = 305;
-      var0[652] = 401;
-      var0[653] = 403;
-      var0[654] = 406;
-      var0[655] = 402;
-      var0[656] = 106;
-      var0[657] = 105;
-      var0[658] = 102;
-      var0[659] = 104;
-      var0[660] = 201;
-      var0[661] = 203;
-      var0[662] = 204;
-      var0[663] = 202;
-      var0[664] = 306;
-      var0[665] = 303;
-      var0[666] = 301;
-      var0[667] = 305;
-      var0[668] = 401;
-      var0[669] = 403;
-      var0[670] = 406;
-      var0[671] = 402;
-      var0[672] = 106;
-      var0[673] = 105;
-      var0[674] = 102;
-      var0[675] = 104;
-      var0[676] = 201;
-      var0[677] = 203;
-      var0[678] = 204;
-      var0[679] = 202;
-      var0[680] = 306;
-      var0[681] = 303;
-      var0[682] = 301;
-      var0[683] = 305;
-      var0[684] = 401;
-      var0[685] = 403;
-      var0[686] = 406;
-      var0[687] = 402;
-      var0[688] = 106;
-      var0[689] = 105;
-      var0[690] = 102;
-      var0[691] = 104;
-      var0[692] = 201;
-      var0[693] = 203;
-      var0[694] = 204;
-      var0[695] = 202;
-      var0[696] = 306;
-      var0[697] = 303;
-      var0[698] = 301;
-      var0[699] = 305;
-      var0[700] = 401;
-      var0[701] = 403;
-      var0[702] = 406;
-      var0[703] = 402;
-      var0[704] = 103;
-      var0[705] = 101;
-      var0[706] = 102;
-      var0[707] = 105;
-      var0[708] = 203;
-      var0[709] = 202;
-      var0[710] = 204;
-      var0[711] = 205;
-      var0[712] = 305;
-      var0[713] = 304;
-      var0[714] = 302;
-      var0[715] = 306;
-      var0[716] = 403;
-      var0[717] = 404;
-      var0[718] = 405;
-      var0[719] = 401;
-      var0[720] = 103;
-      var0[721] = 101;
-      var0[722] = 102;
-      var0[723] = 105;
-      var0[724] = 203;
-      var0[725] = 202;
-      var0[726] = 204;
-      var0[727] = 205;
-      var0[728] = 305;
-      var0[729] = 304;
-      var0[730] = 302;
-      var0[731] = 306;
-      var0[732] = 403;
-      var0[733] = 404;
-      var0[734] = 405;
-      var0[735] = 401;
-      var0[736] = 101;
-      var0[737] = 103;
-      var0[738] = 106;
-      var0[739] = 104;
-      var0[740] = 202;
-      var0[741] = 205;
-      var0[742] = 206;
-      var0[743] = 203;
-      var0[744] = 302;
-      var0[745] = 305;
-      var0[746] = 301;
-      var0[747] = 303;
-      var0[748] = 404;
-      var0[749] = 401;
-      var0[750] = 406;
-      var0[751] = 402;
-      var0[752] = 101;
-      var0[753] = 103;
-      var0[754] = 106;
-      var0[755] = 104;
-      var0[756] = 202;
-      var0[757] = 205;
-      var0[758] = 206;
-      var0[759] = 203;
-      var0[760] = 302;
-      var0[761] = 305;
-      var0[762] = 301;
-      var0[763] = 303;
-      var0[764] = 404;
-      var0[765] = 401;
-      var0[766] = 406;
-      var0[767] = 402;
-      var0[768] = 106;
-      var0[769] = 105;
-      var0[770] = 102;
-      var0[771] = 104;
-      var0[772] = 201;
-      var0[773] = 203;
-      var0[774] = 204;
-      var0[775] = 202;
-      var0[776] = 306;
-      var0[777] = 303;
-      var0[778] = 301;
-      var0[779] = 305;
-      var0[780] = 401;
-      var0[781] = 403;
-      var0[782] = 406;
-      var0[783] = 402;
-      var0[784] = 106;
-      var0[785] = 105;
-      var0[786] = 102;
-      var0[787] = 104;
-      var0[788] = 201;
-      var0[789] = 203;
-      var0[790] = 204;
-      var0[791] = 202;
-      var0[792] = 306;
-      var0[793] = 303;
-      var0[794] = 301;
-      var0[795] = 305;
-      var0[796] = 401;
-      var0[797] = 403;
-      var0[798] = 406;
-      var0[799] = 402;
-      var0[800] = 106;
-      var0[801] = 105;
-      var0[802] = 102;
-      var0[803] = 104;
-      var0[804] = 201;
-      var0[805] = 203;
-      var0[806] = 204;
-      var0[807] = 202;
-      var0[808] = 306;
-      var0[809] = 303;
-      var0[810] = 301;
-      var0[811] = 305;
-      var0[812] = 401;
-      var0[813] = 403;
-      var0[814] = 406;
-      var0[815] = 402;
-      var0[816] = 101;
-      var0[817] = 102;
-      var0[818] = 104;
-      var0[819] = 105;
-      var0[820] = 201;
-      var0[821] = 204;
-      var0[822] = 202;
-      var0[823] = 203;
-      var0[824] = 305;
-      var0[825] = 306;
-      var0[826] = 304;
-      var0[827] = 302;
-      var0[828] = 405;
-      var0[829] = 401;
-      var0[830] = 403;
-      var0[831] = 404;
-      ensureJsonLoaded();
-   }
+    private static final int[][] DEFAULT_ARCHETYPE_POOLS = {
+            {104, 101, 103, 106, 203, 202, 205, 206, 303, 302, 305, 301, 402, 404, 401, 406},
+            {106, 103, 105, 101, 204, 205, 206, 201, 302, 306, 304, 301, 405, 402, 406, 401},
+            {101, 102, 104, 105, 201, 204, 202, 203, 305, 306, 304, 302, 405, 401, 403, 404},
+            {102, 105, 106, 103, 204, 201, 203, 202, 305, 303, 306, 301, 406, 403, 402, 401}
+    };
 
-   public static void ensureJsonLoaded() {
-      if (!jsonLoaded) {
-         jsonLoaded = true;
-         // This inherited table is packaged with the mod. Explicitly close its stream.
-         try (InputStream stream = LegacyWeaponPerks.class.getResourceAsStream("/assets/destiny2mc/perks/perk_pools.json")) {
-            if (stream != null) parseJsonOverrides(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
-         } catch (java.io.IOException failure) {
-            throw new java.io.UncheckedIOException("Unable to read bundled weapon perk pools", failure);
-         }
-      }
-   }
+    private static final String[] LEGACY_JSON_KEYS = {
+            "khvostov_7g_0x", "ammit_ar2", "sweet_business", "monte_carlo", "cerberus_plus_1",
+            "ace_of_spades", "sunshot", "thorn", "crimson", "the_last_word",
+            "izanagis_burden", "cloudstrike", "whisper_of_the_worm", "darci", "ice_breaker",
+            "the_chaperone", "ikelos_sg_v103", "conditional_finality", "tractor_cannon", "lord_of_wolves",
+            "blood_feud", "brigands_law", "tarnished_mettle", "no_reprieve",
+            "wrongful_ingress", "parole", "total_lockdown", "eternal_retribution",
+            "necrochasm", "abyss_defiant", "fang_of_ir_yut", "oversoul_edict", "word_of_crota", "swordbreaker", "song_of_ir_yut",
+            "vex_mythoclast", "fatebringer", "vision_of_confluence", "praedyths_revenge", "found_verdict",
+            "telesto", "jotunn", "merciless", "riptide", "sleeper_simulant", "taipan_4fr",
+            "coldheart", "prometheus_lens", "gjallarhorn", "two_tailed_fox", "witherhoard", "le_monarque"
+    };
 
-   private static void parseJsonOverrides(String var0) {
-      extract16Ints(var0, "\"khvostov_7g_0x\"", 0);
-      extract16Ints(var0, "\"ammit_ar2\"", 16);
-      extract16Ints(var0, "\"sweet_business\"", 32);
-      extract16Ints(var0, "\"monte_carlo\"", 48);
-      extract16Ints(var0, "\"cerberus_plus_1\"", 64);
-      extract16Ints(var0, "\"ace_of_spades\"", 80);
-      extract16Ints(var0, "\"sunshot\"", 96);
-      extract16Ints(var0, "\"thorn\"", 112);
-      extract16Ints(var0, "\"crimson\"", 128);
-      extract16Ints(var0, "\"the_last_word\"", 144);
-      extract16Ints(var0, "\"izanagis_burden\"", 160);
-      extract16Ints(var0, "\"cloudstrike\"", 176);
-      extract16Ints(var0, "\"whisper_of_the_worm\"", 192);
-      extract16Ints(var0, "\"darci\"", 208);
-      extract16Ints(var0, "\"ice_breaker\"", 224);
-      extract16Ints(var0, "\"the_chaperone\"", 240);
-      extract16Ints(var0, "\"ikelos_sg_v103\"", 256);
-      extract16Ints(var0, "\"conditional_finality\"", 272);
-      extract16Ints(var0, "\"tractor_cannon\"", 288);
-      extract16Ints(var0, "\"lord_of_wolves\"", 304);
-      extract16Ints(var0, "\"blood_feud\"", 320);
-      extract16Ints(var0, "\"brigands_law\"", 336);
-      extract16Ints(var0, "\"tarnished_mettle\"", 352);
-      extract16Ints(var0, "\"no_reprieve\"", 368);
-      extract16Ints(var0, "\"wrongful_ingress\"", 384);
-      extract16Ints(var0, "\"parole\"", 400);
-      extract16Ints(var0, "\"total_lockdown\"", 416);
-      extract16Ints(var0, "\"eternal_retribution\"", 432);
-      extract16Ints(var0, "\"necrochasm\"", 448);
-      extract16Ints(var0, "\"abyss_defiant\"", 464);
-      extract16Ints(var0, "\"fang_of_ir_yut\"", 480);
-      extract16Ints(var0, "\"oversoul_edict\"", 496);
-      extract16Ints(var0, "\"word_of_crota\"", 512);
-      extract16Ints(var0, "\"swordbreaker\"", 528);
-      extract16Ints(var0, "\"song_of_ir_yut\"", 544);
-      extract16Ints(var0, "\"vex_mythoclast\"", 560);
-      extract16Ints(var0, "\"fatebringer\"", 576);
-      extract16Ints(var0, "\"vision_of_confluence\"", 592);
-      extract16Ints(var0, "\"praedyths_revenge\"", 608);
-      extract16Ints(var0, "\"found_verdict\"", 624);
-      extract16Ints(var0, "\"telesto\"", 640);
-      extract16Ints(var0, "\"jotunn\"", 656);
-      extract16Ints(var0, "\"merciless\"", 672);
-      extract16Ints(var0, "\"riptide\"", 688);
-      extract16Ints(var0, "\"sleeper_simulant\"", 704);
-      extract16Ints(var0, "\"taipan_4fr\"", 720);
-      extract16Ints(var0, "\"coldheart\"", 736);
-      extract16Ints(var0, "\"prometheus_lens\"", 752);
-      extract16Ints(var0, "\"gjallarhorn\"", 768);
-      extract16Ints(var0, "\"two_tailed_fox\"", 784);
-      extract16Ints(var0, "\"witherhoard\"", 800);
-      extract16Ints(var0, "\"le_monarque\"", 816);
-   }
+    static {
+        for (int w = 0; w < 52; w++) {
+            int[] tpl = DEFAULT_ARCHETYPE_POOLS[w % DEFAULT_ARCHETYPE_POOLS.length];
+            System.arraycopy(tpl, 0, POOLS, w * 16, 16);
+        }
+        ensureJsonLoaded();
+    }
 
-   private static void extract16Ints(String var0, String var1, int var2) {
-      int var3 = var0.indexOf(var1);
-      if (var3 >= 0) {
-         int var4 = var0.length();
-         int var5 = var3 + var1.length();
-         int var6 = 0;
+    public static void ensureJsonLoaded() {
+        if (!jsonLoaded) {
+            jsonLoaded = true;
+            try (InputStream stream = LegacyWeaponPerks.class.getResourceAsStream("/assets/destiny2mc/perks/perk_pools.json")) {
+                if (stream != null) {
+                    parseJsonOverrides(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+                }
+            } catch (java.io.IOException failure) {
+                throw new java.io.UncheckedIOException("Unable to read bundled weapon perk pools", failure);
+            }
+        }
+    }
 
-         for (int var7 = 0; var5 < var4 && var6 < 16; var5++) {
-            char var8 = var0.charAt(var5);
-            if (var8 >= '0' && var8 <= '9') {
-               var7 = var7 * 10 + (var8 - '0');
+    private static void parseJsonOverrides(String json) {
+        for (int i = 0; i < LEGACY_JSON_KEYS.length; i++) {
+            extract16Ints(json, "\"" + LEGACY_JSON_KEYS[i] + "\"", i * 16);
+        }
+    }
+
+    private static void extract16Ints(String src, String key, int baseOffset) {
+        int idx = src.indexOf(key);
+        if (idx < 0) return;
+        int len = src.length();
+        int pos = idx + key.length();
+        int count = 0;
+        int cur = 0;
+        for (; pos < len && count < 16; pos++) {
+            char ch = src.charAt(pos);
+            if (ch >= '0' && ch <= '9') {
+                cur = cur * 10 + (ch - '0');
             } else {
-               if (var7 > 100 && var7 <= 499) {
-                  POOLS[var2 + var6] = var7;
-                  var6++;
-               }
-
-               var7 = 0;
-               if (var8 == '}' && var6 >= 16) {
-                  break;
-               }
+                if (cur > 100 && cur <= 499) {
+                    POOLS[baseOffset + count] = cur;
+                    count++;
+                }
+                cur = 0;
+                if (ch == '}' && count >= 16) break;
             }
-         }
-      }
-   }
+        }
+    }
 
-   public static String getSlotKey(int var0) {
-      if (var0 == 0) {
-         return "d2_pk0";
-      } else if (var0 == 1) {
-         return "d2_pk1";
-      } else {
-         return var0 == 2 ? "d2_pk2" : "d2_pk3";
-      }
-   }
+    public static String getSlotKey(int s) {
+        return switch (s) {
+            case 0 -> "d2_pk0";
+            case 1 -> "d2_pk1";
+            case 2 -> "d2_pk2";
+            default -> "d2_pk3";
+        };
+    }
 
-   public static String getSlotTitle(int var0) {
-      if (var0 == 0) {
-         return "BARREL";
-      } else if (var0 == 1) {
-         return "MAGAZINE";
-      } else {
-         return var0 == 2 ? "TRAIT 1" : "TRAIT 2";
-      }
-   }
+    public static String getSlotTitle(int s) {
+        return switch (s) {
+            case 0 -> "BARREL";
+            case 1 -> "MAGAZINE";
+            case 2 -> "TRAIT 1";
+            default -> "TRAIT 2";
+        };
+    }
 
-   public static int getPoolOption(int var0, int var1, int var2) {
-      if (var0 >= 0 && var0 < 52) {
-         var1 &= 3;
-         var2 &= 3;
-         return POOLS[var0 * 16 + var1 * 4 + var2];
-      } else {
-         return 101;
-      }
-   }
+    public static int getPoolOption(int weaponIdx, int socket, int option) {
+        if (weaponIdx >= 0 && weaponIdx < 52) {
+            socket &= 3;
+            option &= 3;
+            return POOLS[weaponIdx * 16 + socket * 4 + option];
+        }
+        return 101;
+    }
 
-   public static boolean isValidPerkForWeapon(int var0, int var1, int var2) {
-      for (int var3 = 0; var3 < 4; var3++) {
-         if (getPoolOption(var0, var1, var3) == var2) {
-            return true;
-         }
-      }
+    public static boolean isValidPerkForWeapon(int weaponIdx, int socket, int perkId) {
+        return WeaponPerkRegistry.isValidPerkForWeapon(weaponIdx, socket, perkId);
+    }
 
-      return false;
-   }
+    public static int getActivePerk(ItemStack stack, WeaponSpec spec, int socket) {
+        return WeaponPerkRegistry.getActivePerk(stack, spec, socket);
+    }
 
-   public static int getActivePerk(ItemStack var0, WeaponSpec var1, int var2) {
-      int var3 = getPoolOption(var1.index, var2, 0);
-      if (var0 != null) {
-         int var4 = GunDataHelper.getInt(var0, getSlotKey(var2), var3);
-         if (isValidPerkForWeapon(var1.index, var2, var4)) {
-            return var4;
-         }
-      }
+    public static void setActivePerk(ItemStack stack, WeaponSpec spec, int socket, int perkId) {
+        GunDataHelper.setInt(stack, getSlotKey(socket), perkId);
+        int cap = WeaponPerkRegistry.getEffectiveMagSize(stack, spec);
+        int mag = GunDataHelper.getInt(stack, "d2_mag", spec.magSize);
+        if (mag > cap) {
+            GunDataHelper.setInt(stack, "d2_mag", cap);
+        }
+    }
 
-      return var3;
-   }
+    public static String getPerkName(int id) {
+        return switch (id) {
+            // Barrels (101-112)
+            case 101 -> "Hammer-Forged Rifling";
+            case 102 -> "Polygonal Rifling";
+            case 103 -> "Corkscrew Rifling";
+            case 104 -> "Arrowhead Brake";
+            case 105 -> "Full Bore";
+            case 106 -> "Smallbore";
+            case 107 -> "Fluted Barrel";
+            case 108 -> "Extended Barrel";
+            case 109 -> "Chambered Compensator";
+            case 110 -> "Rifled Barrel";
+            case 111 -> "Barrel Shroud";
+            case 112 -> "Linear Compensator";
 
-   public static void setActivePerk(ItemStack var0, WeaponSpec var1, int var2, int var3) {
-      GunDataHelper.setInt(var0, getSlotKey(var2), var3);
-      int var4 = WeaponPerkRegistry.getEffectiveMagSize(var0, var1);
-      int var5 = GunDataHelper.getInt(var0, "d2_mag", var1.magSize);
-      if (var5 > var4) {
-         GunDataHelper.setInt(var0, "d2_mag", var4);
-      }
-   }
+            // Magazines (201-214)
+            case 201 -> "Accurized Rounds";
+            case 202 -> "Appended Mag";
+            case 203 -> "Tactical Mag";
+            case 204 -> "Flared Magwell";
+            case 205 -> "High-Caliber Rounds";
+            case 206 -> "Ricochet Rounds";
+            case 207 -> "Light Mag";
+            case 208 -> "Alloy Magazine";
+            case 209 -> "Armor-Piercing Rounds";
+            case 210 -> "Extended Mag";
+            case 211 -> "Seraph Rounds";
+            case 212 -> "Assault Mag";
+            case 213 -> "Phase Magazine";
+            case 214 -> "Drop Mag";
 
-   public static String getPerkName(int var0) {
-      if (var0 == 101) {
-         return "Hammer-Forged Rifling";
-      } else if (var0 == 102) {
-         return "Polygonal Rifling";
-      } else if (var0 == 103) {
-         return "Corkscrew Rifling";
-      } else if (var0 == 104) {
-         return "Arrowhead Brake";
-      } else if (var0 == 105) {
-         return "Full Bore";
-      } else if (var0 == 106) {
-         return "Smallbore";
-      } else if (var0 == 201) {
-         return "Accurized Rounds";
-      } else if (var0 == 202) {
-         return "Appended Mag";
-      } else if (var0 == 203) {
-         return "Tactical Mag";
-      } else if (var0 == 204) {
-         return "Flared Magwell";
-      } else if (var0 == 205) {
-         return "High-Caliber Rounds";
-      } else if (var0 == 206) {
-         return "Ricochet Rounds";
-      } else if (var0 == 301) {
-         return "Outlaw";
-      } else if (var0 == 302) {
-         return "Rapid Hit";
-      } else if (var0 == 303) {
-         return "Subsistence";
-      } else if (var0 == 304) {
-         return "Fourth Time's the Charm";
-      } else if (var0 == 305) {
-         return "Rewind Rounds";
-      } else if (var0 == 306) {
-         return "Opening Shot";
-      } else if (var0 == 401) {
-         return "Kill Clip";
-      } else if (var0 == 402) {
-         return "Rampage";
-      } else if (var0 == 403) {
-         return "Vorpal Weapon";
-      } else if (var0 == 404) {
-         return "Frenzy";
-      } else if (var0 == 405) {
-         return "Explosive Payload";
-      } else if (var0 == 406) {
-         return "Elemental Detonator";
-      } else if (var0 == 500) {
-         return "Factory finish";
-      } else if (var0 == 501) {
-         return "Range masterwork";
-      } else if (var0 == 502) {
-         return "Stability masterwork";
-      } else if (var0 == 503) {
-         return "Reload masterwork";
-      } else if (var0 == 504) {
-         return "Accuracy masterwork";
-      } else if (var0 == 600) {
-         return "Empty mod socket";
-      } else if (var0 == 601) {
-         return "Targeting adjuster";
-      } else if (var0 == 602) {
-         return "Backup mag";
-      } else if (var0 == 603) {
-         return "Counterbalance stock";
-      } else {
-         return var0 == 604 ? "Major spec" : "Standard Frame";
-      }
-   }
+            // Trait 1 (301-320)
+            case 301 -> "Outlaw";
+            case 302 -> "Rapid Hit";
+            case 303 -> "Subsistence";
+            case 304 -> "Fourth Time's the Charm";
+            case 305 -> "Rewind Rounds";
+            case 306 -> "Opening Shot";
+            case 307 -> "Perpetual Motion";
+            case 308 -> "Reconstruction";
+            case 309 -> "Envious Assassin";
+            case 310 -> "Heal Clip";
+            case 311 -> "Demolitionist";
+            case 312 -> "Pugilist";
+            case 313 -> "Slice";
+            case 314 -> "Rimestealer";
+            case 315 -> "Keep Away";
+            case 316 -> "Shoot to Loot";
+            case 317 -> "Triple Tap";
+            case 318 -> "Strategist";
+            case 319 -> "Scout's Compass";
+            case 320 -> "Transmat Siphon";
 
-   public static String getPerkDesc(int var0) {
-      if (var0 == 101) {
-         return "+18% Range, -10% Spread";
-      } else if (var0 == 102) {
-         return "-22% Recoil Kick (High Stability)";
-      } else if (var0 == 103) {
-         return "+10% Range, -12% Recoil, -8% Reload Time";
-      } else if (var0 == 104) {
-         return "-45% Horizontal Drift, -12% Recoil";
-      } else if (var0 == 105) {
-         return "+28% Max Range, +12% Recoil Kick";
-      } else if (var0 == 106) {
-         return "+12% Range, -14% Recoil & Spread";
-      } else if (var0 == 201) {
-         return "+15% Range, -12% ADS Cone";
-      } else if (var0 == 202) {
-         return "+25% Magazine Capacity";
-      } else if (var0 == 203) {
-         return "+12% Magazine, -12% Reload Time, -8% Recoil";
-      } else if (var0 == 204) {
-         return "-25% Reload Time, -6% Recoil";
-      } else if (var0 == 205) {
-         return "+6% Impact Damage & Heavy Target Stagger";
-      } else if (var0 == 206) {
-         return "+8% Range, -10% Recoil & Wall-Spark Splash";
-      } else if (var0 == 301) {
-         return "Precision kills cut next reload time by 40%.";
-      } else if (var0 == 302) {
-         return "Precision hits stack x1-x5 faster reload & stability.";
-      } else if (var0 == 303) {
-         return "Kills partially refill the magazine from reserves.";
-      } else if (var0 == 304) {
-         return "4 rapid precision hits return 2 rounds to the mag.";
-      } else if (var0 == 305) {
-         return "Emptying the mag refills rounds based on hits landed.";
-      } else if (var0 == 306) {
-         return "Opening attack has +20% range, -50% spread & +10% crit.";
-      } else if (var0 == 401) {
-         return "Reloading after a kill grants +25% damage for 5s.";
-      } else if (var0 == 402) {
-         return "Kills stack Rampage x1-x3 (up to +33% damage).";
-      } else if (var0 == 403) {
-         return "+20% bonus damage against Bosses, Vehicles & Captains.";
-      } else if (var0 == 404) {
-         return "Sustained combat grants +15% damage & -25% reload time.";
-      } else if (var0 == 405) {
-         return "Projectiles detonate on impact for +15% blast damage.";
-      } else if (var0 == 406) {
-         return "Kills unleash a matching Elemental shockwave.";
-      } else if (var0 == 500) {
-         return "No additional modifier.";
-      } else if (var0 == 501) {
-         return "Effective range +10%.";
-      } else if (var0 == 502) {
-         return "Vertical and horizontal recoil -12%.";
-      } else if (var0 == 503) {
-         return "Reload time -12%.";
-      } else if (var0 == 504) {
-         return "Hip-fire and aimed spread -12%.";
-      } else if (var0 == 600) {
-         return "No additional modifier.";
-      } else if (var0 == 601) {
-         return "Aimed spread -15%.";
-      } else if (var0 == 602) {
-         return "Magazine capacity +15%, rounded up, minimum +1.";
-      } else if (var0 == 603) {
-         return "Horizontal recoil -20%.";
-      } else {
-         return var0 == 604 ? "Damage +8% against targets with at least 40 maximum health." : "Balanced factory tuning.";
-      }
-   }
+            // Trait 2 (401-422)
+            case 401 -> "Kill Clip";
+            case 402 -> "Rampage";
+            case 403 -> "Vorpal Weapon";
+            case 404 -> "Frenzy";
+            case 405 -> "Explosive Payload";
+            case 406 -> "Elemental Detonator";
+            case 407 -> "Incandescent";
+            case 408 -> "Voltshot";
+            case 409 -> "Jolting Feedback";
+            case 410 -> "Destabilizing Rounds";
+            case 411 -> "Headstone";
+            case 412 -> "Hatchling";
+            case 413 -> "Kinetic Tremors";
+            case 414 -> "Bait and Switch";
+            case 415 -> "Desperado";
+            case 416 -> "Onslaught";
+            case 417 -> "Firefly";
+            case 418 -> "Target Lock";
+            case 419 -> "Sword Logic";
+            case 420 -> "Wolfpack Micro-Darts";
+            case 421 -> "Nanite Swarmlet";
+            case 422 -> "Necrotic Flechette";
 
-   public static int getEffectiveMagSize(ItemStack var0, WeaponSpec var1) {
-      int var2 = var1.magSize;
-      int var3 = getActivePerk(var0, var1, 1);
-      if (var3 == 202) {
-         int var5 = var2 * 25 / 100;
-         if (var5 < 1) {
-            var5 = 1;
-         }
+            // Masterworks (500-507)
+            case 500 -> "Factory Finish";
+            case 501 -> "Range Masterwork";
+            case 502 -> "Stability Masterwork";
+            case 503 -> "Reload Masterwork";
+            case 504 -> "Accuracy Masterwork";
+            case 505 -> "Handling Masterwork";
+            case 506 -> "Charge / Rate Masterwork";
+            case 507 -> "Impact / Blast Masterwork";
 
-         return var2 + var5;
-      } else if (var3 == 203) {
-         int var4 = var2 * 12 / 100;
-         if (var4 < 1) {
-            var4 = 1;
-         }
+            // Weapon Mods (600-608)
+            case 600 -> "Empty Mod Socket";
+            case 601 -> "Targeting Adjuster";
+            case 602 -> "Backup Mag";
+            case 603 -> "Counterbalance Stock";
+            case 604 -> "Major Spec";
+            case 605 -> "Boss Spec";
+            case 606 -> "Minor Spec";
+            case 607 -> "Adept Big Ones";
+            case 608 -> "Quick Access Sling";
+            default -> "Standard Frame";
+        };
+    }
 
-         return var2 + var4;
-      } else {
-         return var2;
-      }
-   }
+    public static String getPerkDesc(int id) {
+        return switch (id) {
+            // Barrels
+            case 101 -> "+18% Range, -10% Spread.";
+            case 102 -> "-22% Recoil Kick (High Stability).";
+            case 103 -> "+10% Range, -12% Recoil, -8% Reload Time.";
+            case 104 -> "-45% Horizontal Drift, -12% Recoil.";
+            case 105 -> "+28% Max Range, +12% Recoil Kick.";
+            case 106 -> "+12% Range, -14% Recoil & Spread.";
+            case 107 -> "-16% Spread, -14% Reload Time, -8% Recoil.";
+            case 108 -> "+22% Range, -25% Horizontal Drift, +6% Reload Time.";
+            case 109 -> "-18% Recoil Kick, -30% Horizontal Drift.";
+            case 110 -> "+24% Range, -8% ADS Spread, +10% Reload Time.";
+            case 111 -> "-18% Recoil Kick, -15% Reload Time.";
+            case 112 -> "+8% Range, -12% Recoil Kick, -30% Horizontal Drift.";
 
-   public static float getEffectiveRange(ItemStack var0, WeaponSpec var1, long var2) {
-      float var4 = var1.range;
-      int var5 = getActivePerk(var0, var1, 0);
-      if (var5 == 101) {
-         var4 *= 1.18F;
-      }
+            // Magazines
+            case 201 -> "+15% Range, -12% ADS Cone.";
+            case 202 -> "+25% Magazine Capacity.";
+            case 203 -> "+12% Magazine, -12% Reload Time, -8% Recoil.";
+            case 204 -> "-25% Reload Time, -6% Recoil.";
+            case 205 -> "+6% Impact Damage & Heavy Target Stagger.";
+            case 206 -> "+8% Range, -10% Recoil & Wall-Spark Splash.";
+            case 207 -> "+10% Range, -18% Reload Time.";
+            case 208 -> "-35% Reload Time when Magazine is Empty.";
+            case 209 -> "+1 Target Pierce & +12% Damage vs Armored/Shielded Foes.";
+            case 210 -> "+35% Magazine Capacity, +15% Reload Time.";
+            case 211 -> "Warmind Rounds: +10% Range, +1 Pierce & Solar Wall-Bounce Splash.";
+            case 212 -> "+10% Rate of Fire, -10% Recoil Kick.";
+            case 213 -> "Omolon Phase Cell: +14% Impact Damage, -15% Magazine Size.";
+            case 214 -> "-32% Reload Time, -8% ADS Spread.";
 
-      if (var5 == 103) {
-         var4 *= 1.1F;
-      }
+            // Trait 1
+            case 301 -> "Precision kills cut next reload time by 40%.";
+            case 302 -> "Precision hits stack x1-x5 faster reload & stability.";
+            case 303 -> "Kills partially refill the magazine from reserves.";
+            case 304 -> "4 rapid precision hits return 2 rounds to the mag.";
+            case 305 -> "Emptying the mag refills rounds based on hits landed.";
+            case 306 -> "Opening attack has +20% range, -50% spread & +10% crit.";
+            case 307 -> "Moving stacks Perpetual Motion x1-x2 (-20% Spread, Recoil & Reload).";
+            case 308 -> "Slowly overflows the magazine up to 1.5x capacity while carried.";
+            case 309 -> "Rapid kills stack overflow; reloading overfills mag up to 1.8x capacity.";
+            case 310 -> "[Minor Exotic] Reloading after a kill grants Cure (+4 HP) to you & nearby allies.";
+            case 311 -> "Kills refund Grenade cooldown; casting a Grenade auto-reloads this weapon.";
+            case 312 -> "Kills refund Melee energy; melee casts grant -20% recoil & spread for 5s.";
+            case 313 -> "After casting an Ability, hits Sever targets (-30% outgoing damage) for 8s.";
+            case 314 -> "Precision hits or kills on chilled/frozen foes grant Frost Armor Resistance.";
+            case 315 -> "+18% Range, -20% Reload Time & -20% Spread when no hostiles are within 8m.";
+            case 316 -> "Hits vacuum nearby Ammo Bricks, Loot & XP Orbs and refill 25% mag.";
+            case 317 -> "3 rapid precision hits return 1 round directly from thin air.";
+            case 318 -> "Kills accelerate Class Ability cooldowns and grant -15% recoil for 5s.";
+            case 319 -> "[Minor MIDA] Grants Speed I while held & highlights targets on precision hits.";
+            case 320 -> "[Minor Bad Juju] Kills refund 25% mag from thin air & grant bonus Super/Weapon XP.";
 
-      if (var5 == 105) {
-         var4 *= 1.28F;
-      }
+            // Trait 2
+            case 401 -> "Reloading after a kill grants +25% damage for 5s.";
+            case 402 -> "Kills stack Rampage x1-x3 (up to +33% damage).";
+            case 403 -> "+20% bonus damage against Bosses, Vehicles & Captains.";
+            case 404 -> "Sustained combat grants +15% damage & -25% reload time.";
+            case 405 -> "Projectiles detonate on impact for +15% blast damage.";
+            case 406 -> "Kills unleash a matching Elemental shockwave.";
+            case 407 -> "Kills spread Solar Scorch & ignite enemies within 4.5 blocks.";
+            case 408 -> "[Minor Trinity/Riskrunner] Reloading after a kill loads a chain Arc Jolt round.";
+            case 409 -> "Every 6th sustained hit discharges chain Arc Jolt lightning automatically.";
+            case 410 -> "[Minor Graviton] Kills apply Volatile to nearby foes, priming Void detonation.";
+            case 411 -> "Precision kills shatter foes in a freezing Stasis crystal burst.";
+            case 412 -> "Precision kills or 3 rapid kills spawn a seeking Strand Threadling.";
+            case 413 -> "6 rapid hits on a target emit 2 seismic shockwaves dealing Kinetic AoE.";
+            case 414 -> "Dealing damage after striking with another weapon grants +30% damage (8s).";
+            case 415 -> "Reloading after a precision kill boosts Rate of Fire by +25% for 6s.";
+            case 416 -> "Kills stack Onslaught x1-x3 (+12% / +22% / +32% Rate of Fire).";
+            case 417 -> "[Minor Ace of Spades] Precision kills trigger a Solar blast & +30% reload speed.";
+            case 418 -> "[Minor Coldheart] Sustained hits on the same target ramp damage up to +28%.";
+            case 419 -> "Kills grant +15% damage (7s), scaling to +26% / +35% on Elites & Bosses.";
+            case 420 -> "[Minor Gjallarhorn] Kills or heavy hits release 2 mini tracking Wolfpack darts.";
+            case 421 -> "[Minor Outbreak] Precision kills or 5 crits release 2 SIVA seeker mites.";
+            case 422 -> "[Minor Thorn/Osteo] Precision & rapid hits inflict Soulfire Toxin & Necrotic stacks.";
 
-      if (var5 == 106) {
-         var4 *= 1.12F;
-      }
+            // Masterworks & Mods
+            case 500, 600 -> "No additional modifier.";
+            case 501 -> "Increases effective range by 10%.";
+            case 502 -> "Reduces vertical and horizontal recoil by 12%.";
+            case 503 -> "Reduces reload time by 12%.";
+            case 504 -> "Reduces hip-fire and aimed spread by 12%.";
+            case 505 -> "Reduces reload time by 8% and spread by 10%.";
+            case 506 -> "Increases Rate of Fire by 8% and reduces Charge/Draw time by 10%.";
+            case 507 -> "Increases base impact damage by 5% and blast radius by 15%.";
+            case 601 -> "Reduces aimed spread by a further 15%.";
+            case 602 -> "Adds 15% magazine capacity, rounded up; minimum +1.";
+            case 603 -> "Reduces horizontal recoil by a further 20%.";
+            case 604 -> "Deals +8% damage to Elites & Majors (>= 40 HP).";
+            case 605 -> "Deals +10% damage to Bosses & Ultras (>= 100 HP).";
+            case 606 -> "Deals +10% damage to Rank-and-File Hostiles (< 40 HP).";
+            case 607 -> "Deals +9% damage to both Majors & Bosses (>= 40 HP).";
+            case 608 -> "Reduces reload time by 10% and hip-fire spread by 12%.";
+            default -> "Balanced factory tuning.";
+        };
+    }
 
-      int var6 = getActivePerk(var0, var1, 1);
-      if (var6 == 201) {
-         var4 *= 1.15F;
-      }
+    public static int getEffectiveMagSize(ItemStack st, WeaponSpec w) {
+        int base = w.magSize;
+        int magPerk = getActivePerk(st, w, 1);
+        return switch (magPerk) {
+            case 202 -> base + Math.max(1, base * 25 / 100);
+            case 203 -> base + Math.max(1, base * 12 / 100);
+            case 210 -> base + Math.max(2, base * 35 / 100);
+            case 213 -> Math.max(1, base - Math.max(1, base * 15 / 100));
+            default -> base;
+        };
+    }
 
-      if (var6 == 206) {
-         var4 *= 1.08F;
-      }
+    public static float getEffectiveRange(ItemStack st, WeaponSpec w, long now) {
+        float r = w.range;
+        int barrel = getActivePerk(st, w, 0);
+        switch (barrel) {
+            case 101 -> r *= 1.18f;
+            case 103 -> r *= 1.10f;
+            case 105 -> r *= 1.28f;
+            case 106 -> r *= 1.12f;
+            case 108 -> r *= 1.22f;
+            case 110 -> r *= 1.24f;
+            case 112 -> r *= 1.08f;
+            default -> {}
+        }
+        int mag = getActivePerk(st, w, 1);
+        switch (mag) {
+            case 201 -> r *= 1.15f;
+            case 206 -> r *= 1.08f;
+            case 207, 211 -> r *= 1.10f;
+            default -> {}
+        }
+        int t1 = getActivePerk(st, w, 2);
+        if (t1 == 306 && now >= GunDataHelper.getLong(st, "d2_os_cd")) {
+            r *= 1.20f;
+        } else if (t1 == 315 && GunDataHelper.getLong(st, "d2_ka_close") <= now) {
+            r *= 1.18f;
+        }
+        return r;
+    }
 
-      if (getActivePerk(var0, var1, 2) == 306 && var2 >= GunDataHelper.getLong(var0, "d2_os_cd")) {
-         var4 *= 1.2F;
-      }
+    public static float getEffectiveSpread(ItemStack st, WeaponSpec w, int ads, long now) {
+        float sp = ads != 0 ? w.adsSpread : w.hipSpread;
+        int barrel = getActivePerk(st, w, 0);
+        switch (barrel) {
+            case 101 -> sp *= 0.90f;
+            case 106 -> sp *= 0.86f;
+            case 107 -> sp *= 0.84f;
+            case 110 -> { if (ads != 0) sp *= 0.92f; }
+            default -> {}
+        }
+        int mag = getActivePerk(st, w, 1);
+        if (mag == 201 && ads != 0) sp *= 0.88f;
+        if (mag == 214 && ads != 0) sp *= 0.92f;
 
-      return var4;
-   }
+        int t1 = getActivePerk(st, w, 2);
+        if (t1 == 306 && now >= GunDataHelper.getLong(st, "d2_os_cd")) {
+            sp *= 0.50f;
+        } else if (t1 == 307 && GunDataHelper.getLong(st, "d2_pm_exp") > now) {
+            int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
+            sp *= (1.0f - 0.10f * stk);
+        } else if (t1 == 312 && GunDataHelper.getLong(st, "d2_pug_exp") > now) {
+            sp *= 0.80f;
+        } else if (t1 == 315 && GunDataHelper.getLong(st, "d2_ka_close") <= now) {
+            sp *= 0.80f;
+        }
+        return sp;
+    }
 
-   public static float getEffectiveSpread(ItemStack var0, WeaponSpec var1, int var2, long var3) {
-      float var5;
-      if (var2 != 0) {
-         var5 = var1.adsSpread;
-      } else {
-         var5 = var1.hipSpread;
-      }
+    public static float getRecoilPitchMult(ItemStack st, WeaponSpec w) {
+        float m = 1.0f;
+        int barrel = getActivePerk(st, w, 0);
+        switch (barrel) {
+            case 102 -> m *= 0.78f;
+            case 103, 104, 112 -> m *= 0.88f;
+            case 105 -> m *= 1.12f;
+            case 106 -> m *= 0.86f;
+            case 107 -> m *= 0.92f;
+            case 109, 111 -> m *= 0.82f;
+            default -> {}
+        }
+        int mag = getActivePerk(st, w, 1);
+        switch (mag) {
+            case 203 -> m *= 0.92f;
+            case 204 -> m *= 0.94f;
+            case 206, 212 -> m *= 0.90f;
+            default -> {}
+        }
+        int t1 = getActivePerk(st, w, 2);
+        if (t1 == 302) {
+            int stk = GunDataHelper.getInt(st, "d2_rh_stk", 0);
+            if (stk > 0) m *= (1.0f - stk * 0.04f);
+        } else if (t1 == 307) {
+            int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
+            if (stk > 0) m *= (1.0f - stk * 0.08f);
+        } else if (t1 == 318 && GunDataHelper.getInt(st, "d2_strat_rdy", 0) > 0) {
+            m *= 0.85f;
+        }
+        return m;
+    }
 
-      int var6 = getActivePerk(var0, var1, 0);
-      if (var6 == 101) {
-         var5 *= 0.9F;
-      }
+    public static float getRecoilYawMult(ItemStack st, WeaponSpec w) {
+        float m = 1.0f;
+        int barrel = getActivePerk(st, w, 0);
+        switch (barrel) {
+            case 102 -> m *= 0.80f;
+            case 103, 106 -> m *= 0.88f;
+            case 104 -> m *= 0.55f;
+            case 107 -> m *= 0.92f;
+            case 108 -> m *= 0.75f;
+            case 109, 112 -> m *= 0.70f;
+            case 111 -> m *= 0.85f;
+            default -> {}
+        }
+        return m;
+    }
 
-      if (var6 == 106) {
-         var5 *= 0.86F;
-      }
-
-      if (getActivePerk(var0, var1, 1) == 201 && var2 != 0) {
-         var5 *= 0.88F;
-      }
-
-      if (getActivePerk(var0, var1, 2) == 306 && var3 >= GunDataHelper.getLong(var0, "d2_os_cd")) {
-         var5 *= 0.5F;
-      }
-
-      return var5;
-   }
-
-   public static float getRecoilPitchMult(ItemStack var0, WeaponSpec var1) {
-      float var2 = 1.0F;
-      int var3 = getActivePerk(var0, var1, 0);
-      if (var3 == 102) {
-         var2 *= 0.78F;
-      }
-
-      if (var3 == 103) {
-         var2 *= 0.88F;
-      }
-
-      if (var3 == 104) {
-         var2 *= 0.88F;
-      }
-
-      if (var3 == 105) {
-         var2 *= 1.12F;
-      }
-
-      if (var3 == 106) {
-         var2 *= 0.86F;
-      }
-
-      int var4 = getActivePerk(var0, var1, 1);
-      if (var4 == 203) {
-         var2 *= 0.92F;
-      }
-
-      if (var4 == 204) {
-         var2 *= 0.94F;
-      }
-
-      if (var4 == 206) {
-         var2 *= 0.9F;
-      }
-
-      if (getActivePerk(var0, var1, 2) == 302) {
-         int var5 = GunDataHelper.getInt(var0, "d2_rh_stk", 0);
-         if (var5 > 0) {
-            var2 *= 1.0F - (float)var5 * 0.04F;
-         }
-      }
-
-      return var2;
-   }
-
-   public static float getRecoilYawMult(ItemStack var0, WeaponSpec var1) {
-      float var2 = 1.0F;
-      int var3 = getActivePerk(var0, var1, 0);
-      if (var3 == 102) {
-         var2 *= 0.8F;
-      }
-
-      if (var3 == 103) {
-         var2 *= 0.88F;
-      }
-
-      if (var3 == 104) {
-         var2 *= 0.55F;
-      }
-
-      if (var3 == 106) {
-         var2 *= 0.88F;
-      }
-
-      return var2;
-   }
-
-   public static int getEffectiveReloadTicks(ItemStack var0, WeaponSpec var1, long var2) {
-      float var4 = (float)var1.reloadTicks;
-      if (getActivePerk(var0, var1, 0) == 103) {
-         var4 *= 0.92F;
-      }
-
-      int var5 = getActivePerk(var0, var1, 1);
-      if (var5 == 203) {
-         var4 *= 0.88F;
-      }
-
-      if (var5 == 204) {
-         var4 *= 0.75F;
-      }
-
-      if (GunDataHelper.getLong(var0, "d2_outlaw") > var2) {
-         var4 *= 0.6F;
-      }
-
-      if (getActivePerk(var0, var1, 2) == 302 && GunDataHelper.getLong(var0, "d2_rh_exp") > var2) {
-         int var6 = GunDataHelper.getInt(var0, "d2_rh_stk", 0);
-         if (var6 > 0) {
-            var4 *= 1.0F - (float)var6 * 0.07F;
-         }
-      }
-
-      if (getActivePerk(var0, var1, 3) == 404 && GunDataHelper.getLong(var0, "d2_frz_exp") > var2 && var2 - GunDataHelper.getLong(var0, "d2_frz_st") >= 120L) {
-         var4 *= 0.75F;
-      }
-
-      int var7 = Math.round(var4);
-      if (var7 < 10) {
-         var7 = 10;
-      }
-
-      return var7;
-   }
-
-   public static float computeSwappableDamageMult(ItemStack var0, WeaponSpec var1, LivingEntity var2, int var3, long var4) {
-      float var6 = 1.0F;
-      if (getActivePerk(var0, var1, 1) == 205) {
-         var6 *= 1.06F;
-      }
-
-      if (getActivePerk(var0, var1, 2) == 306 && var4 >= GunDataHelper.getLong(var0, "d2_os_cd")) {
-         GunDataHelper.setLong(var0, "d2_os_cd", var4 + 70L);
-         if (var3 != 0) {
-            var6 *= 1.1F;
-         }
-      }
-
-      int var7 = getActivePerk(var0, var1, 3);
-      if (var7 == 401) {
-         if (GunDataHelper.getLong(var0, "d2_kc_exp") > var4) {
-            var6 *= 1.25F;
-         }
-      } else if (var7 == 402) {
-         if (GunDataHelper.getLong(var0, "d2_rmp_exp") > var4) {
-            int var8 = GunDataHelper.getInt(var0, "d2_rmp_stk", 0);
-            if (var8 > 0) {
-               var6 *= 1.0F + (float)var8 * 0.11F;
+    public static int getEffectiveReloadTicks(ItemStack st, WeaponSpec w, long now) {
+        float rel = w.reloadTicks;
+        int barrel = getActivePerk(st, w, 0);
+        switch (barrel) {
+            case 103 -> rel *= 0.92f;
+            case 107 -> rel *= 0.86f;
+            case 108 -> rel *= 1.06f;
+            case 110 -> rel *= 1.10f;
+            case 111 -> rel *= 0.85f;
+            default -> {}
+        }
+        int mag = getActivePerk(st, w, 1);
+        switch (mag) {
+            case 203 -> rel *= 0.88f;
+            case 204 -> rel *= 0.75f;
+            case 207 -> rel *= 0.82f;
+            case 208 -> {
+                if (st != null && GunDataHelper.getMag(st, w) <= 1) rel *= 0.65f;
             }
-         }
-      } else if (var7 == 403) {
-         if (var2 != null && !(var2.getMaxHealth() < 50.0F)) {
-            var6 *= 1.2F;
-         }
-      } else if (var7 == 404 && GunDataHelper.getLong(var0, "d2_frz_exp") > var4 && var4 - GunDataHelper.getLong(var0, "d2_frz_st") >= 120L) {
-         var6 *= 1.15F;
-      }
+            case 210 -> rel *= 1.15f;
+            case 214 -> rel *= 0.68f;
+            default -> {}
+        }
 
-      return var6;
-   }
+        if (st != null && GunDataHelper.getLong(st, "d2_outlaw") > now) {
+            rel *= 0.60f;
+        }
+        int t1 = getActivePerk(st, w, 2);
+        if (t1 == 302 && st != null && GunDataHelper.getLong(st, "d2_rh_exp") > now) {
+            int stk = GunDataHelper.getInt(st, "d2_rh_stk", 0);
+            if (stk > 0) rel *= (1.0f - stk * 0.07f);
+        } else if (t1 == 307 && st != null && GunDataHelper.getLong(st, "d2_pm_exp") > now) {
+            int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
+            rel *= (1.0f - 0.10f * stk);
+        } else if (t1 == 315 && st != null && GunDataHelper.getLong(st, "d2_ka_close") <= now) {
+            rel *= 0.80f;
+        }
 
-   public static void onSwappableReloadComplete(ItemStack var0, WeaponSpec var1, long var2) {
-      GunDataHelper.setInt(var0, "d2_rw_hits", 0);
-      if (getActivePerk(var0, var1, 3) == 401 && GunDataHelper.getLong(var0, "d2_kc_arm_exp") > var2) {
-         GunDataHelper.setLong(var0, "d2_kc_arm_exp", 0L);
-         GunDataHelper.setLong(var0, "d2_kc_exp", var2 + 100L);
-      }
-   }
+        if (getActivePerk(st, w, 3) == 404 && st != null
+                && GunDataHelper.getLong(st, "d2_frz_exp") > now
+                && now - GunDataHelper.getLong(st, "d2_frz_st") >= 120L) {
+            rel *= 0.75f;
+        }
+        return Math.max(10, Math.round(rel));
+    }
 
-   public static void onSwappableWallHit(ServerLevel var0, ServerPlayer var1, ItemStack var2, WeaponSpec var3, Vec3 var4) {
-      if (getActivePerk(var2, var3, 1) == 206) {
-         ServerBallisticsEngine.triggerAoE(var0, var1, var4.x, var4.y, var4.z, 2.0, 3.5F, var3.element);
-      }
-   }
+    public static float computeSwappableDamageMult(ItemStack st, WeaponSpec w, LivingEntity target, int crit, long now) {
+        float mult = 1.0f;
+        int mag = getActivePerk(st, w, 1);
+        if (mag == 205) {
+            mult *= 1.06f;
+        } else if (mag == 209 && target != null
+                && (target.getArmorValue() > 0 || target.getPersistentData().getFloat("CorpusShield") > 0f)) {
+            mult *= 1.12f;
+        } else if (mag == 213) {
+            mult *= 1.14f;
+        }
 
-   public static void onSwappablePostHit(
-      ServerLevel var0, ServerPlayer var1, ItemStack var2, WeaponSpec var3, LivingEntity var4, Vec3 var5, int var6, int var7, long var8
-   ) {
-      int var10 = getActivePerk(var2, var3, 1);
-      int var11 = getActivePerk(var2, var3, 2);
-      int var12 = getActivePerk(var2, var3, 3);
-      int var13 = WeaponPerkRegistry.getEffectiveMagSize(var2, var3);
-      if (var10 == 205) {
-         var4.knockback(0.32, var1.getX() - var4.getX(), var1.getZ() - var4.getZ());
-      }
+        int t1 = getActivePerk(st, w, 2);
+        if (t1 == 306 && now >= GunDataHelper.getLong(st, "d2_os_cd")) {
+            GunDataHelper.setLong(st, "d2_os_cd", now + 70L);
+            if (crit != 0) mult *= 1.10f;
+        }
 
-      if (var12 == 404) {
-         if (GunDataHelper.getLong(var2, "d2_frz_exp") <= var8) {
-            GunDataHelper.setLong(var2, "d2_frz_st", var8);
-         }
-
-         GunDataHelper.setLong(var2, "d2_frz_exp", var8 + 120L);
-      }
-
-      if (var11 == 301) {
-         if (var6 != 0 && var7 != 0) {
-            GunDataHelper.setLong(var2, "d2_outlaw", var8 + 100L);
-         }
-      } else if (var11 == 302) {
-         if (var6 != 0) {
-            int var14;
-            if (GunDataHelper.getLong(var2, "d2_rh_exp") <= var8) {
-               var14 = 0;
-            } else {
-               var14 = GunDataHelper.getInt(var2, "d2_rh_stk", 0);
+        int t2 = getActivePerk(st, w, 3);
+        switch (t2) {
+            case 401 -> {
+                if (GunDataHelper.getLong(st, "d2_kc_exp") > now) mult *= 1.25f;
             }
-
-            if (++var14 > 5) {
-               var14 = 5;
+            case 402 -> {
+                if (GunDataHelper.getLong(st, "d2_rmp_exp") > now) {
+                    int stk = GunDataHelper.getInt(st, "d2_rmp_stk", 0);
+                    if (stk > 0) mult *= (1.0f + stk * 0.11f);
+                }
             }
-
-            GunDataHelper.setInt(var2, "d2_rh_stk", var14);
-            GunDataHelper.setLong(var2, "d2_rh_exp", var8 + 80L);
-         }
-      } else if (var11 == 303) {
-         if (var7 != 0) {
-            int var17 = var13 * 18 / 100;
-            if (var17 < 1) {
-               var17 = 1;
+            case 403 -> {
+                if (target != null && target.getMaxHealth() >= 50.0f) mult *= 1.20f;
             }
-
-            int var15 = GunDataHelper.getMag(var2, var3) + var17;
-            if (var15 > var13) {
-               var15 = var13;
+            case 404 -> {
+                if (GunDataHelper.getLong(st, "d2_frz_exp") > now
+                        && now - GunDataHelper.getLong(st, "d2_frz_st") >= 120L) {
+                    mult *= 1.15f;
+                }
             }
-
-            GunDataHelper.setInt(var2, "d2_mag", var15);
-         }
-      } else if (var11 == 304) {
-         if (var6 != 0) {
-            int var18;
-            if (GunDataHelper.getLong(var2, "d2_fttc_exp") <= var8) {
-               var18 = 0;
-            } else {
-               var18 = GunDataHelper.getInt(var2, "d2_fttc", 0);
+            case 408 -> {
+                if (GunDataHelper.getLong(st, "d2_vs_rdy") > now) mult *= 1.20f;
             }
-
-            var18++;
-            GunDataHelper.setLong(var2, "d2_fttc_exp", var8 + 60L);
-            if (var18 >= 4) {
-               GunDataHelper.setInt(var2, "d2_fttc", 0);
-               int var23 = GunDataHelper.getMag(var2, var3) + 2;
-               if (var23 > var13) {
-                  var23 = var13;
-               }
-
-               GunDataHelper.setInt(var2, "d2_mag", var23);
-            } else {
-               GunDataHelper.setInt(var2, "d2_fttc", var18);
+            case 414 -> {
+                if (GunDataHelper.getLong(st, "d2_bns_exp") > now) mult *= 1.30f;
             }
-         } else {
-            GunDataHelper.setInt(var2, "d2_fttc", 0);
-         }
-      } else if (var11 == 305) {
-         int var20 = GunDataHelper.getInt(var2, "d2_rw_hits", 0) + 1;
-         if (GunDataHelper.getMag(var2, var3) <= 0 && var20 >= 2) {
-            int var24 = var20 * 60 / 100;
-            if (var24 < 1) {
-               var24 = 1;
+            case 418 -> {
+                if (target != null && GunDataHelper.getInt(st, "d2_tl_eid", -1) == target.getId()
+                        && GunDataHelper.getLong(st, "d2_tl_exp") > now) {
+                    int stk = Math.clamp(GunDataHelper.getInt(st, "d2_tl_stk", 0), 0, 8);
+                    mult *= (1.0f + stk * 0.035f);
+                }
             }
-
-            if (var24 > var13) {
-               var24 = var13;
+            case 419 -> {
+                if (GunDataHelper.getLong(st, "d2_sl_exp") > now) {
+                    int tier = GunDataHelper.getInt(st, "d2_sl_tier", 1);
+                    mult *= (tier >= 3 ? 1.35f : (tier == 2 ? 1.26f : 1.15f));
+                }
             }
+            default -> {}
+        }
+        return mult;
+    }
 
-            GunDataHelper.setInt(var2, "d2_mag", var24);
-            GunDataHelper.setInt(var2, "d2_rw_hits", 0);
-         } else {
-            GunDataHelper.setInt(var2, "d2_rw_hits", var20);
-         }
-      }
+    public static void onSwappableReloadComplete(ServerPlayer shooter, ItemStack st, WeaponSpec w, long now) {
+        GunDataHelper.setInt(st, "d2_rw_hits", 0);
+        int t1 = getActivePerk(st, w, 2);
+        int t2 = getActivePerk(st, w, 3);
 
-      if (var12 == 401) {
-         if (var7 != 0) {
-            GunDataHelper.setLong(var2, "d2_kc_arm_exp", var8 + 90L);
-            return;
-         }
-      } else if (var12 == 402) {
-         if (var7 != 0) {
-            int var21;
-            if (GunDataHelper.getLong(var2, "d2_rmp_exp") <= var8) {
-               var21 = 0;
-            } else {
-               var21 = GunDataHelper.getInt(var2, "d2_rmp_stk", 0);
+        // Envious Assassin (309): overflow mag up to 1.8x based on banked kills
+        if (t1 == 309) {
+            int banked = GunDataHelper.getInt(st, "d2_env_stk", 0);
+            if (banked > 0) {
+                GunDataHelper.setInt(st, "d2_env_stk", 0);
+                int baseCap = WeaponPerkRegistry.getEffectiveMagSize(st, w);
+                int maxCap = Math.max(baseCap + 1, Math.round(baseCap * 1.8f));
+                int bonus = Math.max(1, Math.round(baseCap * 0.15f * banked));
+                WeaponPerkRegistry.topUpMagazine(shooter, st, w, bonus, maxCap);
             }
-
-            if (++var21 > 3) {
-               var21 = 3;
+        }
+        // Heal Clip (310 - Minor Crimson/Red Death): Cure burst to wielder & nearby allies
+        if (t1 == 310 && GunDataHelper.getLong(st, "d2_hc_arm") > now && shooter != null) {
+            GunDataHelper.setLong(st, "d2_hc_arm", 0L);
+            shooter.heal(4.0f);
+            shooter.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, false, false, true));
+            if (shooter.level() instanceof ServerLevel sl) {
+                Vec3 pt = shooter.position().add(0, 0.75, 0);
+                VoxelEffects.emit(sl, VoxelCue.Kind.RING, EffectProfile.SOLAR, pt, pt, 3.2f);
+                for (ServerPlayer ally : sl.players()) {
+                    if (ally != shooter && ally.isAlive() && !ally.isSpectator() && ally.distanceToSqr(shooter) <= 36.0) {
+                        ally.heal(4.0f);
+                        ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, false, false, true));
+                    }
+                }
             }
+        }
 
-            GunDataHelper.setInt(var2, "d2_rmp_stk", var21);
-            GunDataHelper.setLong(var2, "d2_rmp_exp", var8 + 90L);
-            return;
-         }
-      } else {
-         if (var12 == 405) {
-            ServerBallisticsEngine.triggerAoE(var0, var1, var5.x, var5.y, var5.z, 2.4, var3.baseDamage * 0.22F, var3.element);
-            return;
-         }
+        // Kill Clip (401)
+        if (t2 == 401 && GunDataHelper.getLong(st, "d2_kc_arm_exp") > now) {
+            GunDataHelper.setLong(st, "d2_kc_arm_exp", 0L);
+            GunDataHelper.setLong(st, "d2_kc_exp", now + 100L);
+        }
+        // Voltshot (408)
+        if (t2 == 408 && GunDataHelper.getLong(st, "d2_vs_arm") > now) {
+            GunDataHelper.setLong(st, "d2_vs_arm", 0L);
+            GunDataHelper.setLong(st, "d2_vs_rdy", now + 140L);
+        }
+        // Desperado (415)
+        if (t2 == 415 && GunDataHelper.getLong(st, "d2_desp_arm") > now) {
+            GunDataHelper.setLong(st, "d2_desp_arm", 0L);
+            GunDataHelper.setLong(st, "d2_desp_rk", now + 120L);
+        }
+    }
 
-         if (var12 == 406 && var7 != 0) {
-            ServerBallisticsEngine.triggerAoE(var0, var1, var4.getX(), var4.getY(), var4.getZ(), 4.2, 9.0F, var3.element);
-         }
-      }
-   }
+    public static void onSwappableReloadComplete(ItemStack st, WeaponSpec w, long now) {
+        onSwappableReloadComplete(null, st, w, now);
+    }
 
-   public static void appendPerkTooltips(ItemStack var0, WeaponSpec var1, List var2) {
-      int var3 = getActivePerk(var0, var1, 0);
-      var2.add(Component.literal("▸ Barrel: ".concat(getPerkName(var3))).withStyle(ChatFormatting.GRAY));
-      var3 = getActivePerk(var0, var1, 1);
-      var2.add(Component.literal("▸ Magazine: ".concat(getPerkName(var3))).withStyle(ChatFormatting.GRAY));
-      var3 = getActivePerk(var0, var1, 2);
-      var2.add(Component.literal("▸ Trait 1: ".concat(getPerkName(var3))).withStyle(ChatFormatting.YELLOW));
-      var3 = getActivePerk(var0, var1, 3);
-      var2.add(Component.literal("▸ Trait 2: ".concat(getPerkName(var3))).withStyle(ChatFormatting.GOLD));
-   }
+    public static void onSwappableWallHit(ServerLevel level, ServerPlayer player, ItemStack st, WeaponSpec w, Vec3 hitPos) {
+        int mag = getActivePerk(st, w, 1);
+        if (mag == 206) {
+            ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 2.0, 3.5f, w.element);
+        } else if (mag == 211) {
+            ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 2.5, 4.4f, 1);
+        }
+    }
 
-   public static void serverTrySocketPerk(ServerPlayer var0, int var1, int var2, int var3) {
-      Inventory var4 = var0.getInventory();
-      ItemStack var5;
-      if (var1 >= 0 && var1 < var4.getContainerSize()) {
-         var5 = var4.getItem(var1);
-      } else {
-         var5 = var0.getItemInHand(InteractionHand.MAIN_HAND);
-      }
+    public static void onSwappablePostHit(
+            ServerLevel level, ServerPlayer player, ItemStack st, WeaponSpec w,
+            LivingEntity victim, Vec3 hitPos, int crit, int killed, long now
+    ) {
+        int mag = getActivePerk(st, w, 1);
+        int t1 = getActivePerk(st, w, 2);
+        int t2 = getActivePerk(st, w, 3);
+        int cap = WeaponPerkRegistry.getEffectiveMagSize(st, w);
 
-      WeaponSpec var6;
-      label34: {
-         if (!var5.isEmpty() && var5.getItem() instanceof DestinyGunItem) {
-            var6 = ((DestinyGunItem)var5.getItem()).spec;
-            if (var2 >= 0 && var2 <= 3 && isValidPerkForWeapon(var6.index, var2, var3) && getActivePerk(var5, var6, var2) != var3) {
-               if (var0.isCreative()) {
-                  break label34;
-               }
+        // Track slot cross-damage for Bait and Switch (414)
+        int prevSlot = player.getPersistentData().getInt("aa_bns_last_slot");
+        long prevTick = player.getPersistentData().getLong("aa_bns_last_tick");
+        int curSlot = player.getInventory().selected;
+        if (t2 == 414 && prevSlot != curSlot && now - prevTick <= 120L && GunDataHelper.getLong(st, "d2_bns_exp") <= now) {
+            GunDataHelper.setLong(st, "d2_bns_exp", now + 160L);
+        }
+        player.getPersistentData().putInt("aa_bns_last_slot", curSlot);
+        player.getPersistentData().putLong("aa_bns_last_tick", now);
 
-               Item var7 = com.jax.destiny2mc.ageless.materials.FactionComponents.findAnySalvageInInventory(var0);
-               Item var8 = Items.COPPER_INGOT;
-               if (var7 != null && GunsmithRecipes.countInInventory(var0, var8) >= 2) {
-                  GunsmithRecipes.consumeFromInventory(var0, var7, 1);
-                  GunsmithRecipes.consumeFromInventory(var0, var8, 2);
-                  break label34;
-               }
+        if (mag == 205) {
+            victim.knockback(0.32, player.getX() - victim.getX(), player.getZ() - victim.getZ());
+        }
 
-               ServerBallisticsEngine.playSound(var0.level(), var0.getX(), var0.getY(), var0.getZ(), "block.note_block.bass", 0.8F, 0.65F);
+        if (t2 == 404) {
+            if (GunDataHelper.getLong(st, "d2_frz_exp") <= now) {
+                GunDataHelper.setLong(st, "d2_frz_st", now);
             }
-         }
+            GunDataHelper.setLong(st, "d2_frz_exp", now + 120L);
+        }
 
-         return;
-      }
+        // Keep Away proximity check
+        boolean closeHostile = !level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(8.0),
+                e -> e != player && e.isAlive() && CombatRules.canDamage(player, e)).isEmpty();
+        if (closeHostile) GunDataHelper.setLong(st, "d2_ka_close", now + 30L);
 
-      setActivePerk(var5, var6, var2, var3);
-      var0.containerMenu.broadcastChanges();
-      ServerBallisticsEngine.playSound(var0.level(), var0.getX(), var0.getY(), var0.getZ(), "block.smithing_table.use", 0.9F, 1.35F);
-   }
+        // --- TRAIT 1 ---
+        switch (t1) {
+            case 301 -> {
+                if (crit != 0 && killed != 0) GunDataHelper.setLong(st, "d2_outlaw", now + 100L);
+            }
+            case 302 -> {
+                if (crit != 0) {
+                    int stk = GunDataHelper.getLong(st, "d2_rh_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_rh_stk", 0);
+                    GunDataHelper.setInt(st, "d2_rh_stk", Math.min(5, stk + 1));
+                    GunDataHelper.setLong(st, "d2_rh_exp", now + 80L);
+                }
+            }
+            case 303 -> {
+                if (killed != 0) {
+                    int ref = Math.max(1, cap * 18 / 100);
+                    WeaponPerkRegistry.topUpMagazine(player, st, w, ref, cap);
+                }
+            }
+            case 304 -> {
+                if (crit != 0) {
+                    int c = (GunDataHelper.getLong(st, "d2_fttc_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_fttc", 0)) + 1;
+                    GunDataHelper.setLong(st, "d2_fttc_exp", now + 60L);
+                    if (c >= 4) {
+                        GunDataHelper.setInt(st, "d2_fttc", 0);
+                        WeaponPerkRegistry.topUpMagazine(player, st, w, 2, cap);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_fttc", c);
+                    }
+                } else {
+                    GunDataHelper.setInt(st, "d2_fttc", 0);
+                }
+            }
+            case 305 -> {
+                int hits = GunDataHelper.getInt(st, "d2_rw_hits", 0) + 1;
+                if (GunDataHelper.getMag(st, w) <= 0 && hits >= 2) {
+                    int ref = Math.clamp(hits * 60 / 100, 1, cap);
+                    WeaponPerkRegistry.topUpMagazine(player, st, w, ref, cap);
+                    GunDataHelper.setInt(st, "d2_rw_hits", 0);
+                } else {
+                    GunDataHelper.setInt(st, "d2_rw_hits", hits);
+                }
+            }
+            case 309 -> {
+                if (killed != 0) {
+                    GunDataHelper.setInt(st, "d2_env_stk", Math.min(6, GunDataHelper.getInt(st, "d2_env_stk", 0) + 1));
+                }
+            }
+            case 310 -> {
+                if (killed != 0) GunDataHelper.setLong(st, "d2_hc_arm", now + 100L);
+            }
+            case 311 -> {
+                if (killed != 0) VoidBoundCombatEngine.siphonBinderCooldowns(player, 40);
+            }
+            case 312 -> {
+                if (killed != 0) VoidBoundCombatEngine.siphonBinderCooldowns(player, 40);
+            }
+            case 313 -> {
+                if (player.getPersistentData().getLong("aa_slice_until") > now) {
+                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.SEVER, 120);
+                    victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0), player);
+                }
+            }
+            case 314 -> {
+                boolean chilled = victim.getTicksFrozen() > 0 || victim.hasEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                if (chilled && (crit != 0 || killed != 0)) {
+                    player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 0, false, false, true));
+                    player.setAbsorptionAmount(Math.min(10.0f, player.getAbsorptionAmount() + 2.0f));
+                }
+            }
+            case 316 -> {
+                boolean vacuumed = false;
+                for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(hitPos, hitPos).inflate(4.5))) {
+                    item.setPos(player.getX(), player.getY() + 0.5, player.getZ());
+                    item.setNoPickUpDelay();
+                    vacuumed = true;
+                }
+                for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, new AABB(hitPos, hitPos).inflate(4.5))) {
+                    orb.setPos(player.getX(), player.getY() + 0.5, player.getZ());
+                    vacuumed = true;
+                }
+                if (vacuumed || killed != 0) {
+                    WeaponPerkRegistry.topUpMagazine(player, st, w, Math.max(1, cap / 4), cap);
+                }
+            }
+            case 317 -> {
+                if (crit != 0) {
+                    int c = (GunDataHelper.getLong(st, "d2_tt_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_tt_cnt", 0)) + 1;
+                    GunDataHelper.setLong(st, "d2_tt_exp", now + 60L);
+                    if (c >= 3) {
+                        GunDataHelper.setInt(st, "d2_tt_cnt", 0);
+                        WeaponPerkRegistry.topUpMagazine(player, st, w, 1, cap);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_tt_cnt", c);
+                    }
+                } else {
+                    GunDataHelper.setInt(st, "d2_tt_cnt", 0);
+                }
+            }
+            case 318 -> {
+                if (killed != 0) {
+                    VoidBoundCombatEngine.siphonBinderCooldowns(player, 45);
+                    GunDataHelper.setInt(st, "d2_strat_rdy", 1);
+                }
+            }
+            case 319 -> {
+                if (crit != 0) {
+                    victim.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false, true));
+                }
+            }
+            case 320 -> {
+                if (killed != 0) {
+                    WeaponPerkRegistry.topUpMagazine(player, st, w, Math.max(1, cap / 4), cap);
+                    GearProgressionEngine.grantWeaponXp(player, st, 12L);
+                    VoidBoundCombatEngine.siphonBinderCooldowns(player, 25);
+                }
+            }
+            default -> {}
+        }
+
+        // --- TRAIT 2 ---
+        switch (t2) {
+            case 401 -> {
+                if (killed != 0) GunDataHelper.setLong(st, "d2_kc_arm_exp", now + 90L);
+            }
+            case 402 -> {
+                if (killed != 0) {
+                    int stk = GunDataHelper.getLong(st, "d2_rmp_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_rmp_stk", 0);
+                    GunDataHelper.setInt(st, "d2_rmp_stk", Math.min(3, stk + 1));
+                    GunDataHelper.setLong(st, "d2_rmp_exp", now + 90L);
+                }
+            }
+            case 405 -> ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 2.4, w.baseDamage * 0.22f, w.element);
+            case 406 -> {
+                if (killed != 0) ServerBallisticsEngine.triggerAoE(level, player, victim.getX(), victim.getY(), victim.getZ(), 4.2, 9.0f, w.element);
+            }
+            case 407 -> {
+                if (killed != 0) {
+                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.SOLAR, hitPos, hitPos, 4.2f);
+                    for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(4.5),
+                            e -> e != player && e != victim && e.isAlive() && CombatRules.canDamage(player, e))) {
+                        near.igniteForSeconds(4);
+                        ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.SCORCH, 100);
+                        near.hurt(player.damageSources().playerAttack(player), 4.5f);
+                    }
+                }
+            }
+            case 408 -> {
+                if (GunDataHelper.getLong(st, "d2_vs_rdy") > now) {
+                    GunDataHelper.setLong(st, "d2_vs_rdy", 0L);
+                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.JOLT, 120);
+                    chainArcJolt(level, player, victim, hitPos, 5.5f, 3);
+                }
+                if (killed != 0) GunDataHelper.setLong(st, "d2_vs_arm", now + 100L);
+            }
+            case 409 -> {
+                int jf = (GunDataHelper.getLong(st, "d2_jf_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_jf_cnt", 0)) + 1;
+                GunDataHelper.setLong(st, "d2_jf_exp", now + 70L);
+                if (jf >= 6) {
+                    GunDataHelper.setInt(st, "d2_jf_cnt", 0);
+                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.JOLT, 120);
+                    chainArcJolt(level, player, victim, hitPos, 5.0f, 2);
+                } else {
+                    GunDataHelper.setInt(st, "d2_jf_cnt", jf);
+                }
+            }
+            case 410 -> {
+                if (killed != 0) {
+                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.VOID, hitPos, hitPos, 4.4f);
+                    for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(4.5),
+                            e -> e != player && e != victim && e.isAlive() && CombatRules.canDamage(player, e))) {
+                        ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.VOLATILE, 120);
+                        near.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 70, 0), player);
+                        near.hurt(player.damageSources().playerAttack(player), 5.0f);
+                    }
+                }
+            }
+            case 411 -> {
+                if (crit != 0 && killed != 0) {
+                    VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.STASIS, hitPos, hitPos, 3.4f);
+                    ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 3.8, 7.0f, 4);
+                    for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(3.8),
+                            e -> e != player && e.isAlive() && CombatRules.canDamage(player, e))) {
+                        near.setTicksFrozen(220);
+                        ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.SLOW_FREEZE, 120);
+                    }
+                }
+            }
+            case 412 -> {
+                int hk = killed != 0 ? (GunDataHelper.getInt(st, "d2_htch_k", 0) + 1) : GunDataHelper.getInt(st, "d2_htch_k", 0);
+                if ((crit != 0 && killed != 0) || hk >= 3) {
+                    GunDataHelper.setInt(st, "d2_htch_k", 0);
+                    spawnSeekingSubmunition(level, player, hitPos, 5, 6.5f);
+                } else if (killed != 0) {
+                    GunDataHelper.setInt(st, "d2_htch_k", hk);
+                }
+            }
+            case 413 -> {
+                int kt = (GunDataHelper.getLong(st, "d2_kt_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_kt_cnt", 0)) + 1;
+                GunDataHelper.setLong(st, "d2_kt_exp", now + 65L);
+                if (kt >= 6) {
+                    GunDataHelper.setInt(st, "d2_kt_cnt", 0);
+                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.KINETIC, hitPos, hitPos, 4.2f);
+                    ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 4.2, 8.5f, 0);
+                } else {
+                    GunDataHelper.setInt(st, "d2_kt_cnt", kt);
+                }
+            }
+            case 415 -> {
+                if (crit != 0 && killed != 0) GunDataHelper.setLong(st, "d2_desp_arm", now + 100L);
+            }
+            case 416 -> {
+                if (killed != 0) {
+                    int os = GunDataHelper.getLong(st, "d2_ons_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_ons_stk", 0);
+                    GunDataHelper.setInt(st, "d2_ons_stk", Math.min(3, os + 1));
+                    GunDataHelper.setLong(st, "d2_ons_exp", now + 100L);
+                }
+            }
+            case 417 -> {
+                if (crit != 0 && killed != 0) {
+                    ServerBallisticsEngine.triggerAoE(level, player, victim.getX(), victim.getY(), victim.getZ(), 3.8, 8.5f, 1);
+                    GunDataHelper.setLong(st, "d2_outlaw", now + 100L);
+                }
+            }
+            case 418 -> {
+                int prevEid = GunDataHelper.getInt(st, "d2_tl_eid", -1);
+                int stk = (prevEid == victim.getId() && GunDataHelper.getLong(st, "d2_tl_exp") > now)
+                        ? Math.min(8, GunDataHelper.getInt(st, "d2_tl_stk", 0) + 1) : 1;
+                GunDataHelper.setInt(st, "d2_tl_eid", victim.getId());
+                GunDataHelper.setInt(st, "d2_tl_stk", stk);
+                GunDataHelper.setLong(st, "d2_tl_exp", now + 45L);
+            }
+            case 419 -> {
+                if (killed != 0) {
+                    int tier = victim.getMaxHealth() >= 100f ? 3 : (victim.getMaxHealth() >= 40f ? 2 : 1);
+                    int curTier = GunDataHelper.getLong(st, "d2_sl_exp") > now ? GunDataHelper.getInt(st, "d2_sl_tier", 1) : 0;
+                    GunDataHelper.setInt(st, "d2_sl_tier", Math.max(curTier, tier));
+                    GunDataHelper.setLong(st, "d2_sl_exp", now + 140L);
+                }
+            }
+            case 420 -> {
+                int wp = GunDataHelper.getInt(st, "d2_wp_cnt", 0) + 1;
+                if (killed != 0 || (w.usesSpecialAmmo && wp >= 3)) {
+                    GunDataHelper.setInt(st, "d2_wp_cnt", 0);
+                    spawnSeekingSubmunition(level, player, hitPos, 1, 4.5f);
+                    spawnSeekingSubmunition(level, player, hitPos.add(0.25, 0.15, -0.25), 1, 4.5f);
+                } else {
+                    GunDataHelper.setInt(st, "d2_wp_cnt", wp);
+                }
+            }
+            case 421 -> {
+                int ns = crit != 0 ? (GunDataHelper.getInt(st, "d2_ns_cnt", 0) + 1) : 0;
+                if ((crit != 0 && killed != 0) || ns >= 5) {
+                    GunDataHelper.setInt(st, "d2_ns_cnt", 0);
+                    VoidBoundCombatEngine.spawnSivaNaniteSwarm(level, player, victim, hitPos, 2);
+                } else {
+                    GunDataHelper.setInt(st, "d2_ns_cnt", ns);
+                }
+            }
+            case 422 -> {
+                int nf = GunDataHelper.getInt(st, "d2_nf_cnt", 0) + 1;
+                if (crit != 0 || nf >= 3) {
+                    GunDataHelper.setInt(st, "d2_nf_cnt", 0);
+                    victim.addEffect(new MobEffectInstance(MobEffects.POISON, 65, 1), player);
+                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.NECROTIC, 110);
+                } else {
+                    GunDataHelper.setInt(st, "d2_nf_cnt", nf);
+                }
+            }
+            default -> {}
+        }
+    }
+
+    private static void chainArcJolt(ServerLevel level, ServerPlayer player, LivingEntity origin, Vec3 pos, float dmg, int count) {
+        List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(6.0),
+                        e -> e != player && e != origin && e.isAlive() && CombatRules.canDamage(player, e))
+                .stream()
+                .sorted(Comparator.comparingDouble(e -> e.distanceToSqr(pos)))
+                .limit(count)
+                .toList();
+        Vec3 from = pos;
+        for (LivingEntity next : targets) {
+            Vec3 to = next.getBoundingBox().getCenter();
+            VoxelEffects.emit(level, VoxelCue.Kind.TRACE, EffectProfile.ARC, from, to, 1.0f);
+            next.invulnerableTime = 0;
+            next.hurt(player.damageSources().playerAttack(player), dmg);
+            ElementalPrimerEngine.applyStatus(player, next, ElementalPrimerEngine.StatusVerb.JOLT, 100);
+            from = to;
+        }
+    }
+
+    private static void spawnSeekingSubmunition(ServerLevel level, ServerPlayer player, Vec3 pos, int elem, float dmg) {
+        Vec3 start = pos.add(0, 0.35, 0);
+        LivingEntity nearest = level.getEntitiesOfClass(LivingEntity.class, new AABB(start, start).inflate(8.0),
+                        e -> e != player && e.isAlive() && CombatRules.canDamage(player, e))
+                .stream()
+                .min(Comparator.comparingDouble(e -> e.distanceToSqr(start)))
+                .orElse(null);
+        Vec3 dir = nearest != null
+                ? nearest.getBoundingBox().getCenter().subtract(start).normalize()
+                : new Vec3(player.getRandom().nextDouble() - 0.5, 0.45, player.getRandom().nextDouble() - 0.5).normalize();
+        FrontierProjectile dart = FrontierProjectile.launch(level, player, start, dir, 0.72f, dmg, elem, 8, 1.2f);
+        if (nearest != null) dart.target(nearest);
+    }
+
+    public static void appendPerkTooltips(ItemStack st, WeaponSpec w, List<Component> out) {
+        WeaponPerkRegistry.appendPerkTooltips(st, w, out);
+    }
+
+    public static void serverTrySocketPerk(ServerPlayer player, int invSlot, int socket, int perkId) {
+        WeaponPerkRegistry.serverTrySocketPerk(player, invSlot, socket, perkId);
+    }
 }

@@ -6,7 +6,7 @@
         "type": "minecraft:weighted_state_provider",
         "entries": [
           {
-            "weight": 6,
+            "weight": 5,
             "data": {
               "Name": "minecraft:blackstone"
             }
@@ -14,16 +14,13 @@
           {
             "weight": 3,
             "data": {
-              "Name": "minecraft:basalt",
-              "Properties": {
-                "axis": "y"
-              }
+              "Name": "destiny2mc:cabal_imperial_plating"
             }
           },
           {
-            "weight": 2,
+            "weight": 1,
             "data": {
-              "Name": "minecraft:magma_block"
+              "Name": "destiny2mc:cabal_thermal_vent"
             }
           }
         ]
@@ -33,6 +30,8 @@
     "target": {
       "type": "minecraft:matching_blocks",
       "blocks": [
+        "destiny2mc:cabal_imperial_plating",
+        "destiny2mc:cabal_bastion_trim",
         "minecraft:coarse_dirt",
         "minecraft:red_sand",
         "minecraft:orange_terracotta",

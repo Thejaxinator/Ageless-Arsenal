@@ -3,16 +3,16 @@
   "result": "destiny2mc:aksondol",
   "materials": [
     {
+      "item": "destiny2mc:rare_engram",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
+      "count": 4
+    },
+    {
       "item": "minecraft:iron_ingot",
       "count": 6
-    },
-    {
-      "item": "minecraft:packed_ice",
-      "count": 2
-    },
-    {
-      "item": "minecraft:quartz",
-      "count": 4
     }
   ]
 }

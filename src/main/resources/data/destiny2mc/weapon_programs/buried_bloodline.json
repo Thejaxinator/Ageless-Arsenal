@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "projectile",
+  "flight": "bolt",
+  "speed": 2.8,
+  "count": 2,
+  "pattern": "fan",
+  "angle": 1.2,
+  "fx": "void",
+  "cooldown": 11
+}

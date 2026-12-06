@@ -303,7 +303,7 @@ public class ClientWeaponState {
                             fireCooldown = weaponSpec.fireDelayTicks;
                             return;
                         }
-                        float f6 = weaponSpec.fireDelayTicks;
+                        float f6 = weaponSpec.fireDelayTicks / Math.max(0.5f, WeaponPerkRegistry.getRpmMultiplier(itemStack, weaponSpec, l));
                         if ((weaponSpec.perkId == 7 || weaponSpec.perkId == 29 || weaponSpec.perkId == 28) && GunDataHelper.getLong(itemStack, "d2_pexp") > l) {
                             f6 *= 0.7f;
                         }

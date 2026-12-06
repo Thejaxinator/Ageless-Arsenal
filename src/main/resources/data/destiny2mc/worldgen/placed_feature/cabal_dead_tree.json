@@ -32,7 +32,9 @@
           "minecraft:terracotta",
           "minecraft:basalt",
           "minecraft:blackstone",
-          "minecraft:grass_block"
+          "minecraft:grass_block",
+          "destiny2mc:cabal_imperial_plating",
+          "destiny2mc:cabal_bastion_trim"
         ]
       }
     },

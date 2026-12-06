@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:tenno_foundry",
+  "result": "destiny2mc:amprex",
+  "materials": [
+    {
+      "item": "destiny2mc:legendary_engram",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:foundry_calibration_data",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
+      "count": 6
+    }
+  ]
+}

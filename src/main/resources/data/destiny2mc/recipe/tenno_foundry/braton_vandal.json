@@ -7,12 +7,16 @@
       "count": 1
     },
     {
-      "item": "minecraft:prismarine_shard",
-      "count": 6
+      "item": "destiny2mc:legendary_engram",
+      "count": 1
     },
     {
-      "item": "minecraft:lapis_lazuli",
-      "count": 4
+      "item": "destiny2mc:foundry_calibration_data",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
+      "count": 6
     }
   ]
 }

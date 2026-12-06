@@ -32,7 +32,9 @@
           "minecraft:polished_andesite",
           "minecraft:calcite",
           "minecraft:grass_block",
-          "minecraft:dirt"
+          "minecraft:dirt",
+          "destiny2mc:vex_machined_stone",
+          "destiny2mc:vex_brass_casing"
         ]
       }
     },

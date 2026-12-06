@@ -197,21 +197,9 @@ public class ServerBallisticsEngine {
    }
 
    public static void decryptExoticEngram(Level var0, Player var1, ItemStack var2) {
-      int var3 = (int)(Math.random() * 40.0);
-      if (var3 >= 40) {
-         var3 = 39;
+      if (!var0.isClientSide() && var1 instanceof ServerPlayer sp) {
+         com.jax.destiny2mc.progression.ExoticRitualAndLoadoutEngine.tryDecodeAtStation(sp, var2);
       }
-
-      ItemStack var4 = ModRegistries.createWeaponStackByIndex(var3);
-      if (!var1.addItem(var4)) {
-         var1.drop(var4, false);
-      }
-
-      if (!var1.isCreative()) {
-         var2.shrink(1);
-      }
-
-      playSound(var0, var1.getX(), var1.getY(), var1.getZ(), "block.amethyst_block.chime", 1.2F, 1.25F);
    }
 
    public static void triggerAoE(ServerLevel var0, ServerPlayer var1, double var2, double var4, double var6, double var8, float var10, int var11) {

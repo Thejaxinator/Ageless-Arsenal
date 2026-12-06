@@ -13,7 +13,7 @@
         "provider": {
           "type": "minecraft:simple_state_provider",
           "state": {
-            "Name": "minecraft:deepslate_bricks"
+            "Name": "destiny2mc:fallen_ketch_plating"
           }
         }
       },
@@ -22,7 +22,7 @@
         "provider": {
           "type": "minecraft:simple_state_provider",
           "state": {
-            "Name": "minecraft:sea_lantern"
+            "Name": "destiny2mc:fallen_ether_conduit"
           }
         }
       },
@@ -31,7 +31,7 @@
         "provider": {
           "type": "minecraft:simple_state_provider",
           "state": {
-            "Name": "minecraft:cyan_stained_glass"
+            "Name": "destiny2mc:fallen_splice_grate"
           }
         }
       },

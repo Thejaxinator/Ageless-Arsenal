@@ -50,7 +50,8 @@ public final class AmmoTierResolver {
                 || "sleeper_simulant".equals(spec.id)
                 || "taipan_4fr".equals(spec.id)
                 || "hammerhead".equals(spec.id)
-                || "tractor_cannon".equals(spec.id);
+                || "tractor_cannon".equals(spec.id)
+                || "anarchy".equals(spec.id);
     }
 
     public static int defaultHeavyReserve(WeaponSpec spec) {
@@ -60,6 +61,7 @@ public final class AmmoTierResolver {
         if ("taipan_4fr".equals(spec.id)) return 18;
         if ("whisper_of_the_worm".equals(spec.id)) return 15;
         if ("darci".equals(spec.id) || "tractor_cannon".equals(spec.id)) return 21;
+        if ("anarchy".equals(spec.id)) return 18;
         return 12;
     }
 
@@ -70,6 +72,7 @@ public final class AmmoTierResolver {
         if ("taipan_4fr".equals(spec.id)) return 24;
         if ("whisper_of_the_worm".equals(spec.id)) return 18;
         if ("darci".equals(spec.id) || "tractor_cannon".equals(spec.id)) return 28;
+        if ("anarchy".equals(spec.id)) return 24;
         return 16;
     }
 

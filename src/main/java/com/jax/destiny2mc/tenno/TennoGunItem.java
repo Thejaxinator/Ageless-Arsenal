@@ -4,17 +4,21 @@ import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
 import com.jax.destiny2mc.cleanroom.component.GunStateComponent;
 import com.jax.destiny2mc.cleanroom.optic.OpticMountSlot;
 import com.jax.destiny2mc.cleanroom.state.CleanroomServerEngine;
+import com.jax.destiny2mc.progression.GearProgressionEngine;
 import com.jax.destiny2mc.weapon.GunDataHelper;
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** An independent weapon item. Existing Destiny perks and Gunsmith actions never mutate it. */
+/** An independent Tenno weapon item integrated with 8.0 Rank 0-30, Forma Polarities, and Fouling. */
 public final class TennoGunItem extends Item implements OpticMountSlot {
     private final TennoGunSpec spec;
 
@@ -69,5 +73,10 @@ public final class TennoGunItem extends Item implements OpticMountSlot {
     @Override
     public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
         return false;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        GearProgressionEngine.appendWeaponProgressionTooltip(stack, lines);
     }
 }

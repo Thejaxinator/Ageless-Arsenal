@@ -3,16 +3,16 @@
   "result": "destiny2mc:perigale",
   "materials": [
     {
-      "item": "minecraft:iron_ingot",
-      "count": 8
-    },
-    {
-      "item": "minecraft:spyglass",
+      "item": "destiny2mc:rare_engram",
       "count": 1
     },
     {
-      "item": "minecraft:redstone",
+      "item": "destiny2mc:fieldron_cell",
       "count": 4
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 6
     }
   ]
 }

@@ -368,6 +368,16 @@ public final class CleanroomClientController {
             return;
         }
         boolean rDown = ClientWeaponState.RELOAD_KEY.isDown();
+        if (com.jax.destiny2mc.progression.ProgressionComponents.isJammed(held)) {
+            if (rDown && reloadHoldTicks == 0) {
+                reloadHoldTicks = 1;
+                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
+                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_CLEAR_JAM, player.getInventory().selected, 0, 0, ""));
+            } else if (!rDown) {
+                reloadHoldTicks = 0;
+            }
+            return;
+        }
         if (rDown) {
             reloadHoldTicks++;
             if (!profile.supportsHoldRAltMode()) {
@@ -422,6 +432,12 @@ public final class CleanroomClientController {
                 if (altEdge || altDown) {
                     long cdMs = Math.max(800L, stats.shotTicks(50) * 50L);
                     nextTennoAltWallMs = nowMs + cdMs;
+                    PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
+                    triggerClientShotVisualsAndSpline(player, held, profile, true);
+                }
+            } else if ("phantasma_prime".equals(spec.id())) {
+                if (altEdge) {
+                    nextTennoAltWallMs = nowMs + 1400L;
                     PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
                     triggerClientShotVisualsAndSpline(player, held, profile, true);
                 }
@@ -512,6 +528,13 @@ public final class CleanroomClientController {
             boolean attackPressed,
             long nowMs
     ) {
+        if (com.jax.destiny2mc.progression.ProgressionComponents.isJammed(held)) {
+            continuousBeamActive = false;
+            if (attackPressed) {
+                CleanroomSoundEngine.playDryFireOnce(player);
+            }
+            return;
+        }
         if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || isSprintBlockingWeapon(player)) {
             continuousBeamActive = false;
             if (chargeProgress > 0.0f) {

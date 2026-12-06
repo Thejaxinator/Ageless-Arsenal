@@ -12,12 +12,12 @@
         "height": {
           "type": "minecraft:uniform",
           "min_inclusive": 2,
-          "max_inclusive": 5
+          "max_inclusive": 4
         },
         "provider": {
           "type": "minecraft:simple_state_provider",
           "state": {
-            "Name": "minecraft:oxidized_cut_copper"
+            "Name": "destiny2mc:fallen_ketch_plating"
           }
         }
       },
@@ -26,7 +26,7 @@
         "provider": {
           "type": "minecraft:simple_state_provider",
           "state": {
-            "Name": "minecraft:exposed_cut_copper"
+            "Name": "destiny2mc:fallen_splice_grate"
           }
         }
       },

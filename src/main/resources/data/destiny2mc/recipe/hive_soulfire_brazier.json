@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BSB",
+    "SFS",
+    "BSB"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:soul_lantern"
+    },
+    "S": {
+      "item": "minecraft:cobbled_deepslate"
+    },
+    "F": {
+      "item": "destiny2mc:runed_marrow"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:hive_soulfire_brazier",
+    "count": 8
+  }
+}

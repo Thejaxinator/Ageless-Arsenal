@@ -28,16 +28,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Bake pixel-art VFX sprite sheets and 7.0 mod icon
+      - name: Bake pixel-art VFX sprite sheets and 8.0 mod icon
         run: |
           python3 tools/generate_particle_sprites.py
           python3 tools/generate_mod_icon.py
-      - name: Commit generated VFX sprites and 7.0 mod icon
+      - name: Commit generated VFX sprites and 8.0 mod icon
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/main/resources/assets/destiny2mc/textures/fx/*.png src/main/resources/ageless_arsenal_7_0.png
+          git add src/main/resources/assets/destiny2mc/textures/fx/*.png src/main/resources/ageless_arsenal_8_0.png
           if ! git diff --cached --quiet; then
-            git commit -m "chore(fx): bake 7.0 mod icon and pixel-art VFX sprite sheets"
+            git commit -m "chore(fx): bake 8.0 mod icon and pixel-art VFX sprite sheets"
             git push
           fi

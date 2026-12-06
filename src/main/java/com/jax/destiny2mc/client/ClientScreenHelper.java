@@ -1,41 +1,46 @@
-/*
- * Decompiled with CFR 0.152.
- * 
- * Could not load the following classes:
- *  net.minecraft.client.Minecraft
- *  net.minecraft.client.gui.screens.Screen
- *  net.minecraft.network.protocol.common.custom.CustomPacketPayload
- *  net.neoforged.neoforge.network.PacketDistributor
- */
 package com.jax.destiny2mc.client;
 
-import com.jax.destiny2mc.client.GunsmithFuiScreen;
-import com.jax.destiny2mc.client.GunsmithMcScreen;
-
+import com.jax.destiny2mc.client.frontier.FieldGuideScreen;
+import com.jax.destiny2mc.client.ui.ArsenalWalkthroughScreen;
+import com.jax.destiny2mc.client.ui.GunsmithNavigation;
+import com.jax.destiny2mc.client.ui.GunsmithScreen;
+import com.jax.destiny2mc.client.ui.WeaponExamineScreen;
 import com.jax.destiny2mc.network.GunsmithCraftPayload;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public class ClientScreenHelper {
-    public static void openGunsmith(boolean bl) {
+    public static void openGunsmith(boolean fui) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft != null) {
-            if (bl) {
-                minecraft.setScreen((Screen)new GunsmithFuiScreen());
-                return;
-            }
-            minecraft.setScreen((Screen)new GunsmithMcScreen());
+            minecraft.setScreen(fui ? new GunsmithFuiScreen() : new GunsmithMcScreen());
         }
     }
 
-    public static void sendCraftPacket(int n) {
-        PacketDistributor.sendToServer((CustomPacketPayload)new GunsmithCraftPayload(n), (CustomPacketPayload[])new CustomPacketPayload[0]);
+    public static void openVendorTerminal() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null) {
+            minecraft.setScreen(new GunsmithScreen(GunsmithNavigation.VENDOR));
+        }
+    }
+
+    public static void openWeaponExamine(int preferredSlot) {
+        WeaponExamineScreen.openForPlayer(Minecraft.getInstance().screen, preferredSlot);
+    }
+
+    public static void openWalkthroughCodex() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null) {
+            minecraft.setScreen(new ArsenalWalkthroughScreen(minecraft.screen));
+        }
+    }
+
+    public static void sendCraftPacket(int recipe) {
+        PacketDistributor.sendToServer(new GunsmithCraftPayload(recipe), new CustomPacketPayload[0]);
     }
 
     public static void openStrikeDirector() {
-        Minecraft.getInstance().setScreen(new com.jax.destiny2mc.client.frontier.FieldGuideScreen());
+        Minecraft.getInstance().setScreen(new FieldGuideScreen());
     }
 }
-

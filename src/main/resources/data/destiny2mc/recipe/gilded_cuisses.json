@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "MMM",
+    "M M",
+    "A A"
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:gold_ingot"
+    },
+    "A": {
+      "item": "destiny2mc:fieldron_cell"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:gilded_cuisses",
+    "count": 1
+  }
+}

@@ -12,7 +12,7 @@
     "dirt_provider": {
       "type": "minecraft:simple_state_provider",
       "state": {
-        "Name": "minecraft:blackstone"
+        "Name": "destiny2mc:hive_runed_basalt"
       }
     },
     "trunk_provider": {
@@ -21,28 +21,25 @@
         {
           "weight": 5,
           "data": {
-            "Name": "minecraft:polished_blackstone_bricks"
+            "Name": "destiny2mc:hive_runed_basalt"
           }
         },
         {
-          "weight": 3,
+          "weight": 4,
+          "data": {
+            "Name": "destiny2mc:hive_chitin_stone"
+          }
+        },
+        {
+          "weight": 2,
           "data": {
             "Name": "minecraft:red_nether_bricks"
           }
         },
         {
-          "weight": 3,
-          "data": {
-            "Name": "minecraft:bone_block",
-            "Properties": {
-              "axis": "y"
-            }
-          }
-        },
-        {
           "weight": 1,
           "data": {
-            "Name": "minecraft:verdant_froglight"
+            "Name": "destiny2mc:hive_soulfire_brazier"
           }
         }
       ]

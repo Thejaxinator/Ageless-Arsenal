@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BSB",
+    "SFS",
+    "BSB"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "minecraft:cobbled_deepslate"
+    },
+    "F": {
+      "item": "destiny2mc:ether_induction_coil"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:fallen_splice_grate",
+    "count": 8
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "trigger": "automatic",
+  "delivery": "ray",
+  "fx": "solar",
+  "cooldown": 3,
+  "on_hit": "swarm"
+}

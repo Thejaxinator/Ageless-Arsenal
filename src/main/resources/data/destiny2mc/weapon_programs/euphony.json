@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "trigger": "charge",
+  "charge_ticks": 10,
+  "cooldown": 10,
+  "burst": 3,
+  "interval": 2,
+  "delivery": "ray",
+  "fx": "strand",
+  "pierce": 2,
+  "on_hit": "precision_stack"
+}

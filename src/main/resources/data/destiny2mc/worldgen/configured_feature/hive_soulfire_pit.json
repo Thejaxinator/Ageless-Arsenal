@@ -6,21 +6,21 @@
         "type": "minecraft:weighted_state_provider",
         "entries": [
           {
-            "weight": 6,
+            "weight": 5,
             "data": {
               "Name": "minecraft:soul_soil"
             }
           },
           {
-            "weight": 3,
+            "weight": 4,
             "data": {
-              "Name": "minecraft:polished_blackstone_bricks"
+              "Name": "destiny2mc:hive_runed_basalt"
             }
           },
           {
             "weight": 1,
             "data": {
-              "Name": "minecraft:verdant_froglight"
+              "Name": "destiny2mc:hive_soulfire_brazier"
             }
           }
         ]
@@ -30,6 +30,8 @@
     "target": {
       "type": "minecraft:matching_blocks",
       "blocks": [
+        "destiny2mc:hive_chitin_stone",
+        "destiny2mc:hive_runed_basalt",
         "minecraft:blackstone",
         "minecraft:deepslate",
         "minecraft:basalt",

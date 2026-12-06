@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": [
+    "BSB",
+    "SFS",
+    "BSB"
+  ],
+  "key": {
+    "B": {
+      "item": "minecraft:bone_block"
+    },
+    "S": {
+      "item": "minecraft:stone"
+    },
+    "F": {
+      "item": "destiny2mc:runed_marrow"
+    }
+  },
+  "result": {
+    "id": "destiny2mc:hive_chitin_stone",
+    "count": 8
+  }
+}

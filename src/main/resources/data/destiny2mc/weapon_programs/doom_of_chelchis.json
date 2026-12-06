@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "ray",
+  "fx": "void",
+  "cooldown": 7,
+  "on_hit": "collapse"
+}

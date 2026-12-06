@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "ray",
+  "fx": "arc",
+  "cooldown": 8,
+  "on_hit": "conductor"
+}

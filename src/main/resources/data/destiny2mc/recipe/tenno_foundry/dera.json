@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:tenno_foundry",
+  "result": "destiny2mc:dera",
+  "materials": [
+    {
+      "item": "destiny2mc:rare_engram",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
+      "count": 4
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 6
+    }
+  ]
+}

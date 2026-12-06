@@ -4,6 +4,7 @@ import com.jax.destiny2mc.cleanroom.arsenal.ArsenalCombatHook;
 import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
 import com.jax.destiny2mc.client.ClientForgeEvents;
 import com.jax.destiny2mc.client.ClientModEvents;
+import com.jax.destiny2mc.progression.ProgressionComponents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -19,6 +20,7 @@ public class Destiny2McMod {
         ModRegistries.ENTITIES.register(iEventBus);
         ModRegistries.TABS.register(iEventBus);
         CleanroomRegistries.register(iEventBus);
+        ProgressionComponents.register(iEventBus);
         ArsenalCombatHook.install();
         iEventBus.register(ModBusEvents.class);
         NeoForge.EVENT_BUS.register(CommonForgeEvents.class);

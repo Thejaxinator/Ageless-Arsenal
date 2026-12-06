@@ -47,6 +47,17 @@ public final class TennoBallistics {
         if(now<t.ready)return;
         if(action==2&&!spec.alternate())return;
         var stats=TennoGunStats.of(p,stack);
+        if(action==2&&"phantasma_prime".equals(spec.id())&&com.jax.destiny2mc.progression.GearProgressionEngine.isRank20Awakened(p,stack)){
+            if(now<t.nextDisc)return;
+            t.nextDisc=now+28;
+            Vec3 eye=p.getEyePosition();Vec3 look=p.getLookAngle().normalize();
+            for(int k=0;k<5;k++){
+                Vec3 dir=look.add((p.getRandom().nextDouble()-0.5)*0.32,0.18+k*0.04,(p.getRandom().nextDouble()-0.5)*0.32).normalize();
+                com.jax.destiny2mc.frontier.FrontierProjectile.launch(p.serverLevel(),p,eye,dir,0.82f,8.5f,1,8,2.4f);
+            }
+            sound(p,spec,true);
+            return;
+        }
         if(action==2&&spec.family==Family.CEDO){
             // Cedo Glaive: strict 50-tick (2.5s) cooldown, consumes ZERO ammo!
             if(now<t.nextDisc)return;

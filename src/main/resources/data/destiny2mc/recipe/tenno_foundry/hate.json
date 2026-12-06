@@ -3,16 +3,16 @@
   "result": "destiny2mc:hate",
   "materials": [
     {
-      "item": "minecraft:iron_ingot",
+      "item": "destiny2mc:legendary_engram",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:foundry_calibration_data",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
       "count": 6
-    },
-    {
-      "item": "minecraft:obsidian",
-      "count": 2
-    },
-    {
-      "item": "minecraft:bone",
-      "count": 3
     }
   ]
 }

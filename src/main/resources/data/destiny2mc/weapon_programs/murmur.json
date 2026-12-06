@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "trigger": "charge",
+  "charge_ticks": 14,
+  "cooldown": 10,
+  "delivery": "ray",
+  "fx": "solar",
+  "count": 7,
+  "pattern": "cone",
+  "angle": 2.2
+}

@@ -369,6 +369,15 @@ public final class CleanroomServerEngine {
         }
 
         ParkourState ps = ParkourData.stateOf(player);
+        // MK1-Strun shell-by-shell interruptible reload: firing mid-reload cancels reload and fires loaded shells!
+        if ("mk1_strun".equals(profile.weaponId().getPath()) && st.reloadPhase.isReloading()) {
+            GunStateComponent curGs = GunStateAccess.getOrInit(held, player);
+            if (curGs.magazineAmmo() > 0) {
+                st.reloadPhase = ReloadPhase.IDLE;
+                st.reloadStartedMs = -1L;
+                GunStateAccess.updateHeld(player, held, prev -> prev.withReloadWindow(0L, 0));
+            }
+        }
         if (ps == ParkourState.ROLL || ps == ParkourState.MANTLE
                 || st.reloadPhase.isReloading() || st.bolting
                 || remainingDrawMs(st) > 0L || st.sprintLockSeconds > 0.01f) {
@@ -409,9 +418,16 @@ public final class CleanroomServerEngine {
             return;
         }
 
+        if (!com.jax.destiny2mc.progression.FoulingAndAcoustics.checkAndDegradeOnShot(player, held)) {
+            broadcastGunCue(player, CleanroomPayloads.CUE_DRY_FIRE, profile.weaponId(), 0.85f, 0.75f, CleanroomConfig.FOLEY_SOUND_DISTANCE);
+            return;
+        }
         int honedStacks = (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5)
                 ? gs.altModeFlag() : 0;
-        float honedDamageMult = honedStacks >= 4 ? 3.5f
+        boolean izanagiCat = honedStacks >= 4
+                && com.jax.destiny2mc.progression.ProgressionComponents.getWeaponRank(held) >= 30
+                && com.jax.destiny2mc.progression.ProgressionComponents.getCatalyst(held).unlocked();
+        float honedDamageMult = honedStacks >= 4 ? (izanagiCat ? 5.0f : 4.0f)
                 : (honedStacks == 3 ? 2.75f : (honedStacks == 2 ? 2.0f : 1.0f));
 
         st.lastAcceptedRelShotMs = payload.clientRelMs();
@@ -562,6 +578,15 @@ public final class CleanroomServerEngine {
             newPhase = ReloadPhase.IDLE;
         }
 
+        if ("mk1_strun".equals(profile.weaponId().getPath()) && newPhase.isFeeding()) {
+            long stepMs = Math.max(180L, finishMs / Math.max(1, profile.magazineCapacity()));
+            if (elapsed > 0 && (elapsed / stepMs) > ((elapsed - 50L) / stepMs)) {
+                GunStateComponent cur = GunStateAccess.getOrInit(held, player);
+                if (cur.magazineAmmo() < profile.magazineCapacity()) {
+                    GunStateAccess.updateHeld(player, held, p -> p.withMagazine(Math.min(profile.magazineCapacity(), p.magazineAmmo() + 1), true));
+                }
+            }
+        }
         if (oldPhase.isFeeding() && !newPhase.isFeeding()) {
             commitReloadAmmo(player, held, profile, empty);
         }

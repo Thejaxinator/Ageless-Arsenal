@@ -5,6 +5,8 @@ public interface UiCanvas {
  void text(int x,int y,String text,int colour,float scale);
  void image(String name,int x,int y,int w,int h);
  void item(int id,int x,int y,int size);
+ default void perkIcon(int perkId,int x,int y,int size,int argb){}
+ default void guiTexture(String relGuiPath,int x,int y,int w,int h,int argb){}
  default void line(int x1,int y1,int x2,int y2,int c){
   int n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));
   for(int i=0;i<=n;i++){float t=n==0?0:(float)i/n;fill(Math.round(x1+(x2-x1)*t),Math.round(y1+(y2-y1)*t),1,1,c);}

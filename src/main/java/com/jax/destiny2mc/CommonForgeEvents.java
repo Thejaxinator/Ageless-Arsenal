@@ -1,10 +1,13 @@
 package com.jax.destiny2mc;
 
-import com.jax.destiny2mc.entity.FallenMobEntity;
+import com.jax.destiny2mc.binder.FactionEnemies;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.progression.PlayerWallet;
+import com.jax.destiny2mc.progression.ProgressionItems;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import java.util.Collection;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -19,59 +22,71 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 
 public class CommonForgeEvents {
-   private static void addDrop(Collection var0, Level var1, Entity var2, Item var3, int var4) {
-      if (var4 > 0) {
-         var0.add(new ItemEntity(var1, var2.getX(), var2.getY(), var2.getZ(), new ItemStack(var3, var4)));
-      }
-   }
+    private static void addDrop(Collection<ItemEntity> drops, Level level, Entity entity, Item item, int count) {
+        if (count > 0 && item != null) {
+            drops.add(new ItemEntity(level, entity.getX(), entity.getY(), entity.getZ(), new ItemStack(item, count)));
+        }
+    }
 
-   @SubscribeEvent
-   public static void onPlayerMelee(AttackEntityEvent var0) {
-      Player var1 = var0.getEntity();
-      Level var2 = var1.level();
-      if (!var2.isClientSide) {
-         Inventory var3 = var1.getInventory();
-
-         for (int var4 = 0; var4 < 9; var4++) {
-            ItemStack var5 = var3.getItem(var4);
-            if (var5.getItem() instanceof DestinyGunItem) {
-               WeaponSpec var6 = ((DestinyGunItem)var5.getItem()).spec;
-               int var7 = var6.perkId;
-               if (var7 == 8 || var7 == 34) {
-                  GunDataHelper.setInt(var5, "d2_pstack", 3);
-                  GunDataHelper.setLong(var5, "d2_pexp", var2.getGameTime() + 100L);
-               } else if (var7 == 10) {
-                  GunDataHelper.setInt(var5, "d2_pstack", 5);
-                  GunDataHelper.setLong(var5, "d2_pexp", var2.getGameTime() + 140L);
-                  GunDataHelper.setInt(var5, "d2_mag", var6.magSize);
-               } else if (var7 == 21) {
-                  int var8 = GunDataHelper.getMag(var5, var6) + 10;
-                  if (var8 > var6.magSize) {
-                     var8 = var6.magSize;
-                  }
-
-                  GunDataHelper.setInt(var5, "d2_mag", var8);
-               }
+    @SubscribeEvent
+    public static void onPlayerMelee(AttackEntityEvent event) {
+        Player player = event.getEntity();
+        Level level = player.level();
+        if (!level.isClientSide) {
+            Inventory inv = player.getInventory();
+            for (int i = 0; i < 9; i++) {
+                ItemStack stack = inv.getItem(i);
+                if (stack.getItem() instanceof DestinyGunItem gun) {
+                    WeaponSpec spec = gun.spec;
+                    int perkId = spec.perkId;
+                    if (perkId == 8 || perkId == 34) {
+                        GunDataHelper.setInt(stack, "d2_pstack", 3);
+                        GunDataHelper.setLong(stack, "d2_pexp", level.getGameTime() + 100L);
+                    } else if (perkId == 10) {
+                        GunDataHelper.setInt(stack, "d2_pstack", 5);
+                        GunDataHelper.setLong(stack, "d2_pexp", level.getGameTime() + 140L);
+                        GunDataHelper.setInt(stack, "d2_mag", spec.magSize);
+                    } else if (perkId == 21) {
+                        int nextMag = Math.min(spec.magSize, GunDataHelper.getMag(stack, spec) + 10);
+                        GunDataHelper.setInt(stack, "d2_mag", nextMag);
+                    }
+                }
             }
-         }
-      }
-   }
+        }
+    }
 
-   @SubscribeEvent
-   public static void onLivingDrops(LivingDropsEvent var0) {
-      LivingEntity var1 = var0.getEntity();
-      if (var1 instanceof Monster) {
-         Level var2 = var1.level();
-         Collection var3 = var0.getDrops();
-         // Faction race materials are handled exclusively by SalvageDrops (1 canonical material per race).
-         double var6 = Math.random();
-         if (var6 <= 0.40) {
-            addDrop(var3, var2, var1, (Item)ModRegistries.SPECIAL_AMMO.get(), 1);
-         }
+    @SubscribeEvent
+    public static void onLivingDrops(LivingDropsEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (victim instanceof Monster && !victim.level().isClientSide()) {
+            Level level = victim.level();
+            Collection<ItemEntity> drops = event.getDrops();
+            var rng = victim.getRandom();
 
-         if (var6 <= 0.05 && var0.isRecentlyHit()) {
-            addDrop(var3, var2, var1, (Item)ModRegistries.EXOTIC_ENGRAM.get(), 1);
-         }
-      }
-   }
+            // Normalized Combat Ammo Economy: Primary Ammo (35%) and Special Ammo (20%)
+            if (rng.nextFloat() < 0.35f) {
+                addDrop(drops, level, victim, ProgressionItems.item(ProgressionItems.PRIMARY_AMMO), 1);
+            }
+            if (rng.nextFloat() < 0.20f) {
+                addDrop(drops, level, victim, (Item) ModRegistries.SPECIAL_AMMO.get(), 1);
+            }
+
+            // Normalized Patrol & Elite Engram Curve (Zero raw Exotic drop rate on non-bosses)
+            if (event.isRecentlyHit() && !FactionEnemies.isBoss(victim)) {
+                boolean faction = FactionEnemies.isEnemy(victim);
+                boolean elite = faction && victim.getMaxHealth() >= 45.0f;
+                if (victim.getKillCredit() instanceof ServerPlayer sp) {
+                    PlayerWallet.addGlimmer(sp, elite ? 35 : (faction ? 16 : 8));
+                }
+                double roll = rng.nextDouble();
+                if (elite && roll <= 0.035) {
+                    addDrop(drops, level, victim, ProgressionItems.item(ProgressionItems.LEGENDARY_ENGRAM), 1);
+                } else if (roll <= (elite ? 0.14 : 0.025)) {
+                    addDrop(drops, level, victim, ProgressionItems.item(ProgressionItems.RARE_ENGRAM), 1);
+                } else if (roll <= (elite ? 0.28 : 0.065)) {
+                    addDrop(drops, level, victim, ProgressionItems.item(ProgressionItems.UNCOMMON_ENGRAM), 1);
+                }
+            }
+        }
+    }
 }

@@ -3,16 +3,16 @@
   "result": "destiny2mc:harmony",
   "materials": [
     {
-      "item": "minecraft:iron_ingot",
-      "count": 5
+      "item": "destiny2mc:legendary_engram",
+      "count": 1
     },
     {
-      "item": "minecraft:amethyst_shard",
-      "count": 4
+      "item": "destiny2mc:foundry_calibration_data",
+      "count": 1
     },
     {
-      "item": "minecraft:feather",
-      "count": 3
+      "item": "destiny2mc:fieldron_cell",
+      "count": 6
     }
   ]
 }

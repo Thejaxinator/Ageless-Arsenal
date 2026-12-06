@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "destiny2mc:block/vanguard_bounty_board_top",
+    "bottom": "destiny2mc:block/vanguard_bounty_board_bottom",
+    "side": "destiny2mc:block/vanguard_bounty_board"
+  }
+}

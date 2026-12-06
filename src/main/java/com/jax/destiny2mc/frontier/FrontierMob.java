@@ -194,7 +194,7 @@ public class FrontierMob extends Monster {
    com.jax.destiny2mc.atlas.DungeonEncounters.complete(this);
    if(unit.move().equals("blades")&&!chestKill){FrontierMob geist=FrontierContent.ENTITIES.get("dread_geist").create(level());if(geist!=null){geist.moveTo(getX(),getY()+1,getZ());geist.setTarget(getTarget());level().addFreshEntity(geist);}}
    CorpusCombat.onDeath(this);
-   if(unit.boss()){spawnAtLocation(new net.minecraft.world.item.ItemStack(FrontierContent.item("conquest_token"),unit.raid()?4:com.jax.destiny2mc.atlas.DungeonEncounters.isDungeon(this)?3:2));spawnAtLocation((net.minecraft.world.item.Item)ModRegistries.EXOTIC_ENGRAM.get());}
+   if(unit.boss()){spawnAtLocation(new net.minecraft.world.item.ItemStack(FrontierContent.item("conquest_token"),unit.raid()?4:com.jax.destiny2mc.atlas.DungeonEncounters.isDungeon(this)?3:2));spawnAtLocation(new net.minecraft.world.item.ItemStack(com.jax.destiny2mc.progression.ProgressionItems.item(com.jax.destiny2mc.progression.ProgressionItems.FOUNDRY_CALIBRATION_DATA),unit.raid()?2:1));}
    if(level() instanceof ServerLevel l)for(UUID id:anchors){Entity e=l.getEntity(id);if(e!=null)e.discard();}
   }
   bar.removeAllPlayers();super.die(s);
