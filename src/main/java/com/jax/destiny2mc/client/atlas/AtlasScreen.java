@@ -94,8 +94,8 @@ public class AtlasScreen extends Screen {
  };}
  private static String siteDetail(String id){return switch(id){
   case "fallen_walker_yard" -> "Fallen Timberland combat stronghold guarded directly by a Devil Walker tank and stocked with salvage caches.";
-  case "fallen_ketch_bastion" -> "Fallen Timberland mercenary prow guarded by Taniks, the Scarred. Pure combat boss fight with vault chests.";
-  case "hive_darkblade_pit" -> "Hive Crags sunken blackstone coliseum guarded by Alak-Hul, the Darkblade. No puzzle immunity—fight to claim the vault.";
+  case "fallen_ketch_bastion" -> "Fallen Timberland mercenary prow guarded by Taniks, the Scarred, with vault caches along the deck.";
+  case "hive_darkblade_pit" -> "Hive Crags sunken blackstone coliseum guarded by Alak-Hul, the Darkblade. Defeat Alak-Hul in the pit to claim the vault.";
   case "hive_scarlet_spire" -> "Hive Crags crimson ritual tower guarded by Hashladûn above soulfire braziers and Hive loot caches.";
   case "vex_modular_arena" -> "Radiolarian Expanse stepped bronze nexus guarded by Protheon, Modular Mind, with Vex supply chests.";
   case "vex_primordial_roost" -> "Radiolarian Expanse cantilevered monolith roost guarded by Persys, Primordial Ruin, over radiolaria conduits.";
@@ -172,8 +172,6 @@ public class AtlasScreen extends Screen {
      else if(m.unit.kind()==139 && pose==3) {state=FrontierMob.SLAM;length=38;}
      else if(state==FrontierMob.FIRE) length=m.unit.kind()==139?30:36;
     }
-    // Preview the same primary action the combat AI schedules. The Screeb fuse
-    // and Ravager swing would be invisible if every roster entry previewed FIRE.
     if(pose==2){
      switch(m.unit.kind()){
       case 116,121,126,127,137,138 -> {state=FrontierMob.MELEE;length=30;}
@@ -235,7 +233,6 @@ public class AtlasScreen extends Screen {
   c.line(24,509,936,509,0xff747d74);
   c.text(24,521,"TAB  Focus     ENTER  Select     1 / 2  Pages     /  Search     ESC  Close",INK,.94f);
   c.text(679,521,"BESTIARY  /  "+BestiaryCatalog.ALL.size()+" RECORDS",INK,.94f);
-  // D1's circular pointer, with a dark outer stroke for both menu surfaces.
   if(mx>=0&&my>=0&&mx<width&&my<height){c.ring(x,y,7,7,INK);c.ring(x,y,6,6,CREAM);if(dragging)c.fill(x-1,y-1,3,3,CREAM);}
   g.pose().popPose();
  }
@@ -325,7 +322,6 @@ public class AtlasScreen extends Screen {
   if(enemy.equals("vex_sphinx"))extent=Math.max(extent,4.6f);
   if(enemy.equals("corpus_shield_osprey"))extent=Math.max(extent,2.2f);
   float pixels=Math.min(64,246/Math.max(1,extent))*zoom;
-  // Leave room for the full overhead weapon arc in the Special preview.
   if(pose==3){
    if(enemy.equals("crota")||enemy.equals("alak_hul"))pixels*=.59f;
    else if(enemy.equals("zulmak"))pixels*=.82f;
@@ -364,8 +360,6 @@ public class AtlasScreen extends Screen {
    heading(lines,"MECHANICS / THIS MOD");int n=1;for(String step:entry.mechanics())add(lines,(n++)+". "+step,WHITE);
    heading(lines,"THREATS & COUNTERPLAY");for(String s:entry.threats())add(lines,"- "+s,MUTED);
    heading(lines,"REWARDS & RESET");add(lines,entry.reward(),WHITE);
-   // Loot tags are synchronized by Minecraft. Resolve the actual source at render time
-   // so a server pack can move salvage between species without changing the guide.
    var entityType=BuiltInRegistries.ENTITY_TYPE.get(FrontierContent.id(entry.id()));
    for (var part : com.jax.destiny2mc.ageless.materials.FactionComponents.ALL) {
     if (entityType.is(part.source())) {
@@ -394,7 +388,6 @@ public class AtlasScreen extends Screen {
   c.fill(x,y+(h-thumb)*at/Math.max(1,total-visible),2,thumb,dark?GOLD:INK);
  }
 
- /** Native widgets supply keyboard traversal, activation and narrator labels. */
  private final class AtlasControl extends AbstractWidget {
   final String id;final Runnable action;
   AtlasControl(String id,String name,int x,int y,int w,int h,boolean enabled,Runnable action){
@@ -453,12 +446,13 @@ public class AtlasScreen extends Screen {
  @Override public boolean mouseDragged(double x,double y,int b,double dx,double dy){if(dragging&&b==0){yaw+=(float)(dx/scale)*.8f;pitch=Math.clamp(pitch+(float)(dy/scale)*.5f,-40,40);return true;}return super.mouseDragged(x,y,b,dx,dy);}
  @Override public boolean mouseReleased(double x,double y,int b){dragging=false;return super.mouseReleased(x,y,b);}
  @Override public boolean mouseScrolled(double px,double py,double dx,double dy){
-  int x=bx(px),y=by(py);
+  int x=bx(px),y=by(myOr(py));
   if(!ruin()&&inside(x,y,264,132,318,277)){zoom=Math.clamp(zoom+(float)dy*.1f,.55f,1.65f);return true;}
   if(x<248&&tab==0){List<String> all=sites();siteScroll=Math.clamp(siteScroll+(dy>0?-2:2),0,Math.max(0,all.size()-9));controlSignature="";return true;}
   if(x<248&&tab==1){listScroll+=dy>0?-2:2;clampList(entries());controlSignature="";return true;}
   if(x>=598){guideScroll=Math.clamp(guideScroll+(dy>0?-3:3),0,Math.max(0,guideLines-guideVisible));return true;}return false;
  }
+ private static double myOr(double py){return py;}
  @Override public boolean charTyped(char c,int mods){if(searchFocus&&query.length()<64&&!Character.isISOControl(c)){query+=c;listScroll=0;controlSignature="";return true;}return super.charTyped(c,mods);}
  @Override public boolean keyPressed(int key,int scan,int mods){
   syncControls();

@@ -33,8 +33,7 @@ import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * Weapon Fouling (DurabilityState 0.0f..1.0f), Stovepipe Jamming + Double-Tap [R] Rack Clear,
- * Field Maintenance Kit restoration, Ammo Brick auto-reload hooks, and Acoustic Aggro Broadcast Bus.
+ * Weapon Fouling, Stovepipe Jamming + Double-Tap [R] Rack Clear, Field Maintenance Kit, and Acoustics.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class FoulingAndAcoustics {
@@ -43,13 +42,13 @@ public final class FoulingAndAcoustics {
     public static float hipSpreadMultiplier(ItemStack stack) {
         float clean = ProgressionComponents.getDurabilityState(stack);
         if (clean >= 0.75f) return 1.0f;
-        if (clean >= 0.25f) return 1.10f; // Minor fouling: +10% bloom expansion
-        return 1.30f; // Severe fouling: +30% hip-fire spread
+        if (clean >= 0.25f) return 1.10f;
+        return 1.30f;
     }
 
     public static float reloadDurationMultiplier(ItemStack stack) {
         float clean = ProgressionComponents.getDurabilityState(stack);
-        return clean < 0.25f ? 1.25f : 1.0f; // Severe fouling: +25% reload duration
+        return clean < 0.25f ? 1.25f : 1.0f;
     }
 
     public static boolean isAimAssistDisabled(ItemStack stack) {
@@ -142,7 +141,7 @@ public final class FoulingAndAcoustics {
         ServerBallisticsEngine.playSound(shooter.level(), shooter.getX(), shooter.getY(), shooter.getZ(),
                 "block.dispenser.fail", 0.95f, 1.65f);
         shooter.displayClientMessage(Component.literal(
-                "STOVEPIPE JAM! Double-tap [R] Reload to rack casing or use a Maintenance Kit!")
+                "STOVEPIPE JAM: Double-tap [R] Reload to rack casing or use a Maintenance Kit.")
                 .withStyle(ChatFormatting.RED), true);
     }
 
@@ -172,12 +171,12 @@ public final class FoulingAndAcoustics {
             held.applyComponents(copy.getComponentsPatch());
             ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                     "item.crossbow.loading_end", 0.95f, 1.35f);
-            player.displayClientMessage(Component.literal("Casing ejected — weapon cleared!").withStyle(ChatFormatting.GREEN), true);
+            player.displayClientMessage(Component.literal("Casing ejected: firearm cleared.").withStyle(ChatFormatting.GREEN), true);
         } else {
             player.getPersistentData().putLong("aa_jam_rack_tap", now);
             ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                     "block.iron_trapdoor.open", 0.75f, 1.55f);
-            player.displayClientMessage(Component.literal("Tap [R] again immediately to rack jammed casing!").withStyle(ChatFormatting.YELLOW), true);
+            player.displayClientMessage(Component.literal("Tap [R] again immediately to rack jammed casing.").withStyle(ChatFormatting.YELLOW), true);
         }
         return true;
     }

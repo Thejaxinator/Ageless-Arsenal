@@ -61,6 +61,10 @@ public final class WarframeBinderScreen extends Screen {
         sync();
     }
 
+    private boolean isPlayerCreative() {
+        return minecraft != null && minecraft.player != null && minecraft.player.isCreative();
+    }
+
     private List<BinderAbility> entries() {
         return BinderCatalog.all().stream()
                 .filter(BinderAbility::isWarframe)
@@ -94,7 +98,9 @@ public final class WarframeBinderScreen extends Screen {
         List<BinderAbility> list = entries();
         if (!list.isEmpty() && list.stream().noneMatch(a -> a.id().equals(selected))) selected = list.getFirst().id();
         BinderSnapshot state = BinderClientState.snapshot();
-        Object next = List.of(tab, scroll, slot, selected, state, pending);
+        boolean creative = isPlayerCreative();
+        boolean freeCosts = creative && state.creativeNoCost();
+        Object next = List.of(tab, scroll, slot, selected, state, pending, creative);
         if (next.equals(signature)) return;
         signature = next;
         if (getFocused() instanceof Control c) focus = c.id;
@@ -105,6 +111,12 @@ public final class WarframeBinderScreen extends Screen {
             int t = i;
             add("tab" + i, TABS[i] + " Void-Bound abilities", 14 + i * 106, 50, 102, 19, true, () -> tab(t));
         }
+
+        if (creative) {
+            add("creativefree", "Toggle free Binder costs", 322, 50, 122, 19, !pending,
+                    () -> send(BinderClientState::toggleCreativeFree));
+        }
+
         add("destiny", "Destiny abilities", 449, 50, 97, 19, true, () -> {
             switchingScreen = true;
             minecraft.setScreen(new EnergyBinderScreen());
@@ -126,12 +138,11 @@ public final class WarframeBinderScreen extends Screen {
         BinderAbility a = byId(selected);
         if (a != null) {
             boolean owned = state.unlocked().contains(selected);
-            boolean creative = minecraft != null && minecraft.player != null && minecraft.player.isCreative();
             int reqCareer = AbilityTierSystem.requiredCareerLevelForUnlock(a);
-            boolean tierOk = creative || state.careerLevel() >= reqCareer;
+            boolean tierOk = freeCosts || state.careerLevel() >= reqCareer;
             boolean available = owned
                     ? !installed(state, slot).equals(selected)
-                    : (tierOk && (creative || (state.motes() >= a.motes() && state.levels() >= a.levels())));
+                    : (tierOk && (freeCosts || (state.motes() >= a.motes() && state.levels() >= a.levels())));
             add("commit", owned ? "Bind " + a.name() : "Unlock " + a.name(), 235, 211, 128, 27, available && !pending,
                     () -> send(() -> {
                         if (owned) BinderClientState.equip(a.id(), slot);
@@ -139,10 +150,12 @@ public final class WarframeBinderScreen extends Screen {
                     }));
 
             int rank = state.rankOf(a.id());
-            boolean canUpgrade = owned && rank < AbilityTierSystem.MAX_RANK && (creative || (
+            boolean canUpgrade = owned && rank < AbilityTierSystem.MAX_RANK && (freeCosts || (
                     state.careerLevel() >= AbilityTierSystem.requiredCareerLevelForUpgrade(a, rank + 1)
                             && state.motes() >= AbilityTierSystem.upgradeMoteCost(a, rank + 1)
-                            && (minecraft.player != null && PlayerWallet.glimmer(minecraft.player) >= AbilityTierSystem.upgradeGlimmerCost(a, rank + 1))));
+                            && (minecraft.player != null
+                            && PlayerWallet.glimmer(minecraft.player) >= AbilityTierSystem.upgradeGlimmerCost(a, rank + 1)
+                            && PlayerWallet.modComponents(minecraft.player) >= AbilityTierSystem.upgradeModCompCost(a, rank + 1))));
             add("upgrade", "Upgrade " + a.name(), 367, 211, 102, 27, canUpgrade && !pending,
                     () -> send(() -> BinderClientState.upgrade(a.id())));
 
@@ -169,11 +182,12 @@ public final class WarframeBinderScreen extends Screen {
 
     private static String slotLabel(int i) { return i < 4 ? "active " + (i + 1) : "passive " + (i - 3); }
 
-    private static String subtitleFor(BinderAbility a, int tier, int rank, boolean owned, int reqCareer) {
+    private static String subtitleFor(BinderAbility a, int tier, int rank, boolean owned, int reqCareer, boolean freeCosts) {
         WarframeId wf = WarframeBinderCatalog.warframeFor(a.id());
         String frameName = wf != null ? wf.displayName().toUpperCase(Locale.ROOT) : "VOID-BOUND";
         return frameName + "  •  TIER " + AbilityTierSystem.tierRoman(tier)
-                + (owned ? (" • RANK " + AbilityTierSystem.rankRoman(rank)) : (" (LVL " + reqCareer + ")"));
+                + (owned ? (" • RANK " + AbilityTierSystem.rankRoman(rank))
+                : (freeCosts ? " • FREE UNLOCK" : (" (LVL " + reqCareer + ")")));
     }
 
     private final class Control extends AbstractWidget {
@@ -231,6 +245,8 @@ public final class WarframeBinderScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float t) {
         sync();
         var s = BinderClientState.snapshot();
+        boolean creative = isPlayerCreative();
+        boolean freeCosts = creative && s.creativeNoCost();
         var list = entries();
         BinderAbility a = byId(selected);
 
@@ -256,12 +272,12 @@ public final class WarframeBinderScreen extends Screen {
         }
 
         text(g, font, "MOTES", 378, 12, VitruvianUi.MUTED);
-        text(g, font, Integer.toString(s.motes()), 378, 27, VitruvianUi.GOLD);
+        text(g, font, freeCosts ? "FREE" : Integer.toString(s.motes()), 378, 27, VitruvianUi.GOLD);
         text(g, font, "XP LVL", 435, 12, VitruvianUi.MUTED);
-        text(g, font, Integer.toString(s.levels()), 435, 27, VitruvianUi.IVORY);
+        text(g, font, freeCosts ? "FREE" : Integer.toString(s.levels()), 435, 27, VitruvianUi.IVORY);
         int glim = minecraft != null && minecraft.player != null ? PlayerWallet.glimmer(minecraft.player) : 0;
         text(g, font, "GLIMMER", 488, 12, VitruvianUi.MUTED);
-        text(g, font, Integer.toString(glim), 488, 27, VitruvianUi.GOLD);
+        text(g, font, freeCosts ? "FREE" : Integer.toString(glim), 488, 27, VitruvianUi.GOLD);
 
         for (int i = 0; i < TABS.length; i++) {
             int tx = 14 + i * 106;
@@ -272,6 +288,10 @@ public final class WarframeBinderScreen extends Screen {
             if (activeTab) g.fill(tx, 67, tx + 102, 69, VitruvianUi.WHITE_RAIL);
             String lbl = TABS[i].toUpperCase(Locale.ROOT);
             text(g, font, lbl, tx + (102 - font.width(lbl)) / 2, 56, activeTab ? VitruvianUi.IVORY : VitruvianUi.MUTED);
+        }
+        if (creative) {
+            button(g, "creativefree", freeCosts ? "★ Free Costs: ON" : "Costs: Standard",
+                    322, 50, 122, 19, freeCosts, !pending, mx, my);
         }
         button(g, "destiny", "‹ Destiny", 449, 50, 97, 19, false, true, mx, my);
 
@@ -301,7 +321,7 @@ public final class WarframeBinderScreen extends Screen {
 
         button(g, "prev", "‹", 14, 225, 24, 15, false, scroll > 0, mx, my);
         button(g, "next", "›", 193, 225, 25, 15, false, scroll + ROWS < list.size(), mx, my);
-        text(g, font, (list.isEmpty() ? 0 : scroll + 1) + "–" + Math.min(scroll + ROWS, list.size()) + " / " + list.size(), 86, 229, VitruvianUi.MUTED);
+        text(g, font, (list.isEmpty() ? 0 : scroll + 1) + "-" + Math.min(scroll + ROWS, list.size()) + " / " + list.size(), 86, 229, VitruvianUi.MUTED);
 
         g.fill(229, 79, 546, 243, VitruvianUi.PANEL_FILL);
         frame(g, 229, 79, 317, 164, VitruvianUi.BORDER_HAIRLINE);
@@ -317,7 +337,7 @@ public final class WarframeBinderScreen extends Screen {
             frame(g, 235, 86, 41, 41, accent);
             AbilityGlyph.draw(g, a.id(), 239, 90, 32, accent);
 
-            text(g, font, subtitleFor(a, tier, rank, owned, reqCareer), 284, 89, accent);
+            text(g, font, subtitleFor(a, tier, rank, owned, reqCareer, freeCosts), 284, 89, accent);
             String n = clip(font, a.name(), 186);
             g.pose().pushPose();
             g.pose().translate(284, 104, 0);
@@ -339,19 +359,23 @@ public final class WarframeBinderScreen extends Screen {
             g.fill(235, 187, 539, 188, VitruvianUi.BORDER_HAIRLINE);
 
             boolean bound = installed(s, slot).equals(selected);
-            boolean tierOk = s.careerLevel() >= reqCareer;
-            boolean canPay = tierOk && s.motes() >= a.motes() && s.levels() >= a.levels();
-            String costInfo = !owned
+            boolean tierOk = freeCosts || s.careerLevel() >= reqCareer;
+            boolean canPay = tierOk && (freeCosts || (s.motes() >= a.motes() && s.levels() >= a.levels()));
+            String costInfo = (freeCosts && (!owned || rank < AbilityTierSystem.MAX_RANK))
+                    ? "★ FREE COSTS ACTIVE: 0 Cost & All Tiers Open"
+                    : (!owned
                     ? (!tierOk ? ("Requires Paracausal Level " + reqCareer) : ("Unlock: " + a.motes() + " Motes + " + a.levels() + " XP Levels"))
                     : (rank < AbilityTierSystem.MAX_RANK
                     ? ("Rank " + AbilityTierSystem.rankRoman(rank + 1) + ": " + AbilityTierSystem.upgradeMoteCost(a, rank + 1) + " Motes + " + AbilityTierSystem.upgradeGlimmerCost(a, rank + 1) + "G")
-                    : "MASTERED (Rank III)");
-            text(g, font, clip(font, costInfo, 302), 236, 194, owned ? VitruvianUi.POSITIVE : (canPay ? VitruvianUi.GOLD : VitruvianUi.MUTED));
+                    : "MASTERED (Rank III)"));
+            text(g, font, clip(font, costInfo, 302), 236, 194, freeCosts ? VitruvianUi.GOLD : (owned ? VitruvianUi.POSITIVE : (canPay ? VitruvianUi.GOLD : VitruvianUi.MUTED)));
 
-            button(g, "commit", owned ? (bound ? "Bound" : "Bind Slot") : "Unlock", 235, 211, 128, 27, true, !pending && (owned ? !bound : canPay), mx, my);
+            button(g, "commit", owned ? (bound ? "Bound" : "Bind Slot") : (freeCosts ? "Free Unlock ★" : "Unlock"),
+                    235, 211, 128, 27, true, !pending && (owned ? !bound : canPay), mx, my);
             boolean upEnabled = false;
             for (var c : controls) if ("upgrade".equals(c.id)) upEnabled = c.active;
-            button(g, "upgrade", !owned ? "Locked" : (rank >= AbilityTierSystem.MAX_RANK ? "Mastered" : "Upgrade R" + AbilityTierSystem.rankRoman(rank + 1)),
+            button(g, "upgrade", !owned ? "Locked" : (rank >= AbilityTierSystem.MAX_RANK ? "Mastered"
+                            : (freeCosts ? "Free R" + AbilityTierSystem.rankRoman(rank + 1) : "Upgrade R" + AbilityTierSystem.rankRoman(rank + 1))),
                     367, 211, 102, 27, false, upEnabled, mx, my);
             button(g, "clear", "Clear", 473, 211, 67, 27, false, !pending && !installed(s, slot).isEmpty(), mx, my);
         }
@@ -380,8 +404,8 @@ public final class WarframeBinderScreen extends Screen {
                 y += 9;
             }
         }
-        text(g, font, clip(font, pending ? "Synchronizing Binder…"
-                : s.message().isBlank() ? "Press [G] anytime in combat to swap Loadout Sets A-D on the fly!" : s.message(), W - 28),
+        text(g, font, clip(font, pending ? "Synchronizing Binder..."
+                : s.message().isBlank() ? "Press [G] in the field to cycle Loadout Sets A-D." : s.message(), W - 28),
                 14, 315, VitruvianUi.MUTED);
         g.pose().popPose();
         drawInspectCard(g, mx, my, a);

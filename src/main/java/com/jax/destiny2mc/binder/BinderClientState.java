@@ -8,7 +8,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Only an acknowledged server response changes the displayed ownership, ranks, presets, slots, or cooldowns. */
+/** Only an acknowledged server response changes the displayed ownership, ranks, presets, slots, cooldowns, or Creative cost state. */
 @EventBusSubscriber(modid = "destiny2mc", value = Dist.CLIENT)
 public final class BinderClientState {
     private static BinderSnapshot view = BinderSnapshot.EMPTY;
@@ -40,6 +40,7 @@ public final class BinderClientState {
     public static void savePreset(int preset) { request(BinderNetwork.SAVE_PRESET, preset, ""); }
     public static void loadPreset(int preset) { request(BinderNetwork.LOAD_PRESET, preset, ""); }
     public static void cyclePreset() { request(BinderNetwork.CYCLE_PRESET, 0, ""); }
+    public static void toggleCreativeFree() { request(BinderNetwork.TOGGLE_CREATIVE_FREE, 0, ""); }
     public static void cast(int slot) { request(BinderNetwork.CAST, slot, ""); }
     public static void close() { request(BinderNetwork.CLOSE, 0, ""); }
 

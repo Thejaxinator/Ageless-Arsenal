@@ -1,7 +1,6 @@
 package com.jax.destiny2mc.vendor;
 
 import com.jax.destiny2mc.ModRegistries;
-import com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoSystem;
 import com.jax.destiny2mc.progression.ProgressionItems;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,7 +14,7 @@ import net.minecraft.world.level.ItemLike;
 
 /**
  * Vanguard Quartermaster & Banshee-44 Bounty Board Catalog:
- * - 14 Tactical Daily Bounties + 4 Weekly Pinnacle Bounties (4 Daily + 2 Weekly active per rotation).
+ * - 12 Tactical Daily Bounties + 4 Weekly Pinnacle Bounties (4 Daily + 2 Weekly active per rotation).
  * - 10 Quartermaster Exchange Offers for Foundry Calibration Data, Cores, Engrams, Mod Packs, and Munitions.
  */
 public final class VendorCatalog {
@@ -120,7 +119,7 @@ public final class VendorCatalog {
     );
 
     public static final List<ShopOffer> SHOP_OFFERS = List.of(
-            new ShopOffer(0, "Foundry Calibration Data", "Required for Legendary Synthesis & Perk Refactoring",
+            new ShopOffer(0, "Foundry Calibration Data", "Required for Legendary Synthesis & Column Reroll",
                     1, 1100, 2, 0, 0, ProgressionItems.FOUNDRY_CALIBRATION_DATA, 1, null, 0),
             new ShopOffer(1, "Field Maintenance Kit", "4-use bore cleaning brush (+50% Cleanliness, clears jams)",
                     1, 350, 0, 0, 0, ProgressionItems.MAINTENANCE_KIT, 1, null, 0),
@@ -129,7 +128,7 @@ public final class VendorCatalog {
                     ResourceLocation.fromNamespaceAndPath("destiny2mc", "special_ammo"), 6),
             new ShopOffer(3, "Heavy Ordinance Pack", "2x Heavy Ammo Bricks for Rockets, MGs & Linear Fusions",
                     1, 550, 1, 0, 0, ResourceLocation.fromNamespaceAndPath("destiny2mc", "heavy_ammo"), 2, null, 0),
-            new ShopOffer(4, "Encrypted Rare Engram", "Decode at Foundry for Rare Rank 0-20 gear",
+            new ShopOffer(4, "Encrypted Rare Engram", "Decode at Armory Foundry for Rare arms & armor",
                     1, 850, 2, 0, 0, ProgressionItems.RARE_ENGRAM, 1, null, 0),
             new ShopOffer(5, "Enhancement Core", "Wallet +1 Enhancement Core for Awakening & Catalysts",
                     1, 1600, 0, 4, 0, ProgressionItems.ENERGY_ORB, 1, null, 0),
@@ -137,7 +136,7 @@ public final class VendorCatalog {
                     1, 950, 3, 0, 0, ResourceLocation.fromNamespaceAndPath("destiny2mc", "mod_pack"), 1, null, 0),
             new ShopOffer(7, "Encrypted Legendary Engram", "Requires Vanguard Rank 2 • Focusable at Foundry",
                     2, 2200, 0, 7, 0, ProgressionItems.LEGENDARY_ENGRAM, 1, null, 0),
-            new ShopOffer(8, "Polarization Core (Forma)", "Requires Vanguard Rank 2 • Rank 30 Polarize / Forma",
+            new ShopOffer(8, "Polarization Core (Forma)", "Requires Vanguard Rank 2 • Weapon & Armor Polarization",
                     2, 3200, 0, 10, 1, ProgressionItems.POLARIZATION_CORE, 1, null, 0),
             new ShopOffer(9, "SIVA Nanite Canister (x4)", "Requires Vanguard Rank 3 • Plaguelands SIVA Particulate",
                     3, 1500, 0, 4, 0, ProgressionItems.SIVA_PARTICULATE, 4, null, 0)
@@ -152,7 +151,6 @@ public final class VendorCatalog {
         return null;
     }
 
-    /** Returns 4 rotating Daily Bounties + 2 Weekly Pinnacle Bounties for the given rotation seed. */
     public static List<BountySpec> activeBoard(long dayIndex, int personalRefreshSalt) {
         List<BountySpec> dailies = new ArrayList<>(DAILY_POOL);
         Collections.shuffle(dailies, new Random(dayIndex * 1315423911L + personalRefreshSalt * 977L));
@@ -171,7 +169,6 @@ public final class VendorCatalog {
         return new ItemStack((ItemLike) item, spec.bonusCount());
     }
 
-    /** Grants Heavy Ammo cleanly via registry lookup if present. */
     public static Item heavyAmmoItem() {
         Item item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("destiny2mc", "heavy_ammo"));
         return item != null ? item : (Item) ModRegistries.SPECIAL_AMMO.get();

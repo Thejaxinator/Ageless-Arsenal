@@ -6,7 +6,6 @@ import com.jax.destiny2mc.binder.client.AbilityGlyph;
 import com.jax.destiny2mc.client.HudConfig;
 import com.jax.destiny2mc.client.HudSettingsScreen;
 import com.jax.destiny2mc.progression.PlayerWallet;
-import com.jax.destiny2mc.progression.ProgressionItems;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
 import java.util.List;
 import net.minecraft.Util;
@@ -26,29 +25,27 @@ import org.lwjgl.glfw.GLFW;
 import static com.jax.destiny2mc.client.ui.DestinyUiTextures.*;
 
 /**
- * Interactive Animated Progression & Mechanics Walkthrough UI (`destiny2mc:arsenal_codex`):
- * Modeled directly on the D1/D2 Split-Menu UI (left vertical navigation rail with emerald-accented
- * active pill + bottom live telemetry box, paired with dual side-by-side animated studio sub-stages
- * on the right) and driven by smooth 60fps real-time `Util.getMillis()` animations!
+ * Vanguard Progression Codex UI (`destiny2mc:arsenal_codex`).
+ * Split-panel field manual with animated chapter diagrams and Pause/Play controls (`[Space]`).
  */
 @OnlyIn(Dist.CLIENT)
 public final class ArsenalWalkthroughScreen extends Screen {
     private static final String[] CHAPTER_BUTTONS = {
             "1. Tier & Engram Ladder",
-            "2. D1 Node Weapon Leveling",
+            "2. Perk Node Leveling",
             "3. Foundry & Column Reroll",
             "4. Subclass & Set A-D Swap",
             "5. Bounties & Bore Care",
-            "6. Faction Biomes & Loot"
+            "6. Faction Regions & Salvage"
     };
 
     private final Screen parent;
-    private int chapter = 1; // Opens on D1 Node Leveling or Tier 0; let's default to Chapter 0 for full walkthrough!
+    private int chapter = 0;
     private long transitionStartMs = 0L;
     private boolean paused = false;
     private long pauseFreezeMs = 0L;
     private long accumulatedPauseMs = 0L;
-    private int manualRerollCol = -1; // -1 = auto-cycle in Chapter 3 demo; 0..5 = user-clicked column!
+    private int manualRerollCol = -1;
 
     public ArsenalWalkthroughScreen(Screen parent) {
         super(Component.literal("Vanguard Progression Codex"));
@@ -103,27 +100,23 @@ public final class ArsenalWalkthroughScreen extends Screen {
         g.pose().translate(ox, oy, 0);
         g.pose().scale(factor, factor, 1.0f);
 
-        // Top Title Banner (y=0..34)
         g.fill(0, 0, 800, 34, 0xFF0A0F14);
         g.fill(0, 33, 800, 34, D1_UPGRADE_GREEN);
         drawTinted(g, tex("destiny/emblem_tricorn.png"), 16, 7, 18, 18, 0xFFF5F5F5);
-        g.drawString(font, "VANGUARD PROGRESSION & MECHANICS CODEX", 40, 8, TEXT_BRIGHT, false);
-        drawScaledText(g, "Interactive Animated Field Walkthrough  •  Click Chapters [1-6]  •  [Space] Pause/Play  •  [V] HD/16x Icons",
+        g.drawString(font, "VANGUARD PROGRESSION CODEX", 40, 8, TEXT_BRIGHT, false);
+        drawScaledText(g, "Field Operations Manual  •  Chapters [1-6]  •  [Space] Pause/Play  •  [V] 64x/16x Icons",
                 40, 21, 0.72f, TEXT_SUB);
 
-        // Header Right Pills: [SPACE: LIVE / PAUSED] + [ICONS: OFFICIAL HD <-> PIXEL 16x]
         drawAnimPill(g, 526, 7, 118, 19, vx >= 526 && vx < 644 && vy >= 7 && vy < 26);
         drawIconStylePill(g, font, 650, 7, 134, 19, vx >= 650 && vx < 784 && vy >= 7 && vy < 26);
 
-        // =========================================================================
-        // LEFT NAVIGATION RAIL (x=14..230, y=42..420) — Modeled on Picture 08!
-        // =========================================================================
+        // Left Navigation Rail
         drawAnimatedSubStageBg(g, 14, 42, 216, 378, 122, 220, 0x2C4659, tSec * 0.5);
         drawSharpOutline(g, 14, 42, 216, 378, 0x42FFFFFF);
 
         g.fill(22, 50, 222, 76, 0xDD0C1218);
         drawSharpOutline(g, 22, 50, 200, 26, 0x40FFFFFF);
-        drawScaledText(g, "WALKTHROUGH CHAPTERS", 30, 55, 0.80f, TEXT_BRIGHT);
+        drawScaledText(g, "CODEX CHAPTERS", 30, 55, 0.80f, TEXT_BRIGHT);
         drawScaledText(g, "Select topic or press [1]-[6]", 30, 66, 0.66f, TEXT_MUTED);
 
         for (int i = 0; i < CHAPTER_BUTTONS.length; i++) {
@@ -141,10 +134,10 @@ public final class ArsenalWalkthroughScreen extends Screen {
             drawScaledText(g, CHAPTER_BUTTONS[i], 31, by + 8, 0.78f, active ? 0xFFFFFFFF : TEXT_SUB);
         }
 
-        // Bottom-Left Live Guardian Telemetry & Quick-Launch Box (y=254..412)
+        // Bottom-Left Guardian Status & Shortcuts
         g.fill(22, 254, 222, 412, 0xE60F161E);
         drawSharpOutline(g, 22, 254, 200, 158, 0x38FFFFFF);
-        drawScaledText(g, "LIVE GUARDIAN TELEMETRY", 30, 262, 0.76f, D1_UPGRADE_GREEN);
+        drawScaledText(g, "GUARDIAN STATUS", 30, 262, 0.76f, D1_UPGRADE_GREEN);
         Player player = minecraft != null ? minecraft.player : null;
         int glim = player != null ? PlayerWallet.glimmer(player) : 0;
         int mc = player != null ? PlayerWallet.modComponents(player) : 0;
@@ -156,16 +149,14 @@ public final class ArsenalWalkthroughScreen extends Screen {
         drawScaledText(g, "• Paracausal Level: " + career, 30, 302, 0.70f, D1_EXOTIC_GOLD);
         drawScaledText(g, "• Icon Mode: " + HudConfig.getIconArtStyleName(), 30, 315, 0.70f,
                 HudConfig.pixelArtIcons ? D1_UPGRADE_GREEN : 0xFF84C2F5);
-        drawScaledText(g, "Quick-Launch Tools:", 30, 332, 0.68f, TEXT_MUTED);
+        drawScaledText(g, "Shortcuts:", 30, 332, 0.68f, TEXT_MUTED);
 
-        drawMiniActionBtn(g, 30, 344, 184, 24, "OPEN WEAPON EXAMINE [I]", D1_PERK_BLUE,
+        drawMiniActionBtn(g, 30, 344, 184, 24, "OPEN WEAPON EXAMINE", D1_PERK_BLUE,
                 vx >= 30 && vx < 214 && vy >= 344 && vy < 368);
-        drawMiniActionBtn(g, 30, 374, 184, 24, "OPEN HUD & ICON SETTINGS [O]", D1_UPGRADE_GREEN,
+        drawMiniActionBtn(g, 30, 374, 184, 24, "OPEN HUD SETTINGS [O]", D1_UPGRADE_GREEN,
                 vx >= 30 && vx < 214 && vy >= 374 && vy < 398);
 
-        // =========================================================================
-        // RIGHT DUAL-COLUMN INTERACTIVE ANIMATED STAGE (x=238..786, y=42..420)
-        // =========================================================================
+        // Right Dual-Column Animated Stage
         g.fill(238, 42, 786, 420, 0xFF101820);
         drawSharpOutline(g, 238, 42, 548, 378, 0x42FFFFFF);
 
@@ -177,7 +168,7 @@ public final class ArsenalWalkthroughScreen extends Screen {
         g.pose().translate(slideX, 0, 0);
         switch (chapter) {
             case 0 -> renderChapter0ProgressionAndEngrams(g, tSec);
-            case 1 -> renderChapter1D1NodeLeveling(g, tSec);
+            case 1 -> renderChapter1NodeLeveling(g, tSec);
             case 2 -> renderChapter2FoundryAndColumnReroll(g, tSec, vx, vy);
             case 3 -> renderChapter3SubclassAndPresets(g, tSec);
             case 4 -> renderChapter4BountiesAndMaintenance(g, tSec);
@@ -185,30 +176,25 @@ public final class ArsenalWalkthroughScreen extends Screen {
         }
         g.pose().popPose();
 
-        // Solid #000000 D1 Footer Bar (y=426..450)
         g.fill(0, 426, 800, 450, FOOTER_BLACK);
-        drawScaledText(g, "VANGUARD CODEX  //  CRAFT: 1 BOOK + 1 COPPER INGOT", 16, 435, 0.74f, D1_EXOTIC_GOLD);
-        String ftr = "[1-6 / Scroll] Chapters   [Space] Pause Anim   [V] HD/16x Icons   [Esc] Close";
+        drawScaledText(g, "VANGUARD CODEX  //  FIELD RECIPE: 1 BOOK + 1 COPPER INGOT", 16, 435, 0.74f, D1_EXOTIC_GOLD);
+        String ftr = "[1-6 / Scroll] Chapters   [Space] Pause   [V] 64x/16x Icons   [Esc] Close";
         drawScaledText(g, ftr, 786 - Math.round(font.width(ftr) * 0.74f), 435, 0.74f, TEXT_BRIGHT);
 
         g.pose().popPose();
     }
 
-    // =========================================================================
-    // CHAPTER 0: TIER LADDER, ENGRAM SYNTHESIS & CRYPTARCH SURVIVAL RITUAL
-    // =========================================================================
     private void renderChapter0ProgressionAndEngrams(GuiGraphics g, double tSec) {
         int lx = 246, rx = 516, sy = 50, sw = 262, sh = 362;
-        drawSubStageShell(g, lx, sy, sw, sh, "ARSENAL TIER & ENGRAM LADDER", "NO NETHERITE", 0xFF74C2FF, 0x2C4A66, tSec);
-        drawSubStageShell(g, rx, sy, sw, sh, "CRYPTARCH SURVIVAL RITUAL", "100% KNOCKOUT", D1_EXOTIC_GOLD, 0x58461E, tSec);
+        drawSubStageShell(g, lx, sy, sw, sh, "ARSENAL TIER & ENGRAM LADDER", "5 RARITY TIERS", 0xFF74C2FF, 0x2C4A66, tSec);
+        drawSubStageShell(g, rx, sy, sw, sh, "CRYPTARCH SURVIVAL RITUAL", "KNOCKOUT POOL", D1_EXOTIC_GOLD, 0x58461E, tSec);
 
-        // Left Stage: Animated 5-Tier Conveyor with Traveling Golden Pulse!
         String[][] tiers = {
-                {"COMMON & STARTER", "Direct craft (Khvostov 7G-02, MK1). 1-2 perks/col.", "khvostov_7g_02"},
-                {"UNCOMMON FIELD", "Direct craft starter frames. Fast XP, 1-2 perks/col.", "wire_rifle"},
-                {"RARE ENGRAMS", "No raw-ore craft! Synthesize at Foundry (1-2 perks/col).", "rare_engram"},
-                {"LEGENDARY & SIVA", "Focus 8 Factions or SIVA Clusters (2-4 perks/col!).", "legendary_engram"},
-                {"EXOTIC PINNACLE", "60s Cryptarch Survival Ritual -> 2-4 perks/col + Awaken.", "exotic_engram"}
+                {"COMMON & STARTER", "Field-assembled frames (Khvostov 7G-02, MK1). 1-2 perks/col.", "khvostov_7g_02"},
+                {"UNCOMMON FIELD", "Standard frontier armaments. Rapid XP, 1-2 perks/col.", "wire_rifle"},
+                {"RARE ENGRAMS", "Synthesized at Armory Foundry or dropped by Elites (1-2/col).", "rare_engram"},
+                {"LEGENDARY & SIVA", "Focused by Faction or SIVA Clusters (2-4 perks/col).", "legendary_engram"},
+                {"EXOTIC PINNACLE", "60s Survival Ritual stabilization, 2-4 perks/col + Signature.", "exotic_engram"}
         };
         int[] cols = {D1_COMMON_CREAM, D1_UNCOMMON_GREEN, D1_RARE_BLUE, D1_LEGENDARY_PURPLE, D1_EXOTIC_GOLD};
 
@@ -231,9 +217,8 @@ public final class ArsenalWalkthroughScreen extends Screen {
             drawScaledText(g, tiers[i][0], lx + 42, ry + 9, 0.78f, lit ? 0xFFFFFFFF : c);
             drawWrapped(g, tiers[i][1], lx + 42, ry + 22, sw - 58, 0.66f, 0xFFD4E0EC);
         }
-        drawScaledText(g, "Rule: Past Uncommon, ALL weapons forge via Engrams & Salvage!", lx + 14, sy + 334, 0.67f, D1_UPGRADE_GREEN);
+        drawScaledText(g, "Rare, Legendary, and Exotic arms are forged via Engrams & Salvage.", lx + 14, sy + 334, 0.65f, D1_UPGRADE_GREEN);
 
-        // Right Stage: Live Animated 60s Cryptarch Survival Ritual Ring + Currency Loop
         int rcx = rx + sw / 2;
         int rcy = sy + 132;
         float ritualProg = (float) ((tSec * 0.18) % 1.0);
@@ -244,7 +229,6 @@ public final class ArsenalWalkthroughScreen extends Screen {
         drawProgressArc(g, rcx, rcy, 48, stabilized ? 1.0f : (ritualProg / 0.82f),
                 stabilized ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
 
-        // Orbiting telemetry sparks around Exotic Engram
         for (int s = 0; s < 3; s++) {
             double ang = tSec * 2.4 + s * (Math.PI * 2 / 3);
             int sxp = rcx + (int) Math.round(Math.cos(ang) * 43);
@@ -259,7 +243,7 @@ public final class ArsenalWalkthroughScreen extends Screen {
         g.pose().popPose();
 
         String rState = stabilized
-                ? "STABILIZED! DECODE FOR UNOWNED EXOTIC"
+                ? "STABILIZED: DECODE FOR UNOWNED EXOTIC"
                 : String.format("RITUAL STABILIZING... %ds / 60s", Math.round((ritualProg / 0.82f) * 60));
         drawCenteredScaled(g, rState, rcx, sy + 194, 0.74f, stabilized ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
 
@@ -267,26 +251,22 @@ public final class ArsenalWalkthroughScreen extends Screen {
         drawSharpOutline(g, rx + 14, sy + 214, sw - 28, 134, 0x38FFFFFF);
         drawScaledText(g, "ECONOMY & TELEMETRY LOOP", rx + 22, sy + 222, 0.75f, D1_EXOTIC_GOLD);
         String[] econ = {
-                "• Combat & Bounties grant Wallet Glimmer, Mod Comp & Shards.",
+                "• Combat & Bounties award Glimmer, Mod Comp & Shards.",
                 "• Dismantle mastered Rares for Foundry Calibration Data.",
-                "• Dismantle leveled guns -> Telemetry Core (transfers 50% XP",
-                "  to any matching-archetype firearm!).",
-                "• Right-click Mote of Light -> 15:00 of 2.0x Combat Weapon XP!"
+                "• Dismantle leveled guns for a Telemetry Core (transfers",
+                "  50% stored XP to a matching-archetype firearm).",
+                "• Use a Mote of Light for 15:00 of 2.0x Combat Weapon XP."
         };
         for (int i = 0; i < econ.length; i++) {
             drawScaledText(g, econ[i], rx + 22, sy + 238 + i * 20, 0.66f, 0xFFD5E0EA);
         }
     }
 
-    // =========================================================================
-    // CHAPTER 1: AUTHENTIC D1 NODE-BY-NODE WEAPON LEVELING (1-2 vs 2-4 PERKS/COL)
-    // =========================================================================
-    private void renderChapter1D1NodeLeveling(GuiGraphics g, double tSec) {
+    private void renderChapter1NodeLeveling(GuiGraphics g, double tSec) {
         int lx = 246, rx = 516, sy = 50, sw = 262, sh = 362;
-        drawSubStageShell(g, lx, sy, sw, sh, "LOWER TIERS: 1-2 PERKS / COL", "FAST XP / NODE", D1_UNCOMMON_GREEN, 0x244C36, tSec);
-        drawSubStageShell(g, rx, sy, sw, sh, "LEGENDARY+: 2-4 PERKS / COL", "LONGER XP / NODE", D1_LEGENDARY_PURPLE, 0x482C62, tSec);
+        drawSubStageShell(g, lx, sy, sw, sh, "LOWER TIERS: 1-2 PERKS / COL", "RAPID XP", D1_UNCOMMON_GREEN, 0x244C36, tSec);
+        drawSubStageShell(g, rx, sy, sw, sh, "LEGENDARY+: 2-4 PERKS / COL", "EXTENDED XP", D1_LEGENDARY_PURPLE, 0x482C62, tSec);
 
-        // Left Demo: Uncommon gun with [2, 1, 2, 1, 1, 2] = 9 total nodes (unlocks fast!)
         int[][] lowCols = {
                 {103, 107},
                 {204},
@@ -295,12 +275,11 @@ public final class ArsenalWalkthroughScreen extends Screen {
                 {502},
                 {602, 606}
         };
-        drawAnimatedD1TreeSim(g, lx, sy, sw, lowCols, tSec * 1.45, 95, "UNCOMMON PULSE  •  9 TOTAL NODES",
-                "• Common, Uncommon & Rare guns roll 1-2 perks per column.",
-                "• Gun has ONLY 9 levels (1 per perk node — NOT '30 levels'!).",
-                "• Unlocks fast (~80-180 XP/node) for snappy early progression.");
+        drawAnimatedTreeSim(g, lx, sy, sw, lowCols, tSec * 1.45, 95, "UNCOMMON PULSE  •  9 TOTAL NODES",
+                "• Common, Uncommon & Rare frames roll 1-2 perks per column.",
+                "• Total weapon levels match its exact perk count (9 nodes here).",
+                "• Early tiers unlock quickly (~80-180 XP per node).");
 
-        // Right Demo: Legendary gun with [3, 4, 3, 4, 2, 3] = 19 total nodes (slower, deeper!)
         int[][] highCols = {
                 {104, 107, 101},
                 {211, 206, 212, 214},
@@ -309,15 +288,15 @@ public final class ArsenalWalkthroughScreen extends Screen {
                 {501, 506},
                 {607, 601, 605}
         };
-        drawAnimatedD1TreeSim(g, rx, sy, sw, highCols, tSec * 0.78, 520, "LEGENDARY SCOUT  •  19 TOTAL NODES",
-                "• Legendary, SIVA & Exotic guns roll 2-4 perks per column!",
-                "• Higher-tier firearms take more XP per node (~300-980 XP).",
-                "• Watch order: Row 0->1->2->3 down Col 1, then Col 2, like D1!");
+        drawAnimatedTreeSim(g, rx, sy, sw, highCols, tSec * 0.78, 520, "LEGENDARY SCOUT  •  19 TOTAL NODES",
+                "• Legendary, SIVA & Exotic frames roll 2-4 perks per column.",
+                "• Higher-tier firearms require deeper XP investment per node.",
+                "• Unlocks top-to-bottom down Column 1, then Column 2, repeating.");
     }
 
-    private void drawAnimatedD1TreeSim(GuiGraphics g, int sx, int sy, int sw, int[][] cols,
-                                       double simClock, int xpPerNode, String gunHdr,
-                                       String b1, String b2, String b3) {
+    private void drawAnimatedTreeSim(GuiGraphics g, int sx, int sy, int sw, int[][] cols,
+                                     double simClock, int xpPerNode, String gunHdr,
+                                     String b1, String b2, String b3) {
         int totalNodes = 0;
         int maxDepth = 1;
         for (int[] c : cols) {
@@ -328,7 +307,6 @@ public final class ArsenalWalkthroughScreen extends Screen {
         int unlockedCount = Math.min(totalNodes, (int) Math.floor(cycle));
         float curArc = unlockedCount >= totalNodes ? 1.0f : (float) (cycle - unlockedCount);
 
-        // Weapon mini-banner + Node progress bar
         g.fill(sx + 12, sy + 42, sx + sw - 12, sy + 76, 0xCC101822);
         drawSharpOutline(g, sx + 12, sy + 42, sw - 24, 34, 0x40FFFFFF);
         drawScaledText(g, gunHdr, sx + 18, sy + 47, 0.73f, TEXT_BRIGHT);
@@ -343,7 +321,6 @@ public final class ArsenalWalkthroughScreen extends Screen {
         g.fill(sx + 18, sy + 69, sx + 18 + Mth.clamp(fillW, 0, sw - 36), sy + 73,
                 unlockedCount >= totalNodes ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
 
-        // Animated 6-Column D1 Perk Grid!
         String[] shortNames = {"BRL", "MAG", "TRT1", "TRT2", "MW", "MOD"};
         int rad = maxDepth >= 4 ? 13 : 15;
         int icSz = maxDepth >= 4 ? 15 : 18;
@@ -389,25 +366,20 @@ public final class ArsenalWalkthroughScreen extends Screen {
             }
         }
 
-        // Summary Card at Bottom
         g.fill(sx + 12, sy + 246, sx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, sx + 12, sy + 246, sw - 24, 104, 0x38FFFFFF);
-        drawScaledText(g, "HOW D1 NODE UNLOCKING WORKS", sx + 18, sy + 254, 0.72f, D1_UPGRADE_GREEN);
+        drawScaledText(g, "PERK NODE PROGRESSION", sx + 18, sy + 254, 0.72f, D1_UPGRADE_GREEN);
         drawWrapped(g, b1, sx + 18, sy + 269, sw - 36, 0.65f, 0xFFD8E2EC);
         drawWrapped(g, b2, sx + 18, sy + 294, sw - 36, 0.65f, 0xFFD8E2EC);
         drawWrapped(g, b3, sx + 18, sy + 319, sw - 36, 0.65f, D1_EXOTIC_GOLD);
     }
 
-    // =========================================================================
-    // CHAPTER 2: ARMORY FOUNDRY & SINGLE-COLUMN REROLL (INTERACTIVE!)
-    // =========================================================================
     private void renderChapter2FoundryAndColumnReroll(GuiGraphics g, double tSec, double vx, double vy) {
         int lx = 246, rx = 516, sy = 50, sw = 262, sh = 362;
-        drawSubStageShell(g, lx, sy, sw, sh, "SINGLE-COLUMN PERK REROLL", "CLICK ANY COL!", D1_PERK_BLUE, 0x264866, tSec);
+        drawSubStageShell(g, lx, sy, sw, sh, "SINGLE-COLUMN PERK REROLL", "CLICK COLUMN", D1_PERK_BLUE, 0x264866, tSec);
         drawSubStageShell(g, rx, sy, sw, sh, "★ PINNING & POLARIZATION", "KEEP 2-4 COLS", D1_EXOTIC_GOLD, 0x52421C, tSec);
 
-        // Left Stage: Interactive / Auto-Animated Vertical Column Reroll Spotlight!
-        int[] rerollCycleCols = {1, 2, 3, 4, 5}; // Col 0 is ★ Pinned!
+        int[] rerollCycleCols = {1, 2, 3, 4, 5};
         int targetCol = manualRerollCol >= 0 ? manualRerollCol : rerollCycleCols[((int) (tSec / 2.8)) % rerollCycleCols.length];
         double localPhase = (tSec % 2.8) / 2.8;
         int rollGeneration = (int) Math.floor(tSec / 2.8);
@@ -431,8 +403,8 @@ public final class ArsenalWalkthroughScreen extends Screen {
                 {601, 604, 608}
         };
 
-        drawScaledText(g, "TARGET VERTICAL COLUMN: [" + WeaponPerkRegistry.getSlotTitle(targetCol) + "]"
-                + (targetCol == 0 ? " (★ PINNED!)" : ""), lx + 14, sy + 44, 0.70f,
+        drawScaledText(g, "TARGET COLUMN: [" + WeaponPerkRegistry.getSlotTitle(targetCol) + "]"
+                + (targetCol == 0 ? " (★ PINNED)" : ""), lx + 14, sy + 44, 0.70f,
                 targetCol == 0 ? D1_EXOTIC_GOLD : 0xFF84D0FF);
 
         for (int c = 0; c < 6; c++) {
@@ -464,30 +436,29 @@ public final class ArsenalWalkthroughScreen extends Screen {
                 drawCircleRing(g, colX + 18, cy, 14, ringC, 24);
                 drawPerkIcon(g, pList[r], ItemStack.EMPTY, c + 1, r, colX + 18, cy, 16, 0xFFFFFFFF);
             }
-            drawCenteredScaled(g, pinned ? "LOCKED" : (isTarget ? "REROLLS!" : "KEPT"),
+            drawCenteredScaled(g, pinned ? "PINNED" : (isTarget ? "REROLL" : "KEPT"),
                     colX + 18, colY + 154, 0.56f, pinned ? D1_EXOTIC_GOLD : (isTarget ? 0xFFFFE074 : D1_UPGRADE_GREEN));
         }
 
         g.fill(lx + 12, sy + 236, lx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, lx + 12, sy + 236, sw - 24, 114, 0x38FFFFFF);
-        drawScaledText(g, "COLUMN REROLL RULES (MOD & COLUMN REROLL)", lx + 18, sy + 244, 0.70f, 0xFF84D0FF);
+        drawScaledText(g, "FOUNDRY COLUMN REROLLING", lx + 18, sy + 244, 0.70f, 0xFF84D0FF);
         String[] rules = {
-                "• Select any 1 vertical column (Barrel..Mod) or press [R].",
-                "• Rerolls ONLY that column (1-2 lower / 2-4 Legendary+ perks);",
-                "  the other 5 columns stay 100% untouched!",
-                "• Cost: 250G (Com/Unc), 450G+Calib (Rare), 750G+2LS+Calib (Leg)."
+                "• Select any column (Barrel..Mod) or press [R] to step.",
+                "• Rerolls that single column while keeping the other",
+                "  five columns intact.",
+                "• Costs: 250G (Com/Unc), 450G+Calib (Rare), 750G+2LS+Calib (Leg)."
         };
         for (int i = 0; i < rules.length; i++) {
             drawScaledText(g, rules[i], lx + 18, sy + 260 + i * 20, 0.64f, 0xFFD8E2EC);
         }
 
-        // Right Stage: Polarization ★x1 -> ★x3 & Item Lock
         int polStage = 1 + (((int) (tSec / 2.2)) % 3);
         int pinnedAllowed = polStage == 1 ? 2 : (polStage == 2 ? 3 : 4);
         int pcx = rx + sw / 2;
         drawCenteredScaled(g, "POLARIZATION STAGE:  " + "★".repeat(polStage) + "  (" + polStage + " / 3)",
                 pcx, sy + 50, 0.85f, D1_EXOTIC_GOLD);
-        drawCenteredScaled(g, "Retains " + pinnedAllowed + " Pinned Columns Unlocked at 0 XP!",
+        drawCenteredScaled(g, "Retains " + pinnedAllowed + " Pinned Columns Active at 0 XP",
                 pcx, sy + 66, 0.70f, D1_UPGRADE_GREEN);
 
         for (int i = 0; i < 4; i++) {
@@ -503,33 +474,30 @@ public final class ArsenalWalkthroughScreen extends Screen {
         if (polStage == 3) {
             g.fill(rx + 20, sy + 150, rx + sw - 20, sy + 172, 0x55CEAE33);
             drawSharpOutline(g, rx + 20, sy + 150, sw - 40, 22, D1_EXOTIC_GOLD);
-            drawCenteredScaled(g, "★x3 BONUS: +10% GILDED RANGE / STABILITY / HANDLING!", pcx, sy + 157, 0.66f, 0xFFFFFFFF);
+            drawCenteredScaled(g, "★x3 BONUS: +10% GILDED RANGE / STABILITY / HANDLING", pcx, sy + 157, 0.66f, 0xFFFFFFFF);
         } else {
             g.fill(rx + 20, sy + 150, rx + sw - 20, sy + 172, 0x6616222E);
-            drawCenteredScaled(g, "Reach ★x3 Polarization to unlock Gilded Masterwork +10%!", pcx, sy + 157, 0.64f, TEXT_SUB);
+            drawCenteredScaled(g, "Reach ★x3 Polarization to unlock +10% Gilded Masterwork", pcx, sy + 157, 0.64f, TEXT_SUB);
         }
 
         g.fill(rx + 12, sy + 184, rx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, rx + 12, sy + 184, sw - 24, 166, 0x38FFFFFF);
-        drawScaledText(g, "PINNING, POLARIZATION & EXOTIC AWAKENING", rx + 18, sy + 192, 0.70f, D1_EXOTIC_GOLD);
+        drawScaledText(g, "PINNING, POLARIZATION & AWAKENING", rx + 18, sy + 192, 0.70f, D1_EXOTIC_GOLD);
         String[] pLines = {
-                "• [F] or Right-Click pins a favorite column (★).",
-                "• Unlock ALL perk nodes on a Rare/Legendary gun, then press [P]",
+                "• [F] or Right-Click pins a column (★).",
+                "• Unlock all perk nodes on a Rare/Legendary gun, then press [P]",
                 "  at the Foundry (1 Polarization Core + 12 Salvage + 2,500G).",
                 "• Resets XP to 0 while keeping 2->3->4 ★ Pinned columns active",
-                "  immediately and rolling fresh perks on unpinned columns!",
+                "  and rolling fresh perks on unpinned columns.",
                 "• On Exotics, unlocking the Final Node enables [K] Signature",
                 "  Awakening & Catalyst Masterwork (multikill Orbs/Void Traces).",
-                "• [L] Item Lock blocks accidental Column Reroll & Dismantling."
+                "• [L] Item Lock protects against Column Reroll & Dismantling."
         };
         for (int i = 0; i < pLines.length; i++) {
             drawScaledText(g, pLines[i], rx + 18, sy + 209 + i * 17, 0.63f, 0xFFD8E2EC);
         }
     }
 
-    // =========================================================================
-    // CHAPTER 3: 126 SUBCLASS ABILITIES, TIERS I-V & SET A-D SWAP
-    // =========================================================================
     private void renderChapter3SubclassAndPresets(GuiGraphics g, double tSec) {
         int lx = 246, rx = 516, sy = 50, sw = 262, sh = 362;
         String[] elems = {"solar", "arc", "void", "stasis", "strand", "prismatic"};
@@ -538,9 +506,8 @@ public final class ArsenalWalkthroughScreen extends Screen {
         int eCol = elemCols[eIdx];
 
         drawSubStageShell(g, lx, sy, sw, sh, "126 ABILITIES & TIERS I-V", elems[eIdx].toUpperCase(), eCol, eCol & 0x00FFFFFF, tSec);
-        drawSubStageShell(g, rx, sy, sw, sh, "RANK I-III & SET A-D SWAP", "[G] HOT-SWAP", D1_UPGRADE_GREEN, 0x244838, tSec);
+        drawSubStageShell(g, rx, sy, sw, sh, "RANK I-III & SET A-D SWAP", "[G] FIELD SWAP", D1_UPGRADE_GREEN, 0x244838, tSec);
 
-        // Left Stage: Animated 45° Subclass Super Diamond + 3x2 Constellation!
         int dcx = lx + sw / 2;
         int dcy = sy + 88;
         int pulseR = 26 + (int) Math.round(Math.sin(tSec * 3.5) * 2.0);
@@ -567,18 +534,17 @@ public final class ArsenalWalkthroughScreen extends Screen {
 
         g.fill(lx + 12, sy + 240, lx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, lx + 12, sy + 240, sw - 24, 110, 0x38FFFFFF);
-        drawScaledText(g, "PARACAUSAL LEVEL -> ABILITY TIERS", lx + 18, sy + 248, 0.70f, eCol);
+        drawScaledText(g, "PARACAUSAL LEVEL & ABILITY TIERS", lx + 18, sy + 248, 0.70f, eCol);
         String[] tLines = {
                 "• Tier I (Lvl 1)  • Tier II (Lvl 8)  • Tier III (Lvl 16)",
                 "• Tier IV (Lvl 26) • Tier V Supers & Ultimates (Lvl 36)",
-                "• Includes 86 Destiny powers (Souls, Final Shape Supers,",
-                "  Minor Exotics) + 40 Void-Bound Tenno powers!"
+                "• Spans 86 Paracausal Light & Darkness abilities plus",
+                "  40 Void-Bound Tenno powers."
         };
         for (int i = 0; i < tLines.length; i++) {
             drawScaledText(g, tLines[i], lx + 18, sy + 265 + i * 19, 0.64f, 0xFFD8E2EC);
         }
 
-        // Right Stage: Live Rank I -> II -> III Stat Delta Sweep + Set A-D Carousel!
         int simRank = 1 + (((int) (tSec / 2.0)) % 3);
         drawScaledText(g, "UPGRADE PREVIEW:  RANK " + ("I".repeat(simRank)) + " / III", rx + 16, sy + 48, 0.78f,
                 simRank == 3 ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
@@ -589,9 +555,8 @@ public final class ArsenalWalkthroughScreen extends Screen {
         drawSimDeltaBar(g, rx + 16, sy + 96, sw - 32, "Light Potency", potBase, potTarget,
                 simRank == 1 ? "+0% Dmg" : (simRank == 2 ? "+18% Dmg" : "+35% Dmg ★"));
 
-        // Animated Set A..D Switcher
         int activeSet = ((int) (tSec / 1.8)) % 4;
-        drawScaledText(g, "ON-THE-FLY LOADOUT SETS  (PRESS [G] IN COMBAT!)", rx + 16, sy + 138, 0.70f, TEXT_BRIGHT);
+        drawScaledText(g, "ON-THE-FLY LOADOUT SETS  ([G] IN COMBAT)", rx + 16, sy + 138, 0.70f, TEXT_BRIGHT);
         for (int p = 0; p < 4; p++) {
             int px0 = rx + 16 + p * 59;
             boolean sel = (p == activeSet);
@@ -607,28 +572,24 @@ public final class ArsenalWalkthroughScreen extends Screen {
         drawScaledText(g, "LOADOUT SETS & COOLDOWN INTEGRITY", rx + 18, sy + 204, 0.70f, D1_UPGRADE_GREEN);
         String[] sLines = {
                 "• Save 4 complete (4 Active [Z/X/C/V] + 2 Passive) builds",
-                "  inside the Energy Binder or Tenno Binder.",
+                "  inside the Energy Binder or Void-Bound Binder.",
                 "• Press [G] mid-fight (or click [A][B][C][D] in your",
-                "  Inventory Drawer) to swap loadouts instantaneously!",
-                "• Cooldowns track strictly per Ability ID — swapping sets",
-                "  never exploits or resets active ability timers.",
-                "• Press [V] anytime to switch between Official HD (64x64)",
-                "  and PixelForge 16x16 Pixel Art icons!"
+                "  Paracausal Side Menu) to swap loadouts at any time.",
+                "• Cooldowns track per Ability ID, so swapping sets",
+                "  preserves active ability timers.",
+                "• Press [V] to switch between High-Detail (64x)",
+                "  and Pixel (16x) icon sets."
         };
         for (int i = 0; i < sLines.length; i++) {
             drawScaledText(g, sLines[i], rx + 18, sy + 220 + i * 15, 0.63f, 0xFFD8E2EC);
         }
     }
 
-    // =========================================================================
-    // CHAPTER 4: VANGUARD BOUNTIES, RESET CLOCK & BORE MAINTENANCE
-    // =========================================================================
     private void renderChapter4BountiesAndMaintenance(GuiGraphics g, double tSec) {
         int lx = 246, rx = 516, sy = 50, sw = 262, sh = 362;
         drawSubStageShell(g, lx, sy, sw, sh, "OVERWORLD BOUNTY CLOCK", "20m / 2h 20m", D1_EXOTIC_GOLD, 0x4E3E1C, tSec);
-        drawSubStageShell(g, rx, sy, sw, sh, "BORE CARE & JAM RACKING", "OFF-HUD CLEAN", D1_UPGRADE_GREEN, 0x224636, tSec);
+        drawSubStageShell(g, rx, sy, sw, sh, "BORE CARE & JAM RACKING", "FIELD CARE", D1_UPGRADE_GREEN, 0x224636, tSec);
 
-        // Left Stage: Animated Overworld Sun/Moon Day Dial!
         int ccx = lx + sw / 2;
         int ccy = sy + 104;
         float dayFrac = (float) ((tSec * 0.22) % 1.0);
@@ -640,28 +601,27 @@ public final class ArsenalWalkthroughScreen extends Screen {
         int sunY = ccy + (int) Math.round(Math.sin(sunAng) * 42);
         drawFilledCircle(g, sunX, sunY, 5, dayFrac < 0.55f ? 0xFFFFDF6B : 0xFF8AB4FF);
         drawTinted(g, tex("destiny/emblem_vanguard.png"), ccx - 14, ccy - 18, 28, 28, D1_EXOTIC_GOLD);
-        drawCenteredScaled(g, "MC DAY " + simDay + " / 7", ccx, ccy + 14, 0.72f, TEXT_BRIGHT);
+        drawCenteredScaled(g, "DAY " + simDay + " / 7", ccx, ccy + 14, 0.72f, TEXT_BRIGHT);
 
         g.fill(lx + 12, sy + 164, lx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, lx + 12, sy + 164, sw - 24, 186, 0x38FFFFFF);
-        drawScaledText(g, "EXACT REFRESH TIMING & QUARTERMASTER", lx + 18, sy + 172, 0.70f, D1_EXOTIC_GOLD);
+        drawScaledText(g, "ROTATION SCHEDULE & QUARTERMASTER", lx + 18, sy + 172, 0.70f, D1_EXOTIC_GOLD);
         String[] bLines = {
-                "• Uses Overworld Day Clock (overworld.getDayTime() / 24000):",
-                "  paused & offline worlds never miss a rotation!",
-                "• 4 Daily Bounties: Refresh every 1 MC Day (24,000 ticks =",
-                "  20m 00s, or immediately at dawn after sleeping in a bed).",
-                "• ROTATE [250G]: Re-deals 4 fresh Dailies on demand.",
-                "• 2 Weekly Pinnacles: Refresh every 7 MC Days (168,000",
-                "  ticks = 2h 20m: Day 0, 7, 14, 21...).",
-                "• In-progress bounties (max 6) NEVER wipe on rollover!",
-                "• Quartermaster sells Calibration Data, Engrams & Forma."
+                "• Synced to the Overworld Day Clock (24,000 ticks per day):",
+                "  offline & paused worlds never skip a rotation.",
+                "• 4 Daily Bounties: Refresh every Overworld Day (20m 00s,",
+                "  or at dawn after sleeping in a bed).",
+                "• ROTATE [250G]: Deals 4 fresh Daily Bounties on demand.",
+                "• 2 Weekly Pinnacles: Refresh every 7 Overworld Days",
+                "  (2h 20m: Day 0, 7, 14, 21...).",
+                "• Accepted bounties (up to 6) stay active across resets.",
+                "• Quartermaster stocks Calibration Data, Engrams & Cores."
         };
         for (int i = 0; i < bLines.length; i++) {
             drawScaledText(g, bLines[i], lx + 18, sy + 189 + i * 17, 0.63f, 0xFFD8E2EC);
         }
 
-        // Right Stage: Animated Bore Cleanliness -> Jam -> Double-Tap [R] Rack -> Maintenance Kit!
-        double mPhase = (tSec % 6.0) / 6.0; // 0..0.55 drains, 0.55..0.78 JAMMED, 0.78..1.0 RACKED & CLEANED!
+        double mPhase = (tSec % 6.0) / 6.0;
         boolean jammed = mPhase >= 0.52 && mPhase < 0.76;
         boolean cleaned = mPhase >= 0.76;
         float cleanVal = cleaned ? Mth.lerp((float) ((mPhase - 0.76) / 0.24), 0.22f, 1.0f)
@@ -671,41 +631,38 @@ public final class ArsenalWalkthroughScreen extends Screen {
         g.fill(rx + 16, sy + 52, rx + sw - 16, sy + 148, 0xCC101822);
         drawSharpOutline(g, rx + 16, sy + 52, sw - 32, 96, jammed ? D1_STAT_LOSS : 0x45FFFFFF);
         renderModItem(g, "maintenance_kit", rx + 26, sy + 62);
-        String cleanTitle = jammed ? "⚠ BORE JAMMED! DOUBLE-TAP [R]!"
+        String cleanTitle = jammed ? "⚠ BORE JAMMED: DOUBLE-TAP [R]"
                 : (cleaned ? "✓ RACKED & KIT SERVICED (" + Math.round(cleanVal * 100) + "%)"
                 : ("FIRING WEAR: BORE CLEANLINESS " + Math.round(cleanVal * 100) + "%"));
         drawScaledText(g, cleanTitle, rx + 48, sy + 66, 0.70f, barCol);
 
         g.fill(rx + 26, sy + 92, rx + sw - 26, sy + 104, RULE_SOFT);
         g.fill(rx + 26, sy + 92, rx + 26 + Math.round((sw - 52) * cleanVal), sy + 104, barCol);
-        drawCenteredScaled(g, jammed ? "[R] + [R]  RACK SLIDE TO CLEAR JAM" : "HUD STAYS 100% CLEAN UNLESS JAMMED!",
+        drawCenteredScaled(g, jammed ? "[R] + [R]  RACK SLIDE TO CLEAR JAM" : "BORE CLEANLINESS TRACKED IN EXAMINE",
                 rx + sw / 2, sy + 120, 0.68f, jammed ? 0xFFFFB0AC : TEXT_SUB);
 
         g.fill(rx + 12, sy + 164, rx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, rx + 12, sy + 164, sw - 24, 186, 0x38FFFFFF);
-        drawScaledText(g, "CLEAN HUD & FIELD MAINTENANCE", rx + 18, sy + 172, 0.70f, D1_UPGRADE_GREEN);
+        drawScaledText(g, "FIELD MAINTENANCE & MUNITIONS", rx + 18, sy + 172, 0.70f, D1_UPGRADE_GREEN);
         String[] mLines = {
-                "• Weapon XP, Rank/Node count & Wallet live inside [I]",
-                "  Weapon Examine and workstations — zero HUD clutter!",
-                "• Sustained firing slowly fouls Bore Cleanliness.",
+                "• Weapon XP, Node progress, and Currencies appear inside",
+                "  Weapon Examine (Inventory Side Menu) and Workstations.",
+                "• Sustained firing gradually fouls Bore Cleanliness.",
                 "• Below 25% cleanliness, shots risk triggering a Bore Jam.",
-                "• Double-tap [R] Reload in combat to rack the slide clear!",
-                "• Channel a Field Maintenance Kit (3.0s, 4 charges, 350G",
-                "  at Quartermaster) to restore +50% Cleanliness.",
-                "• Primary Ammo Bricks instantly top up Primary magazines."
+                "• Double-tap [R] Reload in combat to rack the slide clear.",
+                "• Channel a Field Maintenance Kit (3.0s, 4 uses, 350G at",
+                "  Quartermaster) to restore +50% Cleanliness.",
+                "• Primary Ammo Bricks top up Primary weapon magazines."
         };
         for (int i = 0; i < mLines.length; i++) {
             drawScaledText(g, mLines[i], rx + 18, sy + 189 + i * 19, 0.63f, 0xFFD8E2EC);
         }
     }
 
-    // =========================================================================
-    // CHAPTER 5: 4 FACTION BIOMES, 12 32x32 BLOCKS & NORMALIZED DROPS
-    // =========================================================================
     private void renderChapter5BiomesAndLoot(GuiGraphics g, double tSec) {
         int lx = 246, rx = 516, sy = 50, sw = 262, sh = 362;
-        drawSubStageShell(g, lx, sy, sw, sh, "4 BIOMES & 12 32x32 BLOCKS", "WORLDGEN & NBT", 0xFF74C2FF, 0x28465E, tSec);
-        drawSubStageShell(g, rx, sy, sw, sh, "NORMALIZED SALVAGE DROPS", "SILK vs SALVAGE", D1_EXOTIC_GOLD, 0x4E3E1C, tSec);
+        drawSubStageShell(g, lx, sy, sw, sh, "FACTION REGIONS & ARCHITECTURE", "4 REGIONS", 0xFF74C2FF, 0x28465E, tSec);
+        drawSubStageShell(g, rx, sy, sw, sh, "FACTION SALVAGE & SILK TOUCH", "SALVAGE HARVEST", D1_EXOTIC_GOLD, 0x4E3E1C, tSec);
 
         String[][] factions = {
                 {"FALLEN TIMBERLAND", "fallen_ketch_plating", "fallen_splice_grate", "fallen_ether_conduit", "ether_induction_coil"},
@@ -741,33 +698,32 @@ public final class ArsenalWalkthroughScreen extends Screen {
             drawScaledText(g, "Plating • Trim • Light Core", lx + 24, fy + 52, 0.60f, TEXT_MUTED);
         }
 
-        // Right Stage: Normalized Drop Pipeline Diagram
         int pulse = (int) Math.round(Math.sin(tSec * 3.5) * 2.0);
         g.fill(rx + 14, sy + 46, rx + sw - 14, sy + 186, 0xCC101822);
         drawSharpOutline(g, rx + 14, sy + 46, sw - 28, 140, 0x40FFFFFF);
-        drawScaledText(g, "MINING EMISSIVE FACTION LIGHT CORES", rx + 22, sy + 54, 0.73f, D1_EXOTIC_GOLD);
+        drawScaledText(g, "HARVESTING EMISSIVE LIGHT CORES", rx + 22, sy + 54, 0.73f, D1_EXOTIC_GOLD);
 
         renderModItem(g, factions[hiFac][3], rx + 28, sy + 82 + pulse);
         drawScaledText(g, "Standard Pickaxe:", rx + 58, sy + 78, 0.70f, D1_UPGRADE_GREEN);
-        drawScaledText(g, "Drops 1-2x " + factions[hiFac][4].replace('_', ' '), rx + 58, sy + 90, 0.66f, 0xFFFFFFFF);
+        drawScaledText(g, "Yields 1-2x " + factions[hiFac][4].replace('_', ' '), rx + 58, sy + 90, 0.66f, 0xFFFFFFFF);
         renderModItem(g, factions[hiFac][4], rx + 216, sy + 80);
 
         drawScaledText(g, "Silk Touch Pickaxe:", rx + 58, sy + 116, 0.70f, 0xFF84C2F5);
-        drawScaledText(g, "Drops intact Light 12-14 Core block!", rx + 58, sy + 128, 0.66f, 0xFFFFFFFF);
+        drawScaledText(g, "Recovers intact Light 12-14 Core block.", rx + 58, sy + 128, 0.66f, 0xFFFFFFFF);
 
         drawScaledText(g, "Plating & Grates/Trim:", rx + 58, sy + 152, 0.70f, TEXT_SUB);
-        drawScaledText(g, "100% self-drop + 4x craftable from salvage!", rx + 58, sy + 164, 0.65f, 0xFFD8E2EC);
+        drawScaledText(g, "Self-drop + 4x craftable from faction salvage.", rx + 58, sy + 164, 0.65f, 0xFFD8E2EC);
 
         g.fill(rx + 14, sy + 198, rx + sw - 14, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, rx + 14, sy + 198, sw - 28, 152, 0x38FFFFFF);
-        drawScaledText(g, "STRUCTURES, CACHES & ARMOR SETS", rx + 22, sy + 206, 0.72f, 0xFF74C2FF);
+        drawScaledText(g, "STRONGHOLDS, CACHES & ARMOR SETS", rx + 22, sy + 206, 0.72f, 0xFF74C2FF);
         String[] wLines = {
-                "• Applied across all 33 .nbt structures, 19 worldgen",
-                "  features, and FactionSurfaceRules!",
-                "• Normalized chest loot tables seed Faction Salvage,",
-                "  Floor Engrams, Primary/Heavy Ammo & Calibration Data.",
-                "• Salvage directly fuels 8-Faction Armory Focusing,",
-                "  Single-Column Perk Rerolling & Armor Rank 0-20!",
+                "• Found across Fallen Ketches, Hive Sanctums, Vex Spires,",
+                "  and Cabal Bastions throughout Frontier regions.",
+                "• Stronghold chests award Faction Salvage, Encrypted",
+                "  Engrams, Munitions, and Foundry Calibration Data.",
+                "• Salvage fuels 8-Faction Armory Focusing, Single-Column",
+                "  Perk Rerolling, and Armor Rank 0-20 upgrades.",
                 "• 12 Armor Sets (2pc & 3pc Raid bonuses) + 12 Exotic",
                 "  Armor pieces complete your endgame Guardian build."
         };
@@ -776,9 +732,6 @@ public final class ArsenalWalkthroughScreen extends Screen {
         }
     }
 
-    // =========================================================================
-    // SHARED STUDIO SHELL & ANIMATION PRIMITIVES
-    // =========================================================================
     private void drawSubStageShell(GuiGraphics g, int x, int y, int w, int h,
                                    String title, String badge, int accentArgb, int glowRgb, double tSec) {
         drawAnimatedSubStageBg(g, x, y, w, h, x + w / 2, y + h / 2, glowRgb, tSec);
@@ -806,7 +759,6 @@ public final class ArsenalWalkthroughScreen extends Screen {
             g.fill(cx - rx, cy - ry, cx + rx, cy + ry, glowCol);
         }
 
-        // Rotating SPECTRAL DUST dashed telemetry ticks!
         double rot = tSec * 14.0;
         int rOuter = Math.min(w, h) / 2 - 16;
         drawCircleRing(g, cx, cy, rOuter - 12, 0x16FFFFFF, 48);
@@ -821,7 +773,6 @@ public final class ArsenalWalkthroughScreen extends Screen {
             }
         }
 
-        // Drifting Light Motes
         for (int m = 0; m < 6; m++) {
             double phase = (tSec * (0.18 + m * 0.03) + m * 0.19) % 1.0;
             int myp = y + h - 8 - (int) Math.round(phase * (h - 48));
@@ -850,7 +801,7 @@ public final class ArsenalWalkthroughScreen extends Screen {
         g.fill(x, y, x + w, y + h, hovered ? 0x552A4256 : 0x3014202B);
         g.fill(x, y, x + 2, y + h, accent);
         drawSharpOutline(g, x, y, w, h, hovered ? TEXT_BRIGHT : 0x55FFFFFF);
-        String lbl = paused ? "ANIM: PAUSED [SPC]" : "ANIM: LIVE 60FPS";
+        String lbl = paused ? "ANIM: PAUSED [SPC]" : "ANIM: PLAYING";
         drawCenteredScaled(g, lbl, x + w / 2, y + (h - 6) / 2, 0.68f, paused ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
     }
 
@@ -978,10 +929,6 @@ public final class ArsenalWalkthroughScreen extends Screen {
         }
         if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_6) {
             selectChapter(key - GLFW.GLFW_KEY_1);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_I) {
-            WeaponExamineScreen.openForPlayer(this, -1);
             return true;
         }
         if (key == GLFW.GLFW_KEY_O && minecraft != null) {

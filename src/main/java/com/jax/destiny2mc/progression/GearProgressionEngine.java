@@ -39,14 +39,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * Authoritative Progression Engine:
- * - Destiny Firearms (`DestinyGunItem`): Authentic Destiny 1 Node-by-Node Leveling! Total levels =
- *   exact number of rolled perk nodes on that gun (1-2/col on lower tiers, 2-4/col on Legendary+,
- *   plus Exotic Signature node on Exotics), unlocking row-by-row then column-by-column, with
- *   higher-tier firearms requiring more XP per node.
- * - Warframe / Tenno Weapons (`TennoGunItem`, `TennoMeleeItem`): Classic Rank 0-30 Mod Capacity curve.
- * - Armor Rank 0-20, Mote of Light 15m 2x XP Field Telemetry, Telemetry Cores, Single-Column Reroll,
- *   Polarization, Exotic Signature Awakening, Catalyst Masterwork, and Lock-Safe Dismantling.
+ * Authoritative Progression Engine for Node-by-Node Destiny Weapon Leveling,
+ * Tenno Rank 0-30 Mod Capacity, Armor Rank 0-20, Telemetry, Single-Column Reroll,
+ * Polarization, Exotic Awakening, Catalyst Masterwork, and Lock-Safe Dismantling.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class GearProgressionEngine {
@@ -87,7 +82,6 @@ public final class GearProgressionEngine {
         return stack != null && !stack.isEmpty() && stack.getItem() instanceof ArsenalArmorItem;
     }
 
-    /** XP cost for a single Destiny perk node `nodeOneBased` (`1..N`); higher-rarity firearms take longer per node! */
     public static long destinyXpStepForNode(ArsenalRarity rarity, int nodeOneBased) {
         int k = Math.max(1, nodeOneBased);
         return switch (rarity) {
@@ -99,7 +93,6 @@ public final class GearProgressionEngine {
         };
     }
 
-    /** Cumulative XP required to unlock `nodeCount` nodes on a Destiny firearm of `rarity`. */
     public static long destinyCumulativeXpForNodes(ArsenalRarity rarity, int nodeCount) {
         int n = Math.clamp(nodeCount, 0, 40);
         long sum = 0L;
@@ -118,14 +111,12 @@ public final class GearProgressionEngine {
         return n;
     }
 
-    /** Cumulative XP threshold for Warframe/Tenno Weapon Rank r (0..30). */
     public static long weaponXpForRank(int rank) {
         int r = Math.clamp(rank, 0, 30);
         if (r <= 0) return 0L;
         return 80L * r + 18L * r * (r - 1);
     }
 
-    /** Unified max steps: total perk nodes (`7..23`) for Destiny firearms, or `maxWeaponRank` (`5..30`) for Tenno/Melee. */
     public static int maxRankOrNodes(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return 1;
         if (stack.getItem() instanceof DestinyGunItem dg) {
@@ -134,7 +125,6 @@ public final class GearProgressionEngine {
         return WeaponTierClassifier.rarityOfWeapon(stack).maxWeaponRank;
     }
 
-    /** Unified cumulative XP threshold for step `step` (node count on Destiny guns, rank on Tenno/Melee). */
     public static long xpThresholdForStep(ItemStack stack, int step) {
         if (stack != null && stack.getItem() instanceof DestinyGunItem) {
             return destinyCumulativeXpForNodes(WeaponTierClassifier.rarityOfWeapon(stack), step);
@@ -151,7 +141,6 @@ public final class GearProgressionEngine {
         return Math.clamp(ProgressionComponents.getWeaponRank(stack) / (float) max, 0.0f, 1.0f);
     }
 
-    /** Cumulative XP threshold for Armor Rank r (0..20). */
     public static long armorXpForRank(int rank) {
         int r = Math.clamp(rank, 0, 20);
         if (r <= 0) return 0L;
@@ -176,7 +165,6 @@ public final class GearProgressionEngine {
         return r;
     }
 
-    /** Effective Warframe Mod Capacity: max(WeaponRank, GunsmithFloor) * (hasCatalyst ? 2 : 1), capped by tier. */
     public static int effectiveWarframeModCapacity(Player player, ItemStack stack) {
         ArsenalRarity rarity = WeaponTierClassifier.rarityOfWeapon(stack);
         int rank = ProgressionComponents.getWeaponRank(stack);
@@ -231,7 +219,6 @@ public final class GearProgressionEngine {
         return nextDrain <= effectiveWarframeModCapacity(player, stack);
     }
 
-    /** Awards active combat XP to the held weapon, worn Arsenal armor pieces, and active Vanguard Bounties. */
     public static void awardCombatXp(ServerPlayer player, ItemStack weapon, LivingEntity victim,
                                      boolean precision, boolean killed) {
         if (player == null || player.isSpectator() || victim == null) return;
@@ -318,13 +305,12 @@ public final class GearProgressionEngine {
                         "entity.player.levelup", 0.65f, 1.45f);
                 player.displayClientMessage(Component.literal(
                         weapon.getHoverName().getString() + " unlocked Node " + nextNodes + "/" + maxNodes
-                                + " [" + nodeLabel + "] — Press [I] to inspect!")
+                                + " [" + nodeLabel + "].")
                         .withStyle(rarity.color), true);
             }
             return;
         }
 
-        // Tenno / Melee Rank 0-30 Mod Capacity curve
         int maxRank = rarity.maxWeaponRank;
         int prevRank = ProgressionComponents.getWeaponRank(weapon);
         long prevXp = ProgressionComponents.getWeaponXp(weapon);
@@ -341,7 +327,7 @@ public final class GearProgressionEngine {
             ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                     "entity.player.levelup", 0.65f, 1.45f);
             player.displayClientMessage(Component.literal(
-                    weapon.getHoverName().getString() + " reached Tenno Rank " + nextRank + "/" + maxRank + "!")
+                    weapon.getHoverName().getString() + " reached Tenno Rank " + nextRank + "/" + maxRank + ".")
                     .withStyle(rarity.color), true);
         }
     }
@@ -405,7 +391,7 @@ public final class GearProgressionEngine {
             ServerBallisticsEngine.playSound(sp.level(), sp.getX(), sp.getY(), sp.getZ(),
                     "block.beacon.power_select", 0.85f, 1.55f);
             sp.displayClientMessage(Component.literal(
-                    "Field Telemetry Active: 2.0x Combat Weapon XP for 15:00!")
+                    "Field Telemetry Active: 2.0x Combat Weapon XP for 15:00.")
                     .withStyle(ChatFormatting.AQUA), true);
         }
         event.setCancellationResult(InteractionResult.sidedSuccess(player.level().isClientSide()));
@@ -462,7 +448,7 @@ public final class GearProgressionEngine {
         if (stack.isEmpty() || (!isProgressableWeapon(stack) && !isProgressableArmor(stack))) return;
         if (ProgressionComponents.isItemLocked(stack)) {
             player.displayClientMessage(Component.literal(
-                    "Item is Locked! Press [L] in Examine to unlock before dismantling.")
+                    "Item is Locked: Press [L] inside Weapon Examine or the Foundry to unlock before dismantling.")
                     .withStyle(ChatFormatting.GOLD), true);
             return;
         }
@@ -524,7 +510,6 @@ public final class GearProgressionEngine {
                 .withStyle(ChatFormatting.YELLOW), true);
     }
 
-    // --- Destiny Weapon Polarization (Armory Foundry when All Perk Nodes are Unlocked!) ---
     public static void tryDestinyPolarize(ServerPlayer player, int slotIndex, String requestedGildedStat) {
         if (!BenchAccess.permits(player) && !player.isCreative()) {
             player.displayClientMessage(Component.literal("Requires Armory Foundry Workbench."), true);
@@ -600,7 +585,7 @@ public final class GearProgressionEngine {
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "block.beacon.activate", 0.9f, 1.4f);
         player.displayClientMessage(Component.literal(
-                "Polarization " + nextPol + " Complete! ★ Pinned columns stay unlocked at 0 XP; unpinned columns rolled fresh options.")
+                "Polarization " + nextPol + " Complete: ★ Pinned columns stay unlocked at 0 XP; unpinned columns rolled fresh options.")
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
     }
 
@@ -655,7 +640,7 @@ public final class GearProgressionEngine {
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "block.amethyst_block.chime", 1.0f, 1.5f);
         player.displayClientMessage(Component.literal(
-                "Embedded " + pol.label + " Polarity on Slot " + (modSlotIndex + 1) + "! (Foundry Floor retained)")
+                "Embedded " + pol.label + " Polarity on Slot " + (modSlotIndex + 1) + " (Foundry Floor retained).")
                 .withStyle(ChatFormatting.AQUA), true);
     }
 
@@ -689,7 +674,7 @@ public final class GearProgressionEngine {
             ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                     "ui.toast.challenge_complete", 0.85f, 1.25f);
             player.displayClientMessage(Component.literal(
-                    "Exotic Armor Awakened: " + armor.piece.displayName + "!").withStyle(ChatFormatting.GOLD), true);
+                    "Exotic Armor Awakened: " + armor.piece.displayName + ".").withStyle(ChatFormatting.GOLD), true);
             return;
         }
 
@@ -724,7 +709,7 @@ public final class GearProgressionEngine {
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "ui.toast.challenge_complete", 0.9f, 1.2f);
         player.displayClientMessage(Component.literal(
-                "Awakened Exotic Signature Node: [" + spec.r20Title() + "]!").withStyle(ChatFormatting.GOLD), true);
+                "Awakened Exotic Signature Node: [" + spec.r20Title() + "].").withStyle(ChatFormatting.GOLD), true);
     }
 
     public static boolean isRank20Awakened(Player player, ItemStack stack) {
@@ -769,7 +754,7 @@ public final class GearProgressionEngine {
         player.containerMenu.broadcastChanges();
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "ui.toast.challenge_complete", 1.0f, 1.15f);
-        player.displayClientMessage(Component.literal("Eyes Up, Guardian — Khvostov 7G-0X Restored!").withStyle(ChatFormatting.GOLD), true);
+        player.displayClientMessage(Component.literal("Eyes Up, Guardian: Khvostov 7G-0X Restored.").withStyle(ChatFormatting.GOLD), true);
     }
 
     public static void handleServerAction(ServerPlayer player, ProgressionPayloads.ProgressionActionPayload payload) {
@@ -789,6 +774,10 @@ public final class GearProgressionEngine {
             case ProgressionPayloads.ACTION_TOGGLE_LOCK -> toggleItemLock(player, payload.inventorySlot());
             case ProgressionPayloads.ACTION_FOUNDRY_REFACTOR -> FoundryEngine.tryRerollWeaponColumn(player, payload.inventorySlot(), payload.paramA());
             case ProgressionPayloads.ACTION_FOUNDRY_ENGRAM_CRAFT -> FoundryEngine.executeProgramOnServer(player, payload.paramA());
+            case ProgressionPayloads.ACTION_CREATIVE_SET_PERK ->
+                    WeaponPerkRegistry.serverCreativeModifyPerk(player, payload.inventorySlot(), payload.paramA(), payload.paramB());
+            case ProgressionPayloads.ACTION_CREATIVE_SANDBOX_OP ->
+                    WeaponPerkRegistry.serverCreativeSandboxOp(player, payload.inventorySlot(), payload.paramA(), payload.paramB());
             default -> {}
         }
     }
@@ -815,7 +804,7 @@ public final class GearProgressionEngine {
         player.getInventory().setChanged();
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "block.beacon.power_select", 0.9f, 1.4f);
-        player.displayClientMessage(Component.literal("Catalyst / Orokin Reactor Installed!").withStyle(ChatFormatting.GOLD), true);
+        player.displayClientMessage(Component.literal("Catalyst / Orokin Reactor Installed.").withStyle(ChatFormatting.GOLD), true);
     }
 
     private static void tryArmorPolarize(ServerPlayer player, int slotIndex, String tuningNode) {
@@ -851,7 +840,7 @@ public final class GearProgressionEngine {
         copy.set(ProgressionComponents.ARMOR_TUNING_NODES.get(), List.copyOf(nodes));
         player.getInventory().setItem(slotIndex, copy);
         player.getInventory().setChanged();
-        player.displayClientMessage(Component.literal("Armor Polarized (" + (curPol + 1) + "/" + rarity.maxArmorPolarizations + ")!").withStyle(ChatFormatting.LIGHT_PURPLE), true);
+        player.displayClientMessage(Component.literal("Armor Polarized (" + (curPol + 1) + "/" + rarity.maxArmorPolarizations + ").").withStyle(ChatFormatting.LIGHT_PURPLE), true);
     }
 
     private static void tryPinDestinyNode(ServerPlayer player, int slotIndex, String pinSpec) {
@@ -925,7 +914,7 @@ public final class GearProgressionEngine {
         int pct = Math.round(clean * 100.0f);
         ChatFormatting cleanColor = jammed ? ChatFormatting.DARK_RED
                 : (clean >= 0.75f ? ChatFormatting.GREEN : (clean >= 0.25f ? ChatFormatting.YELLOW : ChatFormatting.RED));
-        lines.add(Component.literal(jammed ? "BORE STATUS: JAMMED — Double-tap [R] Reload to Rack!" : ("Bore Cleanliness: " + pct + "%"))
+        lines.add(Component.literal(jammed ? "BORE STATUS: JAMMED (Double-tap [R] Reload to Rack)" : ("Bore Cleanliness: " + pct + "%"))
                 .withStyle(cleanColor));
     }
 

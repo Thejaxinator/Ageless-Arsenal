@@ -44,8 +44,7 @@ import net.minecraft.world.phys.Vec3;
 import static com.jax.destiny2mc.binder.ActiveAbilities.Action;
 
 /**
- * Shared targeting, 4-Status Primer+Detonator execution, weapon-perk synergies (Slice, Demolitionist, Pugilist),
- * and combat resolution for all 71 Energy Binder Slot 1-4 abilities.
+ * Shared targeting, Primer+Detonator execution, weapon-perk synergies, and combat resolution for Energy Binder Slot 1-4 abilities.
  */
 final class AbilityCombat {
     private AbilityCombat() {}
@@ -138,22 +137,18 @@ final class AbilityCombat {
         long now = p.level().getGameTime();
         String cat = a.definition.category();
         p.getPersistentData().putString("aa_last_cast_cat", cat);
-        // Activate Slice (313) weapon perk window for 8s on any ability cast!
         p.getPersistentData().putLong("aa_slice_until", now + 160L);
 
-        // Into the Fray Aspect: Strand or Class casts grant Woven Mail
         if (BinderState.hasPassive(p, "into_the_fray") && ("strand".equals(a.element()) || "class".equals(cat))) {
             effect(p, MobEffects.DAMAGE_RESISTANCE, 140, 0);
             p.setAbsorptionAmount(Math.max(p.getAbsorptionAmount(), 4.0f));
         }
 
-        // Weapon Trait Synergies: Demolitionist (311) & Pugilist (312)
         ItemStack held = p.getMainHandItem();
         if (held.getItem() instanceof DestinyGunItem dg) {
-            int t1 = WeaponPerkRegistry.getActivePerk(held, dg.spec, 2);
-            if ("grenade".equals(cat) && t1 == 311) {
+            if ("grenade".equals(cat) && WeaponPerkRegistry.hasActivePerkAnywhere(held, dg.spec, 311)) {
                 accelerateReload(p, true);
-            } else if ("melee".equals(cat) && t1 == 312) {
+            } else if ("melee".equals(cat) && WeaponPerkRegistry.hasActivePerkAnywhere(held, dg.spec, 312)) {
                 GunDataHelper.setLong(held, "d2_pug_exp", now + 100L);
             }
         }
@@ -283,7 +278,7 @@ final class AbilityCombat {
                     accelerateReload(p, true);
                 } else if (a == Action.ACROBATS_DODGE) {
                     p.getPersistentData().putLong("aa_radiant_until", now + 160L);
-                    p.displayClientMessage(Component.literal("Radiant Active (8s) — Anti-Barrier & +20% Surge!").withStyle(ChatFormatting.GOLD), true);
+                    p.displayClientMessage(Component.literal("Radiant Active (8s): Anti-Barrier & +20% Surge.").withStyle(ChatFormatting.GOLD), true);
                 } else if (a == Action.THRUSTER) {
                     for (var e : near(p, start, 3.8)) {
                         ElementalPrimerEngine.applyStatus(p, e, ElementalPrimerEngine.StatusVerb.JOLT, 80);
@@ -380,7 +375,6 @@ final class AbilityCombat {
                 AbilityWorld.field(p, a, end, forward, a == Action.TOWERING_BARRICADE ? 160 : 140);
             }
 
-            // --- Slot 4: 180s Ultimates / Supers ---
             case GOLDEN_GUN -> {
                 boolean nighthawk = ArmorEffects.isWearingExotic(p, ArmorPiece.CELESTIAL_NIGHTHAWK);
                 float baseShot = nighthawk ? 96.0f : 28.0f;

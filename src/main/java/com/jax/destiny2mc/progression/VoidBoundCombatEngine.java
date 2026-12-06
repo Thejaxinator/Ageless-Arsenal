@@ -125,7 +125,7 @@ public final class VoidBoundCombatEngine {
             dmg *= 1.15f;
         }
 
-        //Outgoing Sever debuff on attacker (-30% outgoing damage)
+        // Outgoing Sever debuff on attacker (-30% outgoing damage)
         if (event.getSource().getEntity() instanceof LivingEntity attacker
                 && ElementalPrimerEngine.hasStatus(attacker, ElementalPrimerEngine.StatusVerb.SEVER, now)) {
             dmg *= 0.70f;
@@ -349,7 +349,7 @@ public final class VoidBoundCombatEngine {
             VoxelEffects.emit(sl, VoxelCue.Kind.BURST, EffectProfile.VOID, target.getBoundingBox().getCenter(), target.getBoundingBox().getCenter(), 1.3f);
         }
 
-        // Skana: Balanced Tenno Slash Sword — Quick-Melee sweeps have intrinsic chance to generate Void Traces
+        // Skana: Balanced Tenno Slash Sword, Quick-Melee sweeps have intrinsic chance to generate Void Traces
         if ("skana".equals(weaponId)) {
             float traceChance = 0.25f + (ArmorEffects.hasSetPieces(player, ArmorPiece.Suit.OUTRIDER, 2) ? 0.25f : 0.0f);
             if (player.getRandom().nextFloat() < traceChance) {
@@ -359,7 +359,7 @@ public final class VoidBoundCombatEngine {
             ElementalPrimerEngine.applyStatus(player, target, ElementalPrimerEngine.StatusVerb.SLASH, 80);
         }
 
-        // MK1-Bo: Tenno Impact Staff — wide radial melee sweeps with high concussive stagger/knockback
+        // MK1-Bo: Tenno Impact Staff, wide radial melee sweeps with high concussive stagger/knockback
         if ("mk1_bo".equals(weaponId)) {
             for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(3.4),
                     e -> e != player && e.isAlive() && CombatRules.canDamage(player, e))) {
@@ -368,7 +368,7 @@ public final class VoidBoundCombatEngine {
             }
         }
 
-        // Stropha: Corpus Gunblade — weaves melee slashes with short-range wide plasmic shockwave blasts
+        // Stropha: Corpus Gunblade, weaves melee slashes with short-range wide plasmic shockwave blasts
         if ("stropha".equals(weaponId)) {
             Vec3 eye = player.getEyePosition();
             Vec3 look = player.getLookAngle().normalize();

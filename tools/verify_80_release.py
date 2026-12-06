@@ -214,6 +214,23 @@ def main() -> None:
             errors.append("Missing lang key item.destiny2mc.arsenal_codex")
         if "data/destiny2mc/loot_table/blocks/cryptarch_decoder.json" not in names:
             errors.append("Missing block loot table for cryptarch_decoder")
+        # Verify Creative-Only Architect's Perk Forge block assets + ZERO survival recipe!
+        for cpf_res in (
+            "assets/destiny2mc/blockstates/creative_perk_forge.json",
+            "assets/destiny2mc/models/block/creative_perk_forge.json",
+            "assets/destiny2mc/models/item/creative_perk_forge.json",
+            "assets/destiny2mc/textures/block/creative_perk_forge_top.png",
+            "assets/destiny2mc/textures/block/creative_perk_forge_side.png",
+            "assets/destiny2mc/textures/block/creative_perk_forge_bottom.png",
+            "data/destiny2mc/loot_table/blocks/creative_perk_forge.json",
+            "com/jax/destiny2mc/client/ui/CreativePerkForgeScreen.class",
+        ):
+            if cpf_res not in names:
+                errors.append(f"Missing Creative Perk Forge asset/class in JAR: {cpf_res}")
+        if "data/destiny2mc/recipe/creative_perk_forge.json" in names:
+            errors.append("Creative-only violation: creative_perk_forge has a survival recipe JSON!")
+        if "block.destiny2mc.creative_perk_forge" not in lang:
+            errors.append("Missing lang key block.destiny2mc.creative_perk_forge")
         for bid in FACTION_AND_VENDOR_BLOCKS:
             for req in (
                 f"assets/destiny2mc/blockstates/{bid}.json",

@@ -7,7 +7,8 @@ import java.util.Set;
 
 /**
  * Private owner-only view including Tiered Ability Ranks (1..3), Paracausal Career Level,
- * and 4 Saved Ability Loadout Sets (Set A..D, 6 slots each) for On-The-Fly swapping.
+ * 4 Saved Ability Loadout Sets (Set A..D, 6 slots each) for On-The-Fly swapping,
+ * and Creative-only Zero-Cost Bypass state (`creativeNoCost`).
  */
 public record BinderSnapshot(
         Set<String> unlocked,
@@ -20,6 +21,7 @@ public record BinderSnapshot(
         int careerLevel,
         int motes,
         int levels,
+        boolean creativeNoCost,
         String message
 ) {
     public BinderSnapshot {
@@ -42,8 +44,15 @@ public record BinderSnapshot(
     }
 
     public BinderSnapshot(Set<String> unlocked, List<String> active, List<String> passive,
+                          Map<String, Long> readyAt, Map<String, Integer> abilityRanks,
+                          int activePreset, List<List<String>> presets, int careerLevel,
+                          int motes, int levels, String message) {
+        this(unlocked, active, passive, readyAt, abilityRanks, activePreset, presets, careerLevel, motes, levels, false, message);
+    }
+
+    public BinderSnapshot(Set<String> unlocked, List<String> active, List<String> passive,
                           Map<String, Long> readyAt, int motes, int levels, String message) {
-        this(unlocked, active, passive, readyAt, Map.of(), 0, List.of(), 1, motes, levels, message);
+        this(unlocked, active, passive, readyAt, Map.of(), 0, List.of(), 1, motes, levels, false, message);
     }
 
     public int rankOf(String id) {
@@ -53,6 +62,6 @@ public record BinderSnapshot(
 
     public static final BinderSnapshot EMPTY = new BinderSnapshot(
             Set.of(), List.of("", "", "", ""), List.of("", ""),
-            Map.of(), Map.of(), 0, List.of(), 1, 0, 0, ""
+            Map.of(), Map.of(), 0, List.of(), 1, 0, 0, false, ""
     );
 }

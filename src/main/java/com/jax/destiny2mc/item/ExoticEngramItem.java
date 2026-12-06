@@ -17,8 +17,6 @@ import net.minecraft.world.level.Level;
 
 /**
  * Volatile / Stabilized Exotic Engram.
- * Must be stabilized via Thermal Core (90s Blaze/Magma), Kinetic Lightning Rod, or Deep Resonance (Y<0 Sculk)
- * and decoded at the Cryptarch Decoder or Energy Binder using 100% Knockout protection.
  */
 public class ExoticEngramItem extends Item {
     public ExoticEngramItem() {
@@ -37,11 +35,11 @@ public class ExoticEngramItem extends Item {
         if (!level.isClientSide() && player instanceof ServerPlayer sp) {
             if (!ExoticRitualAndLoadoutEngine.isEngramStabilized(stack) && !sp.isCreative()) {
                 sp.displayClientMessage(Component.literal(
-                        "Volatile Exotic Engram! Stabilize via: [1] 90s near Blaze Spawner/Magma, [2] Thunderstorm Copper Lightning Rod, or [3] 60s Deep Dark Sculk Shrieker (<Y=0, no Warden).")
+                        "Volatile Exotic Engram: Stabilize via [1] 90s near Blaze Spawner/Magma, [2] Thunderstorm Copper Lightning Rod, or [3] 60s Deep Dark Sculk Shrieker (<Y=0, no Warden).")
                         .withStyle(ChatFormatting.GOLD), true);
             } else {
                 sp.displayClientMessage(Component.literal(
-                        "Stabilized Exotic Engram ready — decode at a Cryptarch Decoder or Energy Binder!")
+                        "Stabilized Exotic Engram ready: decode at a Cryptarch Decoder or Energy Binder.")
                         .withStyle(ChatFormatting.AQUA), true);
             }
         }
@@ -53,10 +51,10 @@ public class ExoticEngramItem extends Item {
         var data = stack.getOrDefault(ProgressionComponents.ENGRAM_RITUAL.get(),
                 ProgressionComponents.EngramRitualData.VOLATILE);
         if (data.stabilized()) {
-            lines.add(Component.literal("STABILIZED — Decode at Cryptarch Decoder / Energy Binder (100% Knockout)")
+            lines.add(Component.literal("STABILIZED: Decode at Cryptarch Decoder / Energy Binder (100% Knockout)")
                     .withStyle(ChatFormatting.GOLD));
         } else {
-            lines.add(Component.literal("VOLATILE — Requires Survival Stabilization Ritual before decoding:")
+            lines.add(Component.literal("VOLATILE: Complete a Survival Stabilization Ritual before decoding:")
                     .withStyle(ChatFormatting.RED));
             lines.add(Component.literal(" • Thermal Core: 90s within 8m of Nether Blaze Spawner / Magma")
                     .withStyle(ChatFormatting.GRAY));

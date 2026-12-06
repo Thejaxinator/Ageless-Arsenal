@@ -57,7 +57,7 @@ public final class VanguardVendorPage {
         drawTinted(g, tex("destiny/crest_vanguard.png"), 640, 286, 120, 120, 0x16DCE8F2);
         drawTinted(g, tex("destiny/crest_gunsmith.png"), 276, 152, 92, 92, 0x12DCE8F2);
 
-        // 2. D1 Vendor Identity Header (x=42, y=50..118) — mirrors WeaponExamineScreen!
+        // 2. D1 Vendor Identity Header (x=42, y=50..118), mirroring WeaponExamineScreen
         g.fill(42, 50, 82, 90, D1_EXOTIC_GOLD);
         g.fill(44, 52, 80, 88, 0xDD121820);
         drawSharpOutline(g, 42, 50, 40, 40, 0xFFEAEAEA);

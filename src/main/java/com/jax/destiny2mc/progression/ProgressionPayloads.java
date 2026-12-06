@@ -15,8 +15,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
  * NeoForge 1.21.1 CustomPacketPayload + StreamCodec network bridge for 8.0 Progression,
- * Dual-Row Perk Swapping, Item Locking, Foundry Engram Crafting & Refactoring,
- * Wallet sync, Polarization, Exotic Awakening/Catalysts, Dismantling, and Double-Tap Jam Clear.
+ * Multi-Row Perk Swapping, Item Locking, Foundry Engram Crafting & Single-Column Reroll,
+ * Wallet sync, Polarization, Exotic Awakening/Catalysts, Dismantling, Double-Tap Jam Clear,
+ * and Server-Validated Creative Perk Forge Testing Actions (`14`, `15`).
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
 public final class ProgressionPayloads {
@@ -33,6 +34,8 @@ public final class ProgressionPayloads {
     public static final byte ACTION_TOGGLE_LOCK = 11;
     public static final byte ACTION_FOUNDRY_REFACTOR = 12;
     public static final byte ACTION_FOUNDRY_ENGRAM_CRAFT = 13;
+    public static final byte ACTION_CREATIVE_SET_PERK = 14;
+    public static final byte ACTION_CREATIVE_SANDBOX_OP = 15;
 
     private ProgressionPayloads() {}
 

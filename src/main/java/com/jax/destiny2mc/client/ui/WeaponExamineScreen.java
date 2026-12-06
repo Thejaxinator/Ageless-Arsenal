@@ -44,11 +44,7 @@ import org.lwjgl.glfw.GLFW;
 import static com.jax.destiny2mc.client.ui.DestinyUiTextures.*;
 
 /**
- * Destiny 1-Styled Full-Screen Weapon Examination UI:
- * - Authentic D1 variable-depth perk columns (`1-2` options/col on lower tiers, `2-4` options/col on Legendary+).
- * - Authentic D1 Node-by-Node Leveling (`0..N` total nodes = exact rolled perk count), unlocking strictly
- *   row-by-row down Column 1, then Column 2, repeating across all columns with live circular XP arc on the active node!
- * - Official Bungie HD (64x64) <-> PixelForge 16x16 Pixel Art live toggle ([V] or header pill).
+ * Full-Screen Weapon Examination UI opened from the Paracausal Inventory Side Menu or Workstations.
  */
 @OnlyIn(Dist.CLIENT)
 public final class WeaponExamineScreen extends Screen {
@@ -266,7 +262,6 @@ public final class WeaponExamineScreen extends Screen {
         drawAmmoTierLine(g, stack, 52, 110);
         g.fill(52, 124, 466, 125, DIVIDER);
 
-        // 2. D1 Perk Node Strip (for Destiny guns: Nodes 0/N) or Tenno Rank 0/30 Strip
         int maxSteps = GearProgressionEngine.maxRankOrNodes(stack);
         int curStep = Math.min(ProgressionComponents.getWeaponRank(stack), maxSteps);
         long curXp = ProgressionComponents.getWeaponXp(stack);
@@ -314,8 +309,8 @@ public final class WeaponExamineScreen extends Screen {
             hoveredNode = new PerkNodeHit(-1, -1, lockBadgeX, lockBadgeY, lockBadgeR, 18,
                     locked ? "ITEM LOCKED" : "ITEM UNLOCKED",
                     "PRESS [L] OR CLICK TO TOGGLE",
-                    locked ? "Protected against accidental Dismantling and Foundry Column Rerolling."
-                            : "Lock this weapon to prevent accidental Dismantling or Foundry Column Rerolling.",
+                    locked ? "Protected against Dismantling and Foundry Column Rerolling."
+                            : "Lock this weapon to prevent Dismantling or Foundry Column Rerolling.",
                     locked, true, false, 0f, 1, -1, -1);
         }
         return hoveredNode;
@@ -513,7 +508,6 @@ public final class WeaponExamineScreen extends Screen {
                 ));
             }
 
-            // Determine exact sequential index currently gaining XP (skipping already-pinned columns if any)
             int activeUnlockSeqIdx = curStep;
 
             for (int s = 0; s < WeaponPerkRegistry.SLOT_COUNT; s++) {
@@ -555,13 +549,12 @@ public final class WeaponExamineScreen extends Screen {
             return;
         }
 
-        // Tenno / Melee 8-slot Mod Matrix
         int radius = 18, iconSz = 22, row0Y = 282, row1Y = 332;
         String wid = WeaponTierClassifier.itemId(stack);
         WeaponTierClassifier.ExoticAwakeningSpec ex = WeaponTierClassifier.EXOTIC_SPECS.get(wid);
         String intrTitle = ex != null ? ex.r0Title() : (stack.getItem() instanceof DestinyMeleeWeaponItem dm ? dm.meleeSpec.traitTitle : "TENNO MOD MATRIX");
         String intrDesc = ex != null ? ex.r0Summary() : (stack.getItem() instanceof DestinyMeleeWeaponItem dm ? dm.meleeSpec.traitDesc
-                : "Socket up to 8 Warframe Mod Cards at the Armory Foundry Mod Bench. Capacity scales with Tenno Rank 0-30 & Foundry Floor.");
+                : "Socket up to 8 Mod Cards at the Armory Foundry Mod Bench. Capacity scales with Tenno Rank 0-30 and Foundry Floor.");
         perkNodes.add(new PerkNodeHit(0, 0, startX, row0Y, radius, iconSz,
                 intrTitle.toUpperCase(Locale.ROOT), "INTRINSIC TRAIT  •  ACTIVE", intrDesc,
                 true, true, false, 0f, ex != null ? 2 : 1, -1, -1));
@@ -588,7 +581,7 @@ public final class WeaponExamineScreen extends Screen {
                         mod.title().toUpperCase(Locale.ROOT),
                         "MOD SLOT " + (idx + 1) + "  •  RANK " + mRank + "/" + mod.maxRank()
                                 + (pol != ProgressionComponents.SlotPolarity.NONE ? " [" + pol.label.toUpperCase(Locale.ROOT) + "]" : ""),
-                        mod.effect(mRank) + " — " + mod.description(),
+                        mod.effect(mRank) + ": " + mod.description(),
                         true, true, pol != ProgressionComponents.SlotPolarity.NONE, 0f, 2, -10, 601 + (idx % 4)));
             } else {
                 perkNodes.add(new PerkNodeHit(col, row, cx, cy, radius, iconSz,
@@ -604,7 +597,6 @@ public final class WeaponExamineScreen extends Screen {
 
     private void drawPerkNodeGrid(GuiGraphics g, ItemStack stack, PerkNodeHit hovered) {
         String[] shortSlotHdr = {"BRL", "MAG", "TRT 1", "TRT 2", "MW", "MOD"};
-        // Draw column headers and vertical connectors between rows of each column
         for (int i = 0; i < perkNodes.size(); i++) {
             PerkNodeHit node = perkNodes.get(i);
             if (node.row() == 0) {
@@ -628,7 +620,6 @@ public final class WeaponExamineScreen extends Screen {
                 g.drawString(font, colHdr, 0, 0, hdrCol, false);
                 g.pose().popPose();
             }
-            // Connector to next row in same column if present
             for (PerkNodeHit next : perkNodes) {
                 if (next.col() == node.col() && next.row() == node.row() + 1) {
                     int lineCol = (node.unlocked() && next.unlocked()) ? 0x60FFFFFF : 0x24FFFFFF;
@@ -723,7 +714,7 @@ public final class WeaponExamineScreen extends Screen {
         g.drawString(font, wallet, 20, 433, TEXT_SUB, false);
 
         boolean locked = ProgressionComponents.isItemLocked(stack);
-        String prompts = "[Click] Equip Perk   [F] Pin Col   [V] HD/16x   [H] Hide   [L] "
+        String prompts = "[Click] Equip Perk   [F] Pin Col   [V] 64x/16x   [H] Hide   [L] "
                 + (locked ? "Unlock" : "Lock") + "   [Esc] Dismiss";
         g.drawString(font, prompts, 784 - font.width(prompts), 433, TEXT_BRIGHT, false);
     }
@@ -773,7 +764,7 @@ public final class WeaponExamineScreen extends Screen {
     private static String buildFlavorText(ItemStack stack) {
         String id = WeaponTierClassifier.itemId(stack);
         WeaponTierClassifier.ExoticAwakeningSpec ex = WeaponTierClassifier.EXOTIC_SPECS.get(id);
-        if (ex != null) return ex.r0Title() + " — " + ex.r0Summary();
+        if (ex != null) return ex.r0Title() + ": " + ex.r0Summary();
         if (stack.getItem() instanceof DestinyGunItem dg) return dg.spec.perkDesc;
         if (stack.getItem() instanceof DestinyMeleeWeaponItem dm) return dm.meleeSpec.traitDesc;
         if (stack.getItem() instanceof TennoGunItem tg) return tg.profile().note();
@@ -915,7 +906,7 @@ public final class WeaponExamineScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
-        if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_E || key == GLFW.GLFW_KEY_I) {
+        if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_E) {
             onClose();
             return true;
         }

@@ -21,9 +21,9 @@
       "title": "THE FULMINATOR",
       "location": "Jiangshi Weather Control Facility",
       "encounters": [
-        {"index": 0, "type": "CLEAR_ENEMIES", "beat": "Sneak In — Facility Approach", "objective": "Defeat the Fallen guards outside the Weather Control Hall", "gate_z": 42, "darkness_zone": false},
-        {"index": 1, "type": "DEFEND_POINT", "beat": "Hunt for Vanok — Control Room", "objective": "Capture the Weather Control Room & unlock the backdoor", "gate_z": 94, "waves": 2, "hack_ticks": 140, "darkness_zone": true},
-        {"index": 2, "type": "DESTROY_OBJECTIVE", "beat": "Deep Dive — Sub-Lake Conduit", "objective": "Destroy the 2 Arc Conduit Servitors sealing the Fulminator Lift", "gate_z": 154, "targets": 2, "darkness_zone": true},
+        {"index": 0, "type": "CLEAR_ENEMIES", "beat": "Sneak In: Facility Approach", "objective": "Defeat the Fallen guards outside the Weather Control Hall", "gate_z": 42, "darkness_zone": false},
+        {"index": 1, "type": "DEFEND_POINT", "beat": "Hunt for Vanok: Control Room", "objective": "Capture the Weather Control Room & unlock the backdoor", "gate_z": 94, "waves": 2, "hack_ticks": 140, "darkness_zone": true},
+        {"index": 2, "type": "DESTROY_OBJECTIVE", "beat": "Deep Dive: Sub-Lake Conduit", "objective": "Destroy the 2 Arc Conduit Servitors sealing the Fulminator Lift", "gate_z": 154, "targets": 2, "darkness_zone": true},
         {"index": 3, "type": "KILL_BOSS", "beat": "Fulminator Storm Spire", "objective": "Defeat Vanok, the Arclite and shut down the Fulminator", "gate_z": 222, "boss": "vanok_arclite", "darkness_zone": true}
       ]
     }

@@ -58,6 +58,6 @@ public class DestinyGunItem extends Item implements OpticMountSlot {
         list.add(Component.literal(this.spec.perkTitle).withStyle(ChatFormatting.AQUA));
         list.add(Component.literal(this.spec.perkDesc).withStyle(ChatFormatting.GRAY));
         WeaponPerkRegistry.appendPerkTooltips(itemStack, this.spec, list);
-        list.add(Component.literal("[I] Examine & Swap Perks  [LMB] Fire  [RMB] ADS  [R] Reload").withStyle(ChatFormatting.DARK_GRAY));
+        list.add(Component.literal("[LMB] Fire  [RMB] ADS  [R] Reload  •  Inspect in Inventory").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

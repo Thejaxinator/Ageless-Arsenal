@@ -34,13 +34,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Character ability ledger with Tiered Paracausal Level gating (Tiers 1..5),
- * Ability Upgrades (Rank I..III), and 4 On-The-Fly Swappable Loadout Sets (Set A..D).
- * Cooldowns key off ability ID so changing keys or swapping presets never resets active cooldowns.
+ * Ability Upgrades (Rank I..III), 4 Swappable Loadout Sets (Set A..D),
+ * and a Creative-Only Cost-Bypass Toggle (`CreativeNoCost`) strictly gated by `p.isCreative()`.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class BinderState {
     private static final String LEDGER = "AgelessEnergyBinder", OWNED = "Unlocked", CLOCKS = "ReadyAt",
-            RANKS = "AbilityRanks", PRESETS = "LoadoutPresets", ACTIVE_PRESET = "ActivePreset";
+            RANKS = "AbilityRanks", PRESETS = "LoadoutPresets", ACTIVE_PRESET = "ActivePreset",
+            CREATIVE_FREE = "CreativeNoCost";
     private static final ResourceLocation BINDER = id("energy_binder");
     private static final ResourceLocation DECODER = id("cryptarch_decoder");
     private static final ResourceLocation FOUNDRY_FUI = id("gunsmith_fui_workbench");
@@ -56,6 +57,7 @@ public final class BinderState {
         GlobalPos station;
         long lastRefresh = -100, window = -1;
         int budget, motes = -1, levels = -1, careerLevel = -1;
+        boolean creativeFree = false;
     }
 
     private static Session session(ServerPlayer p) {
@@ -81,6 +83,24 @@ public final class BinderState {
 
     private static boolean owns(CompoundTag ledger, String id) {
         return ledger.getCompound(OWNED).getBoolean(id);
+    }
+
+    public static boolean isCreativeFreeCosts(Player p) {
+        return p != null && p.isCreative() && ledger(p).getBoolean(CREATIVE_FREE);
+    }
+
+    public static String toggleCreativeFree(ServerPlayer p) {
+        if (p == null || !p.isCreative()) {
+            return "Creative Mode is required to toggle Binder Cost Bypass.";
+        }
+        CompoundTag d = ledger(p);
+        boolean next = !d.getBoolean(CREATIVE_FREE);
+        d.putBoolean(CREATIVE_FREE, next);
+        ServerBallisticsEngine.playSound(p.level(), p.getX(), p.getY(), p.getZ(),
+                "ui.button.click", 0.75f, next ? 1.45f : 0.95f);
+        return next
+                ? "Free Costs ON: All Unlock, Upgrade & Tier Requirements Disabled."
+                : "Free Costs OFF: Standard Progression Costs & Tier Gates Active.";
     }
 
     public static int rankOf(Player p, String id) {
@@ -211,7 +231,7 @@ public final class BinderState {
         return new BinderSnapshot(
                 owned, active, passives(p), ready, ranks,
                 activePreset, readPresets(d), CareerProgress.level(p),
-                motes(p), p.experienceLevel, message
+                motes(p), p.experienceLevel, isCreativeFreeCosts(p), message
         );
     }
 
@@ -222,6 +242,7 @@ public final class BinderState {
         session.motes = snapshot.motes();
         session.levels = snapshot.levels();
         session.careerLevel = snapshot.careerLevel();
+        session.creativeFree = snapshot.creativeNoCost();
         PacketDistributor.sendToPlayer(p, new BinderNetwork.Reply(snapshot, open));
     }
 
@@ -246,19 +267,19 @@ public final class BinderState {
         open(p, pos);
     }
 
-    /** Challenge Altar Codex Unlock Loop: respects current Paracausal Tier ceiling (or unlocks next eligible Codex ability). */
     public static boolean unlockAltarAbilityWithSalvage(ServerPlayer p, String siteId) {
         CompoundTag d = ledger(p);
         int playerCareer = CareerProgress.level(p);
+        boolean free = isCreativeFreeCosts(p);
         List<BinderAbility> unowned = new ArrayList<>();
         for (BinderAbility ab : BinderCatalog.all()) {
-            if (!owns(d, ab.id()) && (p.isCreative() || playerCareer >= AbilityTierSystem.requiredCareerLevelForUnlock(ab))) {
+            if (!owns(d, ab.id()) && (free || playerCareer >= AbilityTierSystem.requiredCareerLevelForUnlock(ab))) {
                 unowned.add(ab);
             }
         }
         if (unowned.isEmpty()) {
             p.displayClientMessage(Component.literal(
-                    "All Codex abilities for your current Paracausal Level (" + playerCareer + ") are unlocked — level up via Combat & Bounties!")
+                    "All Codex abilities for Paracausal Level " + playerCareer + " are unlocked: level up via Combat & Bounties.")
                     .withStyle(ChatFormatting.AQUA), true);
             return false;
         }
@@ -266,7 +287,7 @@ public final class BinderState {
         int moteCost = 6;
         int salvageCost = 4;
         Item salvage = FactionComponents.findAnySalvageInInventory(p);
-        if (!p.isCreative()) {
+        if (!free) {
             if (motes(p) < moteCost || salvage == null || GunsmithRecipes.countInInventory(p, salvage) < salvageCost) {
                 p.displayClientMessage(Component.literal(
                         "Altar Codex Offering requires 6 Motes of Light and 4 Faction Salvage (Sneak + Use without Motes for info).")
@@ -285,7 +306,7 @@ public final class BinderState {
         send(p, "Codex Unlocked: " + unlocked.name(), false);
         ServerBallisticsEngine.playSound(p.level(), p.getX(), p.getY(), p.getZ(), "ui.toast.challenge_complete", 0.9f, 1.3f);
         p.displayClientMessage(Component.literal(
-                "Altar Codex Unlocked [" + unlocked.name() + "] (Tier " + AbilityTierSystem.tierRoman(AbilityTierSystem.tierOf(unlocked)) + ")!")
+                "Altar Codex Unlocked [" + unlocked.name() + "] (Tier " + AbilityTierSystem.tierRoman(AbilityTierSystem.tierOf(unlocked)) + ").")
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
         return true;
     }
@@ -310,7 +331,8 @@ public final class BinderState {
         if (r.op() == BinderNetwork.UPGRADE) { send(p, upgrade(p, r.id()), false); return; }
         if (r.op() == BinderNetwork.SAVE_PRESET) { send(p, savePreset(p, r.slot()), false); return; }
         if (r.op() == BinderNetwork.LOAD_PRESET) { send(p, loadPresetOnTheFly(p, r.slot()), false); return; }
-        if (r.op() == BinderNetwork.CYCLE_PRESET) { send(p, cyclePresetOnTheFly(p), false); }
+        if (r.op() == BinderNetwork.CYCLE_PRESET) { send(p, cyclePresetOnTheFly(p), false); return; }
+        if (r.op() == BinderNetwork.TOGGLE_CREATIVE_FREE) { send(p, toggleCreativeFree(p), false); }
     }
 
     public static String purchase(ServerPlayer p, String id) {
@@ -319,14 +341,15 @@ public final class BinderState {
         var d = ledger(p);
         if (a == null) return "Unknown ability.";
         if (owns(d, id)) return "Already unlocked.";
+        boolean free = isCreativeFreeCosts(p);
         int reqCareer = AbilityTierSystem.requiredCareerLevelForUnlock(a);
-        if (!p.isCreative() && CareerProgress.level(p) < reqCareer) {
+        if (!free && CareerProgress.level(p) < reqCareer) {
             return "Requires Paracausal Level " + reqCareer + " (Tier " + AbilityTierSystem.tierRoman(AbilityTierSystem.tierOf(a)) + ").";
         }
-        if (!p.isCreative() && (motes(p) < a.motes() || p.experienceLevel < a.levels())) {
+        if (!free && (motes(p) < a.motes() || p.experienceLevel < a.levels())) {
             return "Requires " + a.motes() + " Motes of Light & " + a.levels() + " XP levels.";
         }
-        if (!p.isCreative()) {
+        if (!free) {
             int remaining = a.motes();
             var inventory = p.getInventory();
             Item currency = mote();
@@ -357,14 +380,15 @@ public final class BinderState {
         int curRank = rankOf(p, id);
         if (curRank >= AbilityTierSystem.MAX_RANK) return a.name() + " is already Mastered (Rank III).";
         int nextRank = curRank + 1;
+        boolean free = isCreativeFreeCosts(p);
         int reqCareer = AbilityTierSystem.requiredCareerLevelForUpgrade(a, nextRank);
-        if (!p.isCreative() && CareerProgress.level(p) < reqCareer) {
+        if (!free && CareerProgress.level(p) < reqCareer) {
             return "Requires Paracausal Level " + reqCareer + " for Rank " + AbilityTierSystem.rankRoman(nextRank) + ".";
         }
         int moteCost = AbilityTierSystem.upgradeMoteCost(a, nextRank);
         int glimCost = AbilityTierSystem.upgradeGlimmerCost(a, nextRank);
         int mcCost = AbilityTierSystem.upgradeModCompCost(a, nextRank);
-        if (!p.isCreative()) {
+        if (!free) {
             if (motes(p) < moteCost || !PlayerWallet.canAfford(p, glimCost, mcCost, 0, 0)) {
                 return "Upgrade needs " + moteCost + " Motes, " + glimCost + "G" + (mcCost > 0 ? ", & " + mcCost + " Mod Comp." : ".");
             }
@@ -377,7 +401,7 @@ public final class BinderState {
         ServerBallisticsEngine.playSound(p.level(), p.getX(), p.getY(), p.getZ(), "block.beacon.power_select", 0.9f, 1.45f);
         return "Upgraded " + a.name() + " to Rank " + AbilityTierSystem.rankRoman(nextRank)
                 + " (-" + Math.round((1f - AbilityTierSystem.cooldownMultiplier(nextRank)) * 100) + "% CD, +"
-                + Math.round((AbilityTierSystem.potencyMultiplier(nextRank) - 1f) * 100) + "% Potency)!";
+                + Math.round((AbilityTierSystem.potencyMultiplier(nextRank) - 1f) * 100) + "% Potency).";
     }
 
     public static String equip(ServerPlayer p, String id, int slot) {
@@ -409,7 +433,6 @@ public final class BinderState {
         return "Saved current abilities to " + AbilityTierSystem.presetName(idx) + ".";
     }
 
-    /** Station-free On-The-Fly Loadout Swap: switches 4 Active + 2 Passive slots anywhere without resetting cooldown clocks! */
     public static String loadPresetOnTheFly(ServerPlayer p, int presetIndex) {
         if (p == null || !p.isAlive() || p.isSpectator()) return null;
         var d = ledger(p);
@@ -441,7 +464,6 @@ public final class BinderState {
         ensurePresetsInitialized(d);
         int cur = Math.clamp(d.getInt(ACTIVE_PRESET), 0, AbilityTierSystem.PRESET_COUNT - 1);
         List<List<String>> all = readPresets(d);
-        // Prefer cycling to populated sets if any other set has abilities; otherwise step +1
         for (int step = 1; step <= AbilityTierSystem.PRESET_COUNT; step++) {
             int cand = (cur + step) % AbilityTierSystem.PRESET_COUNT;
             boolean hasAny = all.get(cand).stream().anyMatch(s -> !s.isEmpty());
@@ -481,7 +503,10 @@ public final class BinderState {
         if (s == null || s.station == null) return;
         if (!permitted(p, s.station)) { s.station = null; return; }
         int cLvl = CareerProgress.level(p);
-        if (p.experienceLevel != s.levels || motes(p) != s.motes || cLvl != s.careerLevel) send(p, "", false);
+        boolean free = isCreativeFreeCosts(p);
+        if (p.experienceLevel != s.levels || motes(p) != s.motes || cLvl != s.careerLevel || free != s.creativeFree) {
+            send(p, "", false);
+        }
     }
 
     @SubscribeEvent

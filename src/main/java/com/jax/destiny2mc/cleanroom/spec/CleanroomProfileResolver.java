@@ -188,7 +188,7 @@ public final class CleanroomProfileResolver {
             chargeMs = Math.max(150L, Math.round(chargeMs * WeaponPerkRegistry.getChargeDurationMultiplier(stack, spec)));
         }
         pierce += WeaponPerkRegistry.getBonusPierce(stack, spec);
-        if (explosionRadius > 0.0f && WeaponPerkRegistry.getActivePerk(stack, spec, 4) == 507) {
+        if (explosionRadius > 0.0f && WeaponPerkRegistry.hasActivePerkAnywhere(stack, spec, 507)) {
             explosionRadius *= 1.15f;
         }
         BoltMechanism bolt = resolveDestinyBolt(spec, feed);
@@ -453,8 +453,8 @@ public final class CleanroomProfileResolver {
         if (spec.index == 40) return 1.8f; // Telesto bolts
         // Innate Explosive Payload / Sunshot / Tarnished Mettle / Fatebringer or socketed Explosive Payload (206 / 405)
         boolean innateExplosiveRounds = (spec.perkId == 4 || spec.perkId == 23 || spec.perkId == 37);
-        boolean socketExplosive = stack != null && (WeaponPerkRegistry.getActivePerk(stack, spec, 1) == 206
-                || WeaponPerkRegistry.getActivePerk(stack, spec, 3) == 405);
+        boolean socketExplosive = stack != null && (WeaponPerkRegistry.hasActivePerkAnywhere(stack, spec, 206)
+                || WeaponPerkRegistry.hasActivePerkAnywhere(stack, spec, 405));
         if (innateExplosiveRounds || socketExplosive) {
             return 2.4f;
         }

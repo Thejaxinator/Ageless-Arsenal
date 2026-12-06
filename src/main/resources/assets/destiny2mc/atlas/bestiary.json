@@ -1404,7 +1404,7 @@
     "faction": "corpus",
     "role": "Rifleman",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Patrols snowy plains, frozen peaks, ice spikes, and stony shores at night.",
     "mechanics": [
       "Protected by regenerating Corpus Proto-Shields (Cold shreds shields faster; Toxin bypasses straight to health).",
@@ -1422,7 +1422,7 @@
     "faction": "corpus",
     "role": "Bipedal Walker",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Spawns alongside Corpus Crewmen across frozen Overworld biomes and rocky coasts.",
     "mechanics": [
       "Sprints rapidly on reverse-jointed walker legs beneath regenerating Proto-Shields.",
@@ -1440,7 +1440,7 @@
     "faction": "corpus",
     "role": "Support Drone",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Hovers above Corpus patrols in snowy plains, frozen peaks, ice spikes, and stony shores.",
     "mechanics": [
       "Projects an Arc shield tether to nearby Corpus allies, accelerating their Proto-Shield regeneration by 1.75x.",
@@ -1458,7 +1458,7 @@
     "faction": "corpus",
     "role": "Melee Rusher",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Charges ahead of Corpus patrols across snowy plains, frozen peaks, and stony shores.",
     "mechanics": [
       "Closes distance aggressively under regenerating Proto-Shields to strike with an electrified Prova shock baton.",
@@ -1476,7 +1476,7 @@
     "faction": "corpus",
     "role": "Heavy Gunner",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Leads elite Corpus squads in frozen peaks, ice spikes, and snowy slopes.",
     "mechanics": [
       "Towers over standard Crewmen with heavy 72-point Proto-Shields and relentless Supra plasma LMG volleys.",
@@ -1494,11 +1494,11 @@
     "faction": "corpus",
     "role": "Heavy Walker",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Deploys alongside Corpus Techs and Crewmen in frozen Overworld biomes.",
     "mechanics": [
       "Telegraphs a heavy crouch stomp before unleashing a 6.5-block expanding ground-level Arc shockwave ring.",
-      "The shockwave only strikes grounded targets—jumping cleanly avoids both damage and knockback."
+      "The shockwave only strikes grounded targets: jumping cleanly avoids both damage and knockback."
     ],
     "threats": [
       "Punishes stationary melee fighters who stay planted on the ground.",
@@ -1512,7 +1512,7 @@
     "faction": "corpus",
     "role": "Anti-Ability Sniper",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Escorts elite Corpus formations across frozen peaks and snowy plains.",
     "mechanics": [
       "Projects a shrinking Nullifier energy dome that intercepts outside fire (8-damage cap per hit favors rapid-fire weapons) and strips player buffs/absorption inside.",
@@ -1530,7 +1530,7 @@
     "faction": "corpus",
     "role": "Heavy Riot Walker",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Rare heavy reinforcement on frozen peaks, ice spikes, and snowy slopes.",
     "mechanics": [
       "Twin front riot shields deflect 80% of frontal non-Toxin damage while dorsal pods launch Arc mortar hazards.",
@@ -1548,7 +1548,7 @@
     "faction": "corpus",
     "role": "Quadruped Hunter",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Hunts in packs across snowy plains and rocky shores at night.",
     "mechanics": [
       "Sprints rapidly on four predator limbs and launches leaping pounce bursts that inflict brief Magnetic disruption.",
@@ -1566,7 +1566,7 @@
     "faction": "corpus",
     "role": "Arachnid Walker",
     "site": "",
-    "origin": "Warframe — Corpus",
+    "origin": "Warframe: Corpus",
     "spawn": "Stalks ice spikes, snowy slopes, and frozen peaks.",
     "mechanics": [
       "Fires sticky Cryo-Web snare volleys that heavily slow targets and leave frost hazard patches.",

@@ -21,8 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 /**
- * The physical weapon owns its ordered socket IDs. The wielder owns the cards and their ranks.
- * Enforces 8.0 Warframe Mod Capacity (WeaponRank vs GunsmithFloor, Catalyst 2x, and Forma Slot Polarity halving).
+ * Ordered Warframe weapon mod sockets and capacity validation.
  */
 public final class WeaponMods {
     private static final String KEY = "ageless_weapon_mods";
@@ -45,7 +44,6 @@ public final class WeaponMods {
         return List.copyOf(result);
     }
 
-    /** Validate mutations on the server thread, enforcing Rank/Gunsmith/Forma Mod Capacity! */
     public static boolean install(Player player, ItemStack stack, WeaponMod mod) {
         if (!(player instanceof ServerPlayer sp) || mod == null || !mod.fits(stack)
                 || ModCollection.rank(player, mod.id()) < 0 || installed(stack).contains(mod)) return false;
@@ -53,7 +51,7 @@ public final class WeaponMods {
             int cap = GearProgressionEngine.effectiveWarframeModCapacity(player, stack);
             int cur = GearProgressionEngine.currentTotalModDrain(player, stack);
             sp.displayClientMessage(Component.literal(
-                    "Insufficient Mod Capacity (" + cur + "/" + cap + ") — level weapon, install Catalyst, or apply Forma Polarity!")
+                    "Insufficient Mod Capacity (" + cur + "/" + cap + "): level weapon, install Catalyst, or apply Forma Polarity.")
                     .withStyle(ChatFormatting.RED), true);
             return false;
         }
@@ -67,7 +65,6 @@ public final class WeaponMods {
         return true;
     }
 
-    /** Players may remove a dormant socket inherited from a different wielder. */
     public static boolean remove(ItemStack stack, WeaponMod mod) {
         if (mod == null || !installed(stack).contains(mod)) return false;
         ItemStack copy = stack.copy();
@@ -95,7 +92,7 @@ public final class WeaponMods {
             if (rank < 0) continue;
             int drain = GearProgressionEngine.computeModDrainForSlot(wielder, stack, card, idx);
             if (!wielder.isCreative() && runningDrain + drain > cap) {
-                continue; // Dormant when exceeding active capacity
+                continue;
             }
             runningDrain += drain;
             for (var step : card.steps()) {

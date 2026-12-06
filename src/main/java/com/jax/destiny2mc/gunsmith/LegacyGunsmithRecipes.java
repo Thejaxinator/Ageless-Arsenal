@@ -437,11 +437,11 @@ public class LegacyGunsmithRecipes {
       } else if (var0 == 41) {
          return "Encrypted Golden Age Exotic Matrix";
       } else if (var0 == 42) {
-         return "Animated Reward Cache — Vanguard Arms & Ammo";
+         return "Reward Cache: Vanguard Arms & Ammo";
       } else if (var0 == 43) {
-         return "Animated Reward Cache — Guaranteed Plunder Weapon";
+         return "Reward Cache: Guaranteed Plunder Weapon";
       } else {
-         return var0 == 44 ? "Animated Reward Cache — Guaranteed Awoken Exotic" : "Animated Reward Cache — Guaranteed Eclipse Mythic";
+         return var0 == 44 ? "Reward Cache: Guaranteed Awoken Exotic" : "Reward Cache: Guaranteed Eclipse Mythic";
       }
    }
 

@@ -3,34 +3,26 @@ package com.jax.destiny2mc.weapon;
 import com.jax.destiny2mc.ageless.fx.EffectProfile;
 import com.jax.destiny2mc.ageless.fx.VoxelCue;
 import com.jax.destiny2mc.ageless.fx.VoxelEffects;
-import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
-import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
-import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
 import com.jax.destiny2mc.frontier.CombatRules;
 import com.jax.destiny2mc.frontier.FrontierProjectile;
-import com.jax.destiny2mc.gunsmith.GunsmithRecipes;
-import com.jax.destiny2mc.item.DestinyGunItem;
 import com.jax.destiny2mc.progression.ElementalPrimerEngine;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
 import com.jax.destiny2mc.progression.VoidBoundCombatEngine;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
-import net.minecraft.ChatFormatting;
+import java.util.Set;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -140,6 +132,16 @@ public class LegacyWeaponPerks {
 
     public static int getActivePerk(ItemStack stack, WeaponSpec spec, int socket) {
         return WeaponPerkRegistry.getActivePerk(stack, spec, socket);
+    }
+
+    /** Deduplicated set of all active unlocked perks across sockets `0..5` (enables cross-column Creative Perk Forge builds). */
+    private static Set<Integer> uniqueActivePerks(ItemStack st, WeaponSpec w) {
+        Set<Integer> out = new LinkedHashSet<>(6);
+        for (int s = 0; s < WeaponPerkRegistry.SLOT_COUNT; s++) {
+            int p = WeaponPerkRegistry.getActivePerk(st, w, s);
+            if (p > 0) out.add(p);
+        }
+        return out;
     }
 
     public static void setActivePerk(ItemStack stack, WeaponSpec spec, int socket, int perkId) {
@@ -353,237 +355,235 @@ public class LegacyWeaponPerks {
     }
 
     public static int getEffectiveMagSize(ItemStack st, WeaponSpec w) {
-        int base = w.magSize;
-        int magPerk = getActivePerk(st, w, 1);
-        return switch (magPerk) {
-            case 202 -> base + Math.max(1, base * 25 / 100);
-            case 203 -> base + Math.max(1, base * 12 / 100);
-            case 210 -> base + Math.max(2, base * 35 / 100);
-            case 213 -> Math.max(1, base - Math.max(1, base * 15 / 100));
-            default -> base;
-        };
+        int cur = w.magSize;
+        for (int p : uniqueActivePerks(st, w)) {
+            switch (p) {
+                case 202 -> cur += Math.max(1, w.magSize * 25 / 100);
+                case 203 -> cur += Math.max(1, w.magSize * 12 / 100);
+                case 210 -> cur += Math.max(2, w.magSize * 35 / 100);
+                case 213 -> cur = Math.max(1, cur - Math.max(1, w.magSize * 15 / 100));
+                default -> {}
+            }
+        }
+        return Math.max(1, cur);
     }
 
     public static float getEffectiveRange(ItemStack st, WeaponSpec w, long now) {
         float r = w.range;
-        int barrel = getActivePerk(st, w, 0);
-        switch (barrel) {
-            case 101 -> r *= 1.18f;
-            case 103 -> r *= 1.10f;
-            case 105 -> r *= 1.28f;
-            case 106 -> r *= 1.12f;
-            case 108 -> r *= 1.22f;
-            case 110 -> r *= 1.24f;
-            case 112 -> r *= 1.08f;
-            default -> {}
-        }
-        int mag = getActivePerk(st, w, 1);
-        switch (mag) {
-            case 201 -> r *= 1.15f;
-            case 206 -> r *= 1.08f;
-            case 207, 211 -> r *= 1.10f;
-            default -> {}
-        }
-        int t1 = getActivePerk(st, w, 2);
-        if (t1 == 306 && now >= GunDataHelper.getLong(st, "d2_os_cd")) {
-            r *= 1.20f;
-        } else if (t1 == 315 && GunDataHelper.getLong(st, "d2_ka_close") <= now) {
-            r *= 1.18f;
+        for (int p : uniqueActivePerks(st, w)) {
+            switch (p) {
+                case 101 -> r *= 1.18f;
+                case 103 -> r *= 1.10f;
+                case 105 -> r *= 1.28f;
+                case 106 -> r *= 1.12f;
+                case 108 -> r *= 1.22f;
+                case 110 -> r *= 1.24f;
+                case 112 -> r *= 1.08f;
+                case 201 -> r *= 1.15f;
+                case 206 -> r *= 1.08f;
+                case 207, 211 -> r *= 1.10f;
+                case 306 -> {
+                    if (now >= GunDataHelper.getLong(st, "d2_os_cd")) r *= 1.20f;
+                }
+                case 315 -> {
+                    if (GunDataHelper.getLong(st, "d2_ka_close") <= now) r *= 1.18f;
+                }
+                default -> {}
+            }
         }
         return r;
     }
 
     public static float getEffectiveSpread(ItemStack st, WeaponSpec w, int ads, long now) {
         float sp = ads != 0 ? w.adsSpread : w.hipSpread;
-        int barrel = getActivePerk(st, w, 0);
-        switch (barrel) {
-            case 101 -> sp *= 0.90f;
-            case 106 -> sp *= 0.86f;
-            case 107 -> sp *= 0.84f;
-            case 110 -> { if (ads != 0) sp *= 0.92f; }
-            default -> {}
-        }
-        int mag = getActivePerk(st, w, 1);
-        if (mag == 201 && ads != 0) sp *= 0.88f;
-        if (mag == 214 && ads != 0) sp *= 0.92f;
-
-        int t1 = getActivePerk(st, w, 2);
-        if (t1 == 306 && now >= GunDataHelper.getLong(st, "d2_os_cd")) {
-            sp *= 0.50f;
-        } else if (t1 == 307 && GunDataHelper.getLong(st, "d2_pm_exp") > now) {
-            int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
-            sp *= (1.0f - 0.10f * stk);
-        } else if (t1 == 312 && GunDataHelper.getLong(st, "d2_pug_exp") > now) {
-            sp *= 0.80f;
-        } else if (t1 == 315 && GunDataHelper.getLong(st, "d2_ka_close") <= now) {
-            sp *= 0.80f;
+        for (int p : uniqueActivePerks(st, w)) {
+            switch (p) {
+                case 101 -> sp *= 0.90f;
+                case 106 -> sp *= 0.86f;
+                case 107 -> sp *= 0.84f;
+                case 110 -> { if (ads != 0) sp *= 0.92f; }
+                case 201 -> { if (ads != 0) sp *= 0.88f; }
+                case 214 -> { if (ads != 0) sp *= 0.92f; }
+                case 306 -> {
+                    if (now >= GunDataHelper.getLong(st, "d2_os_cd")) sp *= 0.50f;
+                }
+                case 307 -> {
+                    if (GunDataHelper.getLong(st, "d2_pm_exp") > now) {
+                        int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
+                        sp *= (1.0f - 0.10f * stk);
+                    }
+                }
+                case 312 -> {
+                    if (GunDataHelper.getLong(st, "d2_pug_exp") > now) sp *= 0.80f;
+                }
+                case 315 -> {
+                    if (GunDataHelper.getLong(st, "d2_ka_close") <= now) sp *= 0.80f;
+                }
+                default -> {}
+            }
         }
         return sp;
     }
 
     public static float getRecoilPitchMult(ItemStack st, WeaponSpec w) {
         float m = 1.0f;
-        int barrel = getActivePerk(st, w, 0);
-        switch (barrel) {
-            case 102 -> m *= 0.78f;
-            case 103, 104, 112 -> m *= 0.88f;
-            case 105 -> m *= 1.12f;
-            case 106 -> m *= 0.86f;
-            case 107 -> m *= 0.92f;
-            case 109, 111 -> m *= 0.82f;
-            default -> {}
-        }
-        int mag = getActivePerk(st, w, 1);
-        switch (mag) {
-            case 203 -> m *= 0.92f;
-            case 204 -> m *= 0.94f;
-            case 206, 212 -> m *= 0.90f;
-            default -> {}
-        }
-        int t1 = getActivePerk(st, w, 2);
-        if (t1 == 302) {
-            int stk = GunDataHelper.getInt(st, "d2_rh_stk", 0);
-            if (stk > 0) m *= (1.0f - stk * 0.04f);
-        } else if (t1 == 307) {
-            int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
-            if (stk > 0) m *= (1.0f - stk * 0.08f);
-        } else if (t1 == 318 && GunDataHelper.getInt(st, "d2_strat_rdy", 0) > 0) {
-            m *= 0.85f;
+        for (int p : uniqueActivePerks(st, w)) {
+            switch (p) {
+                case 102 -> m *= 0.78f;
+                case 103, 104, 112 -> m *= 0.88f;
+                case 105 -> m *= 1.12f;
+                case 106 -> m *= 0.86f;
+                case 107 -> m *= 0.92f;
+                case 109, 111 -> m *= 0.82f;
+                case 203 -> m *= 0.92f;
+                case 204 -> m *= 0.94f;
+                case 206, 212 -> m *= 0.90f;
+                case 302 -> {
+                    int stk = GunDataHelper.getInt(st, "d2_rh_stk", 0);
+                    if (stk > 0) m *= (1.0f - stk * 0.04f);
+                }
+                case 307 -> {
+                    int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
+                    if (stk > 0) m *= (1.0f - stk * 0.08f);
+                }
+                case 318 -> {
+                    if (GunDataHelper.getInt(st, "d2_strat_rdy", 0) > 0) m *= 0.85f;
+                }
+                default -> {}
+            }
         }
         return m;
     }
 
     public static float getRecoilYawMult(ItemStack st, WeaponSpec w) {
         float m = 1.0f;
-        int barrel = getActivePerk(st, w, 0);
-        switch (barrel) {
-            case 102 -> m *= 0.80f;
-            case 103, 106 -> m *= 0.88f;
-            case 104 -> m *= 0.55f;
-            case 107 -> m *= 0.92f;
-            case 108 -> m *= 0.75f;
-            case 109, 112 -> m *= 0.70f;
-            case 111 -> m *= 0.85f;
-            default -> {}
+        for (int p : uniqueActivePerks(st, w)) {
+            switch (p) {
+                case 102 -> m *= 0.80f;
+                case 103, 106 -> m *= 0.88f;
+                case 104 -> m *= 0.55f;
+                case 107 -> m *= 0.92f;
+                case 108 -> m *= 0.75f;
+                case 109, 112 -> m *= 0.70f;
+                case 111 -> m *= 0.85f;
+                default -> {}
+            }
         }
         return m;
     }
 
     public static int getEffectiveReloadTicks(ItemStack st, WeaponSpec w, long now) {
         float rel = w.reloadTicks;
-        int barrel = getActivePerk(st, w, 0);
-        switch (barrel) {
-            case 103 -> rel *= 0.92f;
-            case 107 -> rel *= 0.86f;
-            case 108 -> rel *= 1.06f;
-            case 110 -> rel *= 1.10f;
-            case 111 -> rel *= 0.85f;
-            default -> {}
-        }
-        int mag = getActivePerk(st, w, 1);
-        switch (mag) {
-            case 203 -> rel *= 0.88f;
-            case 204 -> rel *= 0.75f;
-            case 207 -> rel *= 0.82f;
-            case 208 -> {
-                if (st != null && GunDataHelper.getMag(st, w) <= 1) rel *= 0.65f;
+        for (int p : uniqueActivePerks(st, w)) {
+            switch (p) {
+                case 103 -> rel *= 0.92f;
+                case 107 -> rel *= 0.86f;
+                case 108 -> rel *= 1.06f;
+                case 110 -> rel *= 1.10f;
+                case 111 -> rel *= 0.85f;
+                case 203 -> rel *= 0.88f;
+                case 204 -> rel *= 0.75f;
+                case 207 -> rel *= 0.82f;
+                case 208 -> {
+                    if (st != null && GunDataHelper.getMag(st, w) <= 1) rel *= 0.65f;
+                }
+                case 210 -> rel *= 1.15f;
+                case 214 -> rel *= 0.68f;
+                case 302 -> {
+                    if (st != null && GunDataHelper.getLong(st, "d2_rh_exp") > now) {
+                        int stk = GunDataHelper.getInt(st, "d2_rh_stk", 0);
+                        if (stk > 0) rel *= (1.0f - stk * 0.07f);
+                    }
+                }
+                case 307 -> {
+                    if (st != null && GunDataHelper.getLong(st, "d2_pm_exp") > now) {
+                        int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
+                        rel *= (1.0f - 0.10f * stk);
+                    }
+                }
+                case 315 -> {
+                    if (st != null && GunDataHelper.getLong(st, "d2_ka_close") <= now) rel *= 0.80f;
+                }
+                case 404 -> {
+                    if (st != null && GunDataHelper.getLong(st, "d2_frz_exp") > now
+                            && now - GunDataHelper.getLong(st, "d2_frz_st") >= 120L) {
+                        rel *= 0.75f;
+                    }
+                }
+                default -> {}
             }
-            case 210 -> rel *= 1.15f;
-            case 214 -> rel *= 0.68f;
-            default -> {}
         }
-
         if (st != null && GunDataHelper.getLong(st, "d2_outlaw") > now) {
             rel *= 0.60f;
-        }
-        int t1 = getActivePerk(st, w, 2);
-        if (t1 == 302 && st != null && GunDataHelper.getLong(st, "d2_rh_exp") > now) {
-            int stk = GunDataHelper.getInt(st, "d2_rh_stk", 0);
-            if (stk > 0) rel *= (1.0f - stk * 0.07f);
-        } else if (t1 == 307 && st != null && GunDataHelper.getLong(st, "d2_pm_exp") > now) {
-            int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pm_stk", 0), 0, 2);
-            rel *= (1.0f - 0.10f * stk);
-        } else if (t1 == 315 && st != null && GunDataHelper.getLong(st, "d2_ka_close") <= now) {
-            rel *= 0.80f;
-        }
-
-        if (getActivePerk(st, w, 3) == 404 && st != null
-                && GunDataHelper.getLong(st, "d2_frz_exp") > now
-                && now - GunDataHelper.getLong(st, "d2_frz_st") >= 120L) {
-            rel *= 0.75f;
         }
         return Math.max(10, Math.round(rel));
     }
 
     public static float computeSwappableDamageMult(ItemStack st, WeaponSpec w, LivingEntity target, int crit, long now) {
         float mult = 1.0f;
-        int mag = getActivePerk(st, w, 1);
-        if (mag == 205) {
-            mult *= 1.06f;
-        } else if (mag == 209 && target != null
-                && (target.getArmorValue() > 0 || target.getPersistentData().getFloat("CorpusShield") > 0f)) {
-            mult *= 1.12f;
-        } else if (mag == 213) {
-            mult *= 1.14f;
-        }
-
-        int t1 = getActivePerk(st, w, 2);
-        if (t1 == 306 && now >= GunDataHelper.getLong(st, "d2_os_cd")) {
-            GunDataHelper.setLong(st, "d2_os_cd", now + 70L);
-            if (crit != 0) mult *= 1.10f;
-        }
-
-        int t2 = getActivePerk(st, w, 3);
-        switch (t2) {
-            case 401 -> {
-                if (GunDataHelper.getLong(st, "d2_kc_exp") > now) mult *= 1.25f;
-            }
-            case 402 -> {
-                if (GunDataHelper.getLong(st, "d2_rmp_exp") > now) {
-                    int stk = GunDataHelper.getInt(st, "d2_rmp_stk", 0);
-                    if (stk > 0) mult *= (1.0f + stk * 0.11f);
+        for (int p : uniqueActivePerks(st, w)) {
+            switch (p) {
+                case 205 -> mult *= 1.06f;
+                case 209 -> {
+                    if (target != null && (target.getArmorValue() > 0 || target.getPersistentData().getFloat("CorpusShield") > 0f)) {
+                        mult *= 1.12f;
+                    }
                 }
-            }
-            case 403 -> {
-                if (target != null && target.getMaxHealth() >= 50.0f) mult *= 1.20f;
-            }
-            case 404 -> {
-                if (GunDataHelper.getLong(st, "d2_frz_exp") > now
-                        && now - GunDataHelper.getLong(st, "d2_frz_st") >= 120L) {
-                    mult *= 1.15f;
+                case 213 -> mult *= 1.14f;
+                case 306 -> {
+                    if (now >= GunDataHelper.getLong(st, "d2_os_cd")) {
+                        GunDataHelper.setLong(st, "d2_os_cd", now + 70L);
+                        if (crit != 0) mult *= 1.10f;
+                    }
                 }
-            }
-            case 408 -> {
-                if (GunDataHelper.getLong(st, "d2_vs_rdy") > now) mult *= 1.20f;
-            }
-            case 414 -> {
-                if (GunDataHelper.getLong(st, "d2_bns_exp") > now) mult *= 1.30f;
-            }
-            case 418 -> {
-                if (target != null && GunDataHelper.getInt(st, "d2_tl_eid", -1) == target.getId()
-                        && GunDataHelper.getLong(st, "d2_tl_exp") > now) {
-                    int stk = Math.clamp(GunDataHelper.getInt(st, "d2_tl_stk", 0), 0, 8);
-                    mult *= (1.0f + stk * 0.035f);
+                case 401 -> {
+                    if (GunDataHelper.getLong(st, "d2_kc_exp") > now) mult *= 1.25f;
                 }
-            }
-            case 419 -> {
-                if (GunDataHelper.getLong(st, "d2_sl_exp") > now) {
-                    int tier = GunDataHelper.getInt(st, "d2_sl_tier", 1);
-                    mult *= (tier >= 3 ? 1.35f : (tier == 2 ? 1.26f : 1.15f));
+                case 402 -> {
+                    if (GunDataHelper.getLong(st, "d2_rmp_exp") > now) {
+                        int stk = GunDataHelper.getInt(st, "d2_rmp_stk", 0);
+                        if (stk > 0) mult *= (1.0f + stk * 0.11f);
+                    }
                 }
+                case 403 -> {
+                    if (target != null && target.getMaxHealth() >= 50.0f) mult *= 1.20f;
+                }
+                case 404 -> {
+                    if (GunDataHelper.getLong(st, "d2_frz_exp") > now
+                            && now - GunDataHelper.getLong(st, "d2_frz_st") >= 120L) {
+                        mult *= 1.15f;
+                    }
+                }
+                case 408 -> {
+                    if (GunDataHelper.getLong(st, "d2_vs_rdy") > now) mult *= 1.20f;
+                }
+                case 414 -> {
+                    if (GunDataHelper.getLong(st, "d2_bns_exp") > now) mult *= 1.30f;
+                }
+                case 418 -> {
+                    if (target != null && GunDataHelper.getInt(st, "d2_tl_eid", -1) == target.getId()
+                            && GunDataHelper.getLong(st, "d2_tl_exp") > now) {
+                        int stk = Math.clamp(GunDataHelper.getInt(st, "d2_tl_stk", 0), 0, 8);
+                        mult *= (1.0f + stk * 0.035f);
+                    }
+                }
+                case 419 -> {
+                    if (GunDataHelper.getLong(st, "d2_sl_exp") > now) {
+                        int tier = GunDataHelper.getInt(st, "d2_sl_tier", 1);
+                        mult *= (tier >= 3 ? 1.35f : (tier == 2 ? 1.26f : 1.15f));
+                    }
+                }
+                default -> {}
             }
-            default -> {}
         }
         return mult;
     }
 
     public static void onSwappableReloadComplete(ServerPlayer shooter, ItemStack st, WeaponSpec w, long now) {
         GunDataHelper.setInt(st, "d2_rw_hits", 0);
-        int t1 = getActivePerk(st, w, 2);
-        int t2 = getActivePerk(st, w, 3);
+        Set<Integer> active = uniqueActivePerks(st, w);
 
-        // Envious Assassin (309): overflow mag up to 1.8x based on banked kills
-        if (t1 == 309) {
+        if (active.contains(309)) {
             int banked = GunDataHelper.getInt(st, "d2_env_stk", 0);
             if (banked > 0) {
                 GunDataHelper.setInt(st, "d2_env_stk", 0);
@@ -593,8 +593,7 @@ public class LegacyWeaponPerks {
                 WeaponPerkRegistry.topUpMagazine(shooter, st, w, bonus, maxCap);
             }
         }
-        // Heal Clip (310 - Minor Crimson/Red Death): Cure burst to wielder & nearby allies
-        if (t1 == 310 && GunDataHelper.getLong(st, "d2_hc_arm") > now && shooter != null) {
+        if (active.contains(310) && GunDataHelper.getLong(st, "d2_hc_arm") > now && shooter != null) {
             GunDataHelper.setLong(st, "d2_hc_arm", 0L);
             shooter.heal(4.0f);
             shooter.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, false, false, true));
@@ -609,19 +608,15 @@ public class LegacyWeaponPerks {
                 }
             }
         }
-
-        // Kill Clip (401)
-        if (t2 == 401 && GunDataHelper.getLong(st, "d2_kc_arm_exp") > now) {
+        if (active.contains(401) && GunDataHelper.getLong(st, "d2_kc_arm_exp") > now) {
             GunDataHelper.setLong(st, "d2_kc_arm_exp", 0L);
             GunDataHelper.setLong(st, "d2_kc_exp", now + 100L);
         }
-        // Voltshot (408)
-        if (t2 == 408 && GunDataHelper.getLong(st, "d2_vs_arm") > now) {
+        if (active.contains(408) && GunDataHelper.getLong(st, "d2_vs_arm") > now) {
             GunDataHelper.setLong(st, "d2_vs_arm", 0L);
             GunDataHelper.setLong(st, "d2_vs_rdy", now + 140L);
         }
-        // Desperado (415)
-        if (t2 == 415 && GunDataHelper.getLong(st, "d2_desp_arm") > now) {
+        if (active.contains(415) && GunDataHelper.getLong(st, "d2_desp_arm") > now) {
             GunDataHelper.setLong(st, "d2_desp_arm", 0L);
             GunDataHelper.setLong(st, "d2_desp_rk", now + 120L);
         }
@@ -632,10 +627,11 @@ public class LegacyWeaponPerks {
     }
 
     public static void onSwappableWallHit(ServerLevel level, ServerPlayer player, ItemStack st, WeaponSpec w, Vec3 hitPos) {
-        int mag = getActivePerk(st, w, 1);
-        if (mag == 206) {
+        Set<Integer> active = uniqueActivePerks(st, w);
+        if (active.contains(206)) {
             ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 2.0, 3.5f, w.element);
-        } else if (mag == 211) {
+        }
+        if (active.contains(211)) {
             ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 2.5, 4.4f, 1);
         }
     }
@@ -644,306 +640,295 @@ public class LegacyWeaponPerks {
             ServerLevel level, ServerPlayer player, ItemStack st, WeaponSpec w,
             LivingEntity victim, Vec3 hitPos, int crit, int killed, long now
     ) {
-        int mag = getActivePerk(st, w, 1);
-        int t1 = getActivePerk(st, w, 2);
-        int t2 = getActivePerk(st, w, 3);
+        Set<Integer> active = uniqueActivePerks(st, w);
         int cap = WeaponPerkRegistry.getEffectiveMagSize(st, w);
 
-        // Track slot cross-damage for Bait and Switch (414)
         int prevSlot = player.getPersistentData().getInt("aa_bns_last_slot");
         long prevTick = player.getPersistentData().getLong("aa_bns_last_tick");
         int curSlot = player.getInventory().selected;
-        if (t2 == 414 && prevSlot != curSlot && now - prevTick <= 120L && GunDataHelper.getLong(st, "d2_bns_exp") <= now) {
+        if (active.contains(414) && prevSlot != curSlot && now - prevTick <= 120L && GunDataHelper.getLong(st, "d2_bns_exp") <= now) {
             GunDataHelper.setLong(st, "d2_bns_exp", now + 160L);
         }
         player.getPersistentData().putInt("aa_bns_last_slot", curSlot);
         player.getPersistentData().putLong("aa_bns_last_tick", now);
 
-        if (mag == 205) {
+        if (active.contains(205)) {
             victim.knockback(0.32, player.getX() - victim.getX(), player.getZ() - victim.getZ());
         }
 
-        if (t2 == 404) {
+        if (active.contains(404)) {
             if (GunDataHelper.getLong(st, "d2_frz_exp") <= now) {
                 GunDataHelper.setLong(st, "d2_frz_st", now);
             }
             GunDataHelper.setLong(st, "d2_frz_exp", now + 120L);
         }
 
-        // Keep Away proximity check
         boolean closeHostile = !level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(8.0),
                 e -> e != player && e.isAlive() && CombatRules.canDamage(player, e)).isEmpty();
         if (closeHostile) GunDataHelper.setLong(st, "d2_ka_close", now + 30L);
 
-        // --- TRAIT 1 ---
-        switch (t1) {
-            case 301 -> {
-                if (crit != 0 && killed != 0) GunDataHelper.setLong(st, "d2_outlaw", now + 100L);
-            }
-            case 302 -> {
-                if (crit != 0) {
-                    int stk = GunDataHelper.getLong(st, "d2_rh_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_rh_stk", 0);
-                    GunDataHelper.setInt(st, "d2_rh_stk", Math.min(5, stk + 1));
-                    GunDataHelper.setLong(st, "d2_rh_exp", now + 80L);
+        for (int p : active) {
+            switch (p) {
+                case 301 -> {
+                    if (crit != 0 && killed != 0) GunDataHelper.setLong(st, "d2_outlaw", now + 100L);
                 }
-            }
-            case 303 -> {
-                if (killed != 0) {
-                    int ref = Math.max(1, cap * 18 / 100);
-                    WeaponPerkRegistry.topUpMagazine(player, st, w, ref, cap);
+                case 302 -> {
+                    if (crit != 0) {
+                        int stk = GunDataHelper.getLong(st, "d2_rh_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_rh_stk", 0);
+                        GunDataHelper.setInt(st, "d2_rh_stk", Math.min(5, stk + 1));
+                        GunDataHelper.setLong(st, "d2_rh_exp", now + 80L);
+                    }
                 }
-            }
-            case 304 -> {
-                if (crit != 0) {
-                    int c = (GunDataHelper.getLong(st, "d2_fttc_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_fttc", 0)) + 1;
-                    GunDataHelper.setLong(st, "d2_fttc_exp", now + 60L);
-                    if (c >= 4) {
+                case 303 -> {
+                    if (killed != 0) {
+                        int ref = Math.max(1, cap * 18 / 100);
+                        WeaponPerkRegistry.topUpMagazine(player, st, w, ref, cap);
+                    }
+                }
+                case 304 -> {
+                    if (crit != 0) {
+                        int c = (GunDataHelper.getLong(st, "d2_fttc_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_fttc", 0)) + 1;
+                        GunDataHelper.setLong(st, "d2_fttc_exp", now + 60L);
+                        if (c >= 4) {
+                            GunDataHelper.setInt(st, "d2_fttc", 0);
+                            WeaponPerkRegistry.topUpMagazine(player, st, w, 2, cap);
+                        } else {
+                            GunDataHelper.setInt(st, "d2_fttc", c);
+                        }
+                    } else {
                         GunDataHelper.setInt(st, "d2_fttc", 0);
-                        WeaponPerkRegistry.topUpMagazine(player, st, w, 2, cap);
-                    } else {
-                        GunDataHelper.setInt(st, "d2_fttc", c);
                     }
-                } else {
-                    GunDataHelper.setInt(st, "d2_fttc", 0);
                 }
-            }
-            case 305 -> {
-                int hits = GunDataHelper.getInt(st, "d2_rw_hits", 0) + 1;
-                if (GunDataHelper.getMag(st, w) <= 0 && hits >= 2) {
-                    int ref = Math.clamp(hits * 60 / 100, 1, cap);
-                    WeaponPerkRegistry.topUpMagazine(player, st, w, ref, cap);
-                    GunDataHelper.setInt(st, "d2_rw_hits", 0);
-                } else {
-                    GunDataHelper.setInt(st, "d2_rw_hits", hits);
+                case 305 -> {
+                    int hits = GunDataHelper.getInt(st, "d2_rw_hits", 0) + 1;
+                    if (GunDataHelper.getMag(st, w) <= 0 && hits >= 2) {
+                        int ref = Math.clamp(hits * 60 / 100, 1, cap);
+                        WeaponPerkRegistry.topUpMagazine(player, st, w, ref, cap);
+                        GunDataHelper.setInt(st, "d2_rw_hits", 0);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_rw_hits", hits);
+                    }
                 }
-            }
-            case 309 -> {
-                if (killed != 0) {
-                    GunDataHelper.setInt(st, "d2_env_stk", Math.min(6, GunDataHelper.getInt(st, "d2_env_stk", 0) + 1));
+                case 309 -> {
+                    if (killed != 0) {
+                        GunDataHelper.setInt(st, "d2_env_stk", Math.min(6, GunDataHelper.getInt(st, "d2_env_stk", 0) + 1));
+                    }
                 }
-            }
-            case 310 -> {
-                if (killed != 0) GunDataHelper.setLong(st, "d2_hc_arm", now + 100L);
-            }
-            case 311 -> {
-                if (killed != 0) VoidBoundCombatEngine.siphonBinderCooldowns(player, 40);
-            }
-            case 312 -> {
-                if (killed != 0) VoidBoundCombatEngine.siphonBinderCooldowns(player, 40);
-            }
-            case 313 -> {
-                if (player.getPersistentData().getLong("aa_slice_until") > now) {
-                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.SEVER, 120);
-                    victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0), player);
+                case 310 -> {
+                    if (killed != 0) GunDataHelper.setLong(st, "d2_hc_arm", now + 100L);
                 }
-            }
-            case 314 -> {
-                boolean chilled = victim.getTicksFrozen() > 0 || victim.hasEffect(MobEffects.MOVEMENT_SLOWDOWN);
-                if (chilled && (crit != 0 || killed != 0)) {
-                    player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 0, false, false, true));
-                    player.setAbsorptionAmount(Math.min(10.0f, player.getAbsorptionAmount() + 2.0f));
+                case 311, 312 -> {
+                    if (killed != 0) VoidBoundCombatEngine.siphonBinderCooldowns(player, 40);
                 }
-            }
-            case 316 -> {
-                boolean vacuumed = false;
-                for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(hitPos, hitPos).inflate(4.5))) {
-                    item.setPos(player.getX(), player.getY() + 0.5, player.getZ());
-                    item.setNoPickUpDelay();
-                    vacuumed = true;
+                case 313 -> {
+                    if (player.getPersistentData().getLong("aa_slice_until") > now) {
+                        ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.SEVER, 120);
+                        victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0), player);
+                    }
                 }
-                for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, new AABB(hitPos, hitPos).inflate(4.5))) {
-                    orb.setPos(player.getX(), player.getY() + 0.5, player.getZ());
-                    vacuumed = true;
+                case 314 -> {
+                    boolean chilled = victim.getTicksFrozen() > 0 || victim.hasEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                    if (chilled && (crit != 0 || killed != 0)) {
+                        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 0, false, false, true));
+                        player.setAbsorptionAmount(Math.min(10.0f, player.getAbsorptionAmount() + 2.0f));
+                    }
                 }
-                if (vacuumed || killed != 0) {
-                    WeaponPerkRegistry.topUpMagazine(player, st, w, Math.max(1, cap / 4), cap);
+                case 316 -> {
+                    boolean vacuumed = false;
+                    for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, new AABB(hitPos, hitPos).inflate(4.5))) {
+                        item.setPos(player.getX(), player.getY() + 0.5, player.getZ());
+                        item.setNoPickUpDelay();
+                        vacuumed = true;
+                    }
+                    for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, new AABB(hitPos, hitPos).inflate(4.5))) {
+                        orb.setPos(player.getX(), player.getY() + 0.5, player.getZ());
+                        vacuumed = true;
+                    }
+                    if (vacuumed || killed != 0) {
+                        WeaponPerkRegistry.topUpMagazine(player, st, w, Math.max(1, cap / 4), cap);
+                    }
                 }
-            }
-            case 317 -> {
-                if (crit != 0) {
-                    int c = (GunDataHelper.getLong(st, "d2_tt_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_tt_cnt", 0)) + 1;
-                    GunDataHelper.setLong(st, "d2_tt_exp", now + 60L);
-                    if (c >= 3) {
+                case 317 -> {
+                    if (crit != 0) {
+                        int c = (GunDataHelper.getLong(st, "d2_tt_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_tt_cnt", 0)) + 1;
+                        GunDataHelper.setLong(st, "d2_tt_exp", now + 60L);
+                        if (c >= 3) {
+                            GunDataHelper.setInt(st, "d2_tt_cnt", 0);
+                            WeaponPerkRegistry.topUpMagazine(player, st, w, 1, cap);
+                        } else {
+                            GunDataHelper.setInt(st, "d2_tt_cnt", c);
+                        }
+                    } else {
                         GunDataHelper.setInt(st, "d2_tt_cnt", 0);
-                        WeaponPerkRegistry.topUpMagazine(player, st, w, 1, cap);
+                    }
+                }
+                case 318 -> {
+                    if (killed != 0) {
+                        VoidBoundCombatEngine.siphonBinderCooldowns(player, 45);
+                        GunDataHelper.setInt(st, "d2_strat_rdy", 1);
+                    }
+                }
+                case 319 -> {
+                    if (crit != 0) {
+                        victim.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false, true));
+                    }
+                }
+                case 320 -> {
+                    if (killed != 0) {
+                        WeaponPerkRegistry.topUpMagazine(player, st, w, Math.max(1, cap / 4), cap);
+                        GearProgressionEngine.grantWeaponXp(player, st, 12L);
+                        VoidBoundCombatEngine.siphonBinderCooldowns(player, 25);
+                    }
+                }
+                case 401 -> {
+                    if (killed != 0) GunDataHelper.setLong(st, "d2_kc_arm_exp", now + 90L);
+                }
+                case 402 -> {
+                    if (killed != 0) {
+                        int stk = GunDataHelper.getLong(st, "d2_rmp_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_rmp_stk", 0);
+                        GunDataHelper.setInt(st, "d2_rmp_stk", Math.min(3, stk + 1));
+                        GunDataHelper.setLong(st, "d2_rmp_exp", now + 90L);
+                    }
+                }
+                case 405 -> ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 2.4, w.baseDamage * 0.22f, w.element);
+                case 406 -> {
+                    if (killed != 0) ServerBallisticsEngine.triggerAoE(level, player, victim.getX(), victim.getY(), victim.getZ(), 4.2, 9.0f, w.element);
+                }
+                case 407 -> {
+                    if (killed != 0) {
+                        VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.SOLAR, hitPos, hitPos, 4.2f);
+                        for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(4.5),
+                                e -> e != player && e != victim && e.isAlive() && CombatRules.canDamage(player, e))) {
+                            near.igniteForSeconds(4);
+                            ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.SCORCH, 100);
+                            near.hurt(player.damageSources().playerAttack(player), 4.5f);
+                        }
+                    }
+                }
+                case 408 -> {
+                    if (GunDataHelper.getLong(st, "d2_vs_rdy") > now) {
+                        GunDataHelper.setLong(st, "d2_vs_rdy", 0L);
+                        ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.JOLT, 120);
+                        chainArcJolt(level, player, victim, hitPos, 5.5f, 3);
+                    }
+                    if (killed != 0) GunDataHelper.setLong(st, "d2_vs_arm", now + 100L);
+                }
+                case 409 -> {
+                    int jf = (GunDataHelper.getLong(st, "d2_jf_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_jf_cnt", 0)) + 1;
+                    GunDataHelper.setLong(st, "d2_jf_exp", now + 70L);
+                    if (jf >= 6) {
+                        GunDataHelper.setInt(st, "d2_jf_cnt", 0);
+                        ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.JOLT, 120);
+                        chainArcJolt(level, player, victim, hitPos, 5.0f, 2);
                     } else {
-                        GunDataHelper.setInt(st, "d2_tt_cnt", c);
-                    }
-                } else {
-                    GunDataHelper.setInt(st, "d2_tt_cnt", 0);
-                }
-            }
-            case 318 -> {
-                if (killed != 0) {
-                    VoidBoundCombatEngine.siphonBinderCooldowns(player, 45);
-                    GunDataHelper.setInt(st, "d2_strat_rdy", 1);
-                }
-            }
-            case 319 -> {
-                if (crit != 0) {
-                    victim.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false, true));
-                }
-            }
-            case 320 -> {
-                if (killed != 0) {
-                    WeaponPerkRegistry.topUpMagazine(player, st, w, Math.max(1, cap / 4), cap);
-                    GearProgressionEngine.grantWeaponXp(player, st, 12L);
-                    VoidBoundCombatEngine.siphonBinderCooldowns(player, 25);
-                }
-            }
-            default -> {}
-        }
-
-        // --- TRAIT 2 ---
-        switch (t2) {
-            case 401 -> {
-                if (killed != 0) GunDataHelper.setLong(st, "d2_kc_arm_exp", now + 90L);
-            }
-            case 402 -> {
-                if (killed != 0) {
-                    int stk = GunDataHelper.getLong(st, "d2_rmp_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_rmp_stk", 0);
-                    GunDataHelper.setInt(st, "d2_rmp_stk", Math.min(3, stk + 1));
-                    GunDataHelper.setLong(st, "d2_rmp_exp", now + 90L);
-                }
-            }
-            case 405 -> ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 2.4, w.baseDamage * 0.22f, w.element);
-            case 406 -> {
-                if (killed != 0) ServerBallisticsEngine.triggerAoE(level, player, victim.getX(), victim.getY(), victim.getZ(), 4.2, 9.0f, w.element);
-            }
-            case 407 -> {
-                if (killed != 0) {
-                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.SOLAR, hitPos, hitPos, 4.2f);
-                    for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(4.5),
-                            e -> e != player && e != victim && e.isAlive() && CombatRules.canDamage(player, e))) {
-                        near.igniteForSeconds(4);
-                        ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.SCORCH, 100);
-                        near.hurt(player.damageSources().playerAttack(player), 4.5f);
+                        GunDataHelper.setInt(st, "d2_jf_cnt", jf);
                     }
                 }
-            }
-            case 408 -> {
-                if (GunDataHelper.getLong(st, "d2_vs_rdy") > now) {
-                    GunDataHelper.setLong(st, "d2_vs_rdy", 0L);
-                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.JOLT, 120);
-                    chainArcJolt(level, player, victim, hitPos, 5.5f, 3);
-                }
-                if (killed != 0) GunDataHelper.setLong(st, "d2_vs_arm", now + 100L);
-            }
-            case 409 -> {
-                int jf = (GunDataHelper.getLong(st, "d2_jf_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_jf_cnt", 0)) + 1;
-                GunDataHelper.setLong(st, "d2_jf_exp", now + 70L);
-                if (jf >= 6) {
-                    GunDataHelper.setInt(st, "d2_jf_cnt", 0);
-                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.JOLT, 120);
-                    chainArcJolt(level, player, victim, hitPos, 5.0f, 2);
-                } else {
-                    GunDataHelper.setInt(st, "d2_jf_cnt", jf);
-                }
-            }
-            case 410 -> {
-                if (killed != 0) {
-                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.VOID, hitPos, hitPos, 4.4f);
-                    for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(4.5),
-                            e -> e != player && e != victim && e.isAlive() && CombatRules.canDamage(player, e))) {
-                        ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.VOLATILE, 120);
-                        near.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 70, 0), player);
-                        near.hurt(player.damageSources().playerAttack(player), 5.0f);
+                case 410 -> {
+                    if (killed != 0) {
+                        VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.VOID, hitPos, hitPos, 4.4f);
+                        for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(4.5),
+                                e -> e != player && e != victim && e.isAlive() && CombatRules.canDamage(player, e))) {
+                            ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.VOLATILE, 120);
+                            near.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 70, 0), player);
+                            near.hurt(player.damageSources().playerAttack(player), 5.0f);
+                        }
                     }
                 }
-            }
-            case 411 -> {
-                if (crit != 0 && killed != 0) {
-                    VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.STASIS, hitPos, hitPos, 3.4f);
-                    ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 3.8, 7.0f, 4);
-                    for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(3.8),
-                            e -> e != player && e.isAlive() && CombatRules.canDamage(player, e))) {
-                        near.setTicksFrozen(220);
-                        ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.SLOW_FREEZE, 120);
+                case 411 -> {
+                    if (crit != 0 && killed != 0) {
+                        VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.STASIS, hitPos, hitPos, 3.4f);
+                        ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 3.8, 7.0f, 4);
+                        for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(3.8),
+                                e -> e != player && e.isAlive() && CombatRules.canDamage(player, e))) {
+                            near.setTicksFrozen(220);
+                            ElementalPrimerEngine.applyStatus(player, near, ElementalPrimerEngine.StatusVerb.SLOW_FREEZE, 120);
+                        }
                     }
                 }
-            }
-            case 412 -> {
-                int hk = killed != 0 ? (GunDataHelper.getInt(st, "d2_htch_k", 0) + 1) : GunDataHelper.getInt(st, "d2_htch_k", 0);
-                if ((crit != 0 && killed != 0) || hk >= 3) {
-                    GunDataHelper.setInt(st, "d2_htch_k", 0);
-                    spawnSeekingSubmunition(level, player, hitPos, 5, 6.5f);
-                } else if (killed != 0) {
-                    GunDataHelper.setInt(st, "d2_htch_k", hk);
+                case 412 -> {
+                    int hk = killed != 0 ? (GunDataHelper.getInt(st, "d2_htch_k", 0) + 1) : GunDataHelper.getInt(st, "d2_htch_k", 0);
+                    if ((crit != 0 && killed != 0) || hk >= 3) {
+                        GunDataHelper.setInt(st, "d2_htch_k", 0);
+                        spawnSeekingSubmunition(level, player, hitPos, 5, 6.5f);
+                    } else if (killed != 0) {
+                        GunDataHelper.setInt(st, "d2_htch_k", hk);
+                    }
                 }
-            }
-            case 413 -> {
-                int kt = (GunDataHelper.getLong(st, "d2_kt_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_kt_cnt", 0)) + 1;
-                GunDataHelper.setLong(st, "d2_kt_exp", now + 65L);
-                if (kt >= 6) {
-                    GunDataHelper.setInt(st, "d2_kt_cnt", 0);
-                    VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.KINETIC, hitPos, hitPos, 4.2f);
-                    ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 4.2, 8.5f, 0);
-                } else {
-                    GunDataHelper.setInt(st, "d2_kt_cnt", kt);
+                case 413 -> {
+                    int kt = (GunDataHelper.getLong(st, "d2_kt_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_kt_cnt", 0)) + 1;
+                    GunDataHelper.setLong(st, "d2_kt_exp", now + 65L);
+                    if (kt >= 6) {
+                        GunDataHelper.setInt(st, "d2_kt_cnt", 0);
+                        VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.KINETIC, hitPos, hitPos, 4.2f);
+                        ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 4.2, 8.5f, 0);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_kt_cnt", kt);
+                    }
                 }
-            }
-            case 415 -> {
-                if (crit != 0 && killed != 0) GunDataHelper.setLong(st, "d2_desp_arm", now + 100L);
-            }
-            case 416 -> {
-                if (killed != 0) {
-                    int os = GunDataHelper.getLong(st, "d2_ons_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_ons_stk", 0);
-                    GunDataHelper.setInt(st, "d2_ons_stk", Math.min(3, os + 1));
-                    GunDataHelper.setLong(st, "d2_ons_exp", now + 100L);
+                case 415 -> {
+                    if (crit != 0 && killed != 0) GunDataHelper.setLong(st, "d2_desp_arm", now + 100L);
                 }
-            }
-            case 417 -> {
-                if (crit != 0 && killed != 0) {
-                    ServerBallisticsEngine.triggerAoE(level, player, victim.getX(), victim.getY(), victim.getZ(), 3.8, 8.5f, 1);
-                    GunDataHelper.setLong(st, "d2_outlaw", now + 100L);
+                case 416 -> {
+                    if (killed != 0) {
+                        int os = GunDataHelper.getLong(st, "d2_ons_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_ons_stk", 0);
+                        GunDataHelper.setInt(st, "d2_ons_stk", Math.min(3, os + 1));
+                        GunDataHelper.setLong(st, "d2_ons_exp", now + 100L);
+                    }
                 }
-            }
-            case 418 -> {
-                int prevEid = GunDataHelper.getInt(st, "d2_tl_eid", -1);
-                int stk = (prevEid == victim.getId() && GunDataHelper.getLong(st, "d2_tl_exp") > now)
-                        ? Math.min(8, GunDataHelper.getInt(st, "d2_tl_stk", 0) + 1) : 1;
-                GunDataHelper.setInt(st, "d2_tl_eid", victim.getId());
-                GunDataHelper.setInt(st, "d2_tl_stk", stk);
-                GunDataHelper.setLong(st, "d2_tl_exp", now + 45L);
-            }
-            case 419 -> {
-                if (killed != 0) {
-                    int tier = victim.getMaxHealth() >= 100f ? 3 : (victim.getMaxHealth() >= 40f ? 2 : 1);
-                    int curTier = GunDataHelper.getLong(st, "d2_sl_exp") > now ? GunDataHelper.getInt(st, "d2_sl_tier", 1) : 0;
-                    GunDataHelper.setInt(st, "d2_sl_tier", Math.max(curTier, tier));
-                    GunDataHelper.setLong(st, "d2_sl_exp", now + 140L);
+                case 417 -> {
+                    if (crit != 0 && killed != 0) {
+                        ServerBallisticsEngine.triggerAoE(level, player, victim.getX(), victim.getY(), victim.getZ(), 3.8, 8.5f, 1);
+                        GunDataHelper.setLong(st, "d2_outlaw", now + 100L);
+                    }
                 }
-            }
-            case 420 -> {
-                int wp = GunDataHelper.getInt(st, "d2_wp_cnt", 0) + 1;
-                if (killed != 0 || (w.usesSpecialAmmo && wp >= 3)) {
-                    GunDataHelper.setInt(st, "d2_wp_cnt", 0);
-                    spawnSeekingSubmunition(level, player, hitPos, 1, 4.5f);
-                    spawnSeekingSubmunition(level, player, hitPos.add(0.25, 0.15, -0.25), 1, 4.5f);
-                } else {
-                    GunDataHelper.setInt(st, "d2_wp_cnt", wp);
+                case 418 -> {
+                    int prevEid = GunDataHelper.getInt(st, "d2_tl_eid", -1);
+                    int stk = (prevEid == victim.getId() && GunDataHelper.getLong(st, "d2_tl_exp") > now)
+                            ? Math.min(8, GunDataHelper.getInt(st, "d2_tl_stk", 0) + 1) : 1;
+                    GunDataHelper.setInt(st, "d2_tl_eid", victim.getId());
+                    GunDataHelper.setInt(st, "d2_tl_stk", stk);
+                    GunDataHelper.setLong(st, "d2_tl_exp", now + 45L);
                 }
-            }
-            case 421 -> {
-                int ns = crit != 0 ? (GunDataHelper.getInt(st, "d2_ns_cnt", 0) + 1) : 0;
-                if ((crit != 0 && killed != 0) || ns >= 5) {
-                    GunDataHelper.setInt(st, "d2_ns_cnt", 0);
-                    VoidBoundCombatEngine.spawnSivaNaniteSwarm(level, player, victim, hitPos, 2);
-                } else {
-                    GunDataHelper.setInt(st, "d2_ns_cnt", ns);
+                case 419 -> {
+                    if (killed != 0) {
+                        int tier = victim.getMaxHealth() >= 100f ? 3 : (victim.getMaxHealth() >= 40f ? 2 : 1);
+                        int curTier = GunDataHelper.getLong(st, "d2_sl_exp") > now ? GunDataHelper.getInt(st, "d2_sl_tier", 1) : 0;
+                        GunDataHelper.setInt(st, "d2_sl_tier", Math.max(curTier, tier));
+                        GunDataHelper.setLong(st, "d2_sl_exp", now + 140L);
+                    }
                 }
-            }
-            case 422 -> {
-                int nf = GunDataHelper.getInt(st, "d2_nf_cnt", 0) + 1;
-                if (crit != 0 || nf >= 3) {
-                    GunDataHelper.setInt(st, "d2_nf_cnt", 0);
-                    victim.addEffect(new MobEffectInstance(MobEffects.POISON, 65, 1), player);
-                    ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.NECROTIC, 110);
-                } else {
-                    GunDataHelper.setInt(st, "d2_nf_cnt", nf);
+                case 420 -> {
+                    int wp = GunDataHelper.getInt(st, "d2_wp_cnt", 0) + 1;
+                    if (killed != 0 || (w.usesSpecialAmmo && wp >= 3)) {
+                        GunDataHelper.setInt(st, "d2_wp_cnt", 0);
+                        spawnSeekingSubmunition(level, player, hitPos, 1, 4.5f);
+                        spawnSeekingSubmunition(level, player, hitPos.add(0.25, 0.15, -0.25), 1, 4.5f);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_wp_cnt", wp);
+                    }
                 }
+                case 421 -> {
+                    int ns = crit != 0 ? (GunDataHelper.getInt(st, "d2_ns_cnt", 0) + 1) : 0;
+                    if ((crit != 0 && killed != 0) || ns >= 5) {
+                        GunDataHelper.setInt(st, "d2_ns_cnt", 0);
+                        VoidBoundCombatEngine.spawnSivaNaniteSwarm(level, player, victim, hitPos, 2);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_ns_cnt", ns);
+                    }
+                }
+                case 422 -> {
+                    int nf = GunDataHelper.getInt(st, "d2_nf_cnt", 0) + 1;
+                    if (crit != 0 || nf >= 3) {
+                        GunDataHelper.setInt(st, "d2_nf_cnt", 0);
+                        victim.addEffect(new MobEffectInstance(MobEffects.POISON, 65, 1), player);
+                        ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.NECROTIC, 110);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_nf_cnt", nf);
+                    }
+                }
+                default -> {}
             }
-            default -> {}
         }
     }
 

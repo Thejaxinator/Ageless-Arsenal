@@ -16,10 +16,7 @@ import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 /**
- * Minimalist combat alert overlay:
- * Weapon leveling, XP bars, perk columns, and wallet telemetry now live inside the
- * D1-styled Weapon Examination Screen ([I] / Inventory [EXAMINE] button) and Armory Foundry.
- * On-screen HUD remains clean except for an active Bore Jam prompt or active 2x Telemetry timer.
+ * Combat alert overlay for active Bore Jams and 2.0x Field Telemetry timer.
  */
 @OnlyIn(Dist.CLIENT)
 @EventBusSubscriber(modid = "destiny2mc", value = Dist.CLIENT)
@@ -40,7 +37,7 @@ public final class ProgressionHudOverlay {
 
         ItemStack held = player.getMainHandItem();
         if (GearProgressionEngine.isProgressableWeapon(held) && ProgressionComponents.isJammed(held)) {
-            String alert = "BORE JAMMED — DOUBLE-TAP [R] TO RACK";
+            String alert = "BORE JAMMED: DOUBLE-TAP [R] TO RACK";
             int w = font.width(alert) + 12;
             int x = (sw - w) / 2;
             int y = sh - 58;

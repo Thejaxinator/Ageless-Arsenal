@@ -19,9 +19,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
 /**
- * Shared @destiny1ui texture & studio geometry toolkit used across WeaponExamineScreen,
- * VanguardVendorPage, GunsmithScreen/Foundry, AbilityGlyph, and the Destiny EnergyBinderScreen.
- * Supports live switching between Official HD (64x64) and PixelForge 16x16 Pixel Art icons!
+ * Shared studio geometry, emblem, and tooltip primitives for WeaponExamineScreen,
+ * VanguardVendorPage, GunsmithScreen, AbilityGlyph, EnergyBinderScreen, and CreativePerkForgeScreen.
  */
 @OnlyIn(Dist.CLIENT)
 public final class DestinyUiTextures {
@@ -155,7 +154,7 @@ public final class DestinyUiTextures {
         drawTinted(g, rl, cx - size / 2, cy - size / 2, size, size, argb);
     }
 
-    /** Clickable D1 Icon-Art Style Pill ([ICONS: OFFICIAL HD] <-> [ICONS: PIXEL 16x]) for screen headers. */
+    /** Clickable Icon Resolution Pill ([ICONS: 64x HD] <-> [ICONS: 16x PIXEL]) for screen headers. */
     public static void drawIconStylePill(GuiGraphics g, Font font, int x, int y, int w, int h, boolean hovered) {
         HudConfig.ensureLoaded();
         boolean pixel = HudConfig.pixelArtIcons;
@@ -164,7 +163,7 @@ public final class DestinyUiTextures {
         g.fill(x, y, x + w, y + h, bg);
         g.fill(x, y, x + 2, y + h, accent);
         drawSharpOutline(g, x, y, w, h, hovered ? TEXT_BRIGHT : 0x55FFFFFF);
-        String lbl = pixel ? "ICONS: PIXEL 16x" : "ICONS: OFFICIAL HD";
+        String lbl = pixel ? "ICONS: 16x PIXEL" : "ICONS: 64x HD";
         g.pose().pushPose();
         g.pose().translate(x + (w - font.width(lbl) * 0.72f) / 2f, y + (h - 6) / 2f, 0);
         g.pose().scale(0.72f, 0.72f, 1.0f);

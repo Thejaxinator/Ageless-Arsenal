@@ -34,7 +34,7 @@ public final class CombatSupport {
   if(e instanceof LivingEntity knight){knight.getPersistentData().putBoolean(FactionSquads.SQUAD_MEMBER_TAG,true);knight.moveTo(ghost.getX(),ghost.getY()-.8,ghost.getZ());knight.setHealth(Math.min(38,knight.getMaxHealth()));l.addFreshEntity(knight);}
  }
  public static void onAtheonOracleCycle(ServerLevel l,LivingEntity atheon){
-  for(ServerPlayer p:l.players())if(p.distanceTo(atheon)<28){p.getPersistentData().putLong("d2_fate_until",l.getGameTime()+160);p.displayClientMessage(Component.literal("Guardians make their own fate — 8 seconds of Time's Vengeance"),true);}
+  for(ServerPlayer p:l.players())if(p.distanceTo(atheon)<28){p.getPersistentData().putLong("d2_fate_until",l.getGameTime()+160);p.displayClientMessage(Component.literal("Guardians make their own fate: 8 seconds of Time's Vengeance"),true);}
  }
  public static boolean hasTimesVengeance(Player p){return p.getPersistentData().getLong("d2_fate_until")>p.level().getGameTime();}
  public static void onPuzzleBlockShot(ServerLevel l,ServerPlayer p,int x,int y,int z){}

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "destiny2mc:block/creative_perk_forge_top",
+    "bottom": "destiny2mc:block/creative_perk_forge_bottom",
+    "side": "destiny2mc:block/creative_perk_forge_side"
+  }
+}

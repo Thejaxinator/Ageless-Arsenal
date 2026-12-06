@@ -1,12 +1,12 @@
 package com.jax.destiny2mc.weapon;
 
+import com.jax.destiny2mc.ModRegistries;
 import com.jax.destiny2mc.ageless.materials.AgelessPerkPools;
 import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
 import com.jax.destiny2mc.item.DestinyGunItem;
 import com.jax.destiny2mc.progression.ArsenalRarity;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
-import com.jax.destiny2mc.progression.PlayerWallet;
 import com.jax.destiny2mc.progression.ProgressionComponents;
 import com.jax.destiny2mc.progression.ProgressionPayloads;
 import com.jax.destiny2mc.progression.WeaponTierClassifier;
@@ -29,19 +29,47 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Six validated, persistent perk columns governed by authentic Destiny 1 Node-by-Node Leveling:
+ * Six validated, persistent perk columns governed by Node-by-Node Leveling:
  * - Lower tiers (Common / Uncommon / Rare) roll 1-2 distinct perks per column.
  * - Legendary, SIVA & Exotic tiers roll 2-4 distinct perks per column.
- * - Leveling unlocks nodes strictly row-by-row (0..depth-1) down Column 1, then Column 2, repeating
- *   across all 6 columns (plus the Exotic Signature node at the end on Exotics), so a gun has
- *   exactly as many levels as it has unlockable perks!
- * - Foundry Reroll resets ONE WHOLE VERTICAL COLUMN at a time (`rerollSingleColumn`).
+ * - Leveling unlocks nodes row-by-row (0..depth-1) down Column 1, then Column 2, repeating
+ *   across all 6 columns (plus the Exotic Signature node at the end on Exotics).
+ * - Foundry Reroll resets one vertical column at a time (`rerollSingleColumn`).
+ * - Architect's Perk Forge (`serverCreativeModifyPerk`) allows placing any of the 83 selectable
+ *   perks (`101..608`) into any column (`0..5`) and row (`0..3`) in Creative Mode, with live
+ *   cross-column combat evaluation across all active sockets.
  */
 public class WeaponPerkRegistry {
     public static final int SLOT_COUNT = 6;
     public static final int[] POOLS = LegacyWeaponPerks.POOLS;
     public static boolean jsonLoaded = true;
     private static final String[] TITLES = {"BARREL", "MAGAZINE", "TRAIT 1", "TRAIT 2", "MASTERWORK", "MOD"};
+
+    public static final int[] ALL_SELECTABLE_PERKS = buildAllSelectablePerks();
+
+    private static int[] buildAllSelectablePerks() {
+        List<Integer> ids = new ArrayList<>(84);
+        for (int p = 101; p <= 112; p++) ids.add(p);
+        for (int p = 201; p <= 214; p++) ids.add(p);
+        for (int p = 301; p <= 320; p++) ids.add(p);
+        for (int p = 401; p <= 422; p++) ids.add(p);
+        for (int p = 501; p <= 507; p++) ids.add(p);
+        for (int p = 601; p <= 608; p++) ids.add(p);
+        return ids.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    public static boolean isAnyKnownPerkId(int p) {
+        return (p >= 101 && p <= 112)
+                || (p >= 201 && p <= 214)
+                || (p >= 301 && p <= 320)
+                || (p >= 401 && p <= 422)
+                || (p >= 500 && p <= 507)
+                || (p >= 600 && p <= 608);
+    }
+
+    public static boolean isSelectablePerkId(int p) {
+        return isAnyKnownPerkId(p) && p != 500 && p != 600;
+    }
 
     public static void ensureJsonLoaded() {
         LegacyWeaponPerks.ensureJsonLoaded();
@@ -64,10 +92,6 @@ public class WeaponPerkRegistry {
         return false;
     }
 
-    /**
-     * Sequential 0-based D1 node index for `(slot, row)`:
-     * Steps row-by-row (`0 .. columnSize(slot)-1`) inside each column, then advances to the next column!
-     */
     public static int nodeSequentialIndex(ProgressionComponents.WeaponPerkRollData roll, int slot, int row) {
         int idx = 0;
         for (int c = 0; c < slot && c < SLOT_COUNT; c++) {
@@ -76,7 +100,6 @@ public class WeaponPerkRegistry {
         return idx + Math.clamp(row, 0, Math.max(0, roll.columnSize(slot) - 1));
     }
 
-    /** Total unlockable D1 nodes on this weapon (all rolled perk nodes across columns 0..5 + 1 Exotic Signature node if Exotic). */
     public static int getTotalUnlockableNodes(ItemStack st, WeaponSpec sp) {
         ProgressionComponents.WeaponPerkRollData roll = resolveRoll(st, sp);
         return getTotalUnlockableNodesWithRoll(st, roll);
@@ -90,7 +113,6 @@ public class WeaponPerkRegistry {
         return Math.max(1, base);
     }
 
-    /** Human-readable name of the 1-based node `nodeOneBased` (`1..totalNodes`) for D1 unlock toasts! */
     public static String describeNodeOneBased(ItemStack st, WeaponSpec sp, int nodeOneBased) {
         ProgressionComponents.WeaponPerkRollData roll = resolveRoll(st, sp);
         int targetIdx = Math.max(0, nodeOneBased - 1);
@@ -110,7 +132,6 @@ public class WeaponPerkRegistry {
         return "Mastery Node";
     }
 
-    /** True if specific `(slot, row)` perk circle has been unlocked by D1 node progression (or column is Pinned). */
     public static boolean isNodeUnlocked(ItemStack st, WeaponSpec sp, int slot, int row) {
         if (st == null || st.isEmpty()) return true;
         if (isSlotPinned(st, slot)) return true;
@@ -119,7 +140,6 @@ public class WeaponPerkRegistry {
         return unlockedNodes > nodeSequentialIndex(roll, slot, row);
     }
 
-    /** True if at least Row 0 of `slot` has been unlocked (or `slot` is Pinned). */
     public static boolean isSlotActiveAtCurrentRank(ItemStack st, int slot) {
         if (st == null || st.isEmpty()) return true;
         if (isSlotPinned(st, slot)) return true;
@@ -129,7 +149,6 @@ public class WeaponPerkRegistry {
         return unlockedNodes > nodeSequentialIndex(roll, slot, 0);
     }
 
-    /** Required 1-based node count (`1..totalNodes`) needed to unlock `(slot, row)`. */
     public static int requiredNodeNumber(ItemStack st, WeaponSpec sp, int slot, int row) {
         ProgressionComponents.WeaponPerkRollData roll = resolveRoll(st, sp);
         return nodeSequentialIndex(roll, slot, row) + 1;
@@ -139,21 +158,16 @@ public class WeaponPerkRegistry {
         return s + 1;
     }
 
-    /**
-     * Determines how many perk options roll in `slot` for a weapon's rarity:
-     * - Lower tiers (COMMON, UNCOMMON, RARE): 1-2 options per column.
-     * - Legendary & above (LEGENDARY, SIVA, EXOTIC): 2-4 options per column.
-     */
     public static int rollColumnDepth(ArsenalRarity rarity, boolean isSiva, int slot, RandomSource rng) {
         return switch (rarity) {
             case COMMON -> (slot == 0) ? (1 + rng.nextInt(2)) : (rng.nextFloat() < 0.35f ? 2 : 1);
             case UNCOMMON -> 1 + rng.nextInt(2);
             case RARE -> (slot < 3) ? (rng.nextFloat() < 0.72f ? 2 : 1) : (1 + rng.nextInt(2));
             case LEGENDARY -> {
-                if (isSiva && slot < 4) yield 3 + rng.nextInt(2); // 3-4 on SIVA traits/barrels!
-                yield slot < 4 ? (2 + rng.nextInt(3)) : (2 + rng.nextInt(2)); // 2-4 options!
+                if (isSiva && slot < 4) yield 3 + rng.nextInt(2);
+                yield slot < 4 ? (2 + rng.nextInt(3)) : (2 + rng.nextInt(2));
             }
-            case EXOTIC -> slot < 4 ? (2 + rng.nextInt(3)) : (2 + rng.nextInt(2)); // 2-4 options!
+            case EXOTIC -> slot < 4 ? (2 + rng.nextInt(3)) : (2 + rng.nextInt(2));
         };
     }
 
@@ -168,10 +182,6 @@ public class WeaponPerkRegistry {
         };
     }
 
-    /**
-     * Builds the curated expanded perk pool for a specific weapon & socket (10-12 distinct perks per column!),
-     * combining the weapon's 4 base signature perks with archetype-, element-, and Minor-Exotic-matched perks.
-     */
     public static List<Integer> expandedPoolForWeapon(int weaponIdx, int slot) {
         if (weaponIdx < 0 || weaponIdx >= WeaponSpec.ALL.length || slot < 0 || slot >= SLOT_COUNT) {
             return List.of();
@@ -331,7 +341,6 @@ public class WeaponPerkRegistry {
         }
     }
 
-    /** Ensures a DestinyGunItem has a persistent 6-column variable-depth perk matrix on the server. */
     public static void ensureDualRollInitialized(ItemStack st, WeaponSpec sp, RandomSource rng) {
         if (st == null || st.isEmpty() || sp == null) return;
         Optional<ProgressionComponents.WeaponPerkRollData> existing = ProgressionComponents.getWeaponPerkRoll(st);
@@ -353,7 +362,6 @@ public class WeaponPerkRegistry {
         st.applyComponents(copy.getComponentsPatch());
     }
 
-    /** Freshly rolls variable-depth (1-2 on lower tiers, 2-4 on Legendary+) columns on a newly minted weapon. */
     public static void initializeFreshDualRoll(ItemStack st, RandomSource rng) {
         if (st == null || !(st.getItem() instanceof DestinyGunItem gun)) return;
         WeaponSpec sp = gun.spec;
@@ -369,11 +377,6 @@ public class WeaponPerkRegistry {
         syncStoredPerksToRoll(st, sp, roll);
     }
 
-    /**
-     * Foundry Single-Column Reroll:
-     * Re-rolls ONE WHOLE VERTICAL COLUMN (`targetSocket` in `0..5`) with `1-2` options (lower tiers)
-     * or `2-4` options (Legendary/SIVA/Exotic), leaving the other 5 columns 100% untouched!
-     */
     public static void rerollSingleColumn(ItemStack copy, WeaponSpec sp, int targetSocket, RandomSource rng) {
         int sock = Math.clamp(targetSocket, 0, SLOT_COUNT - 1);
         ArsenalRarity rarity = WeaponTierClassifier.rarityOfWeapon(copy);
@@ -391,7 +394,6 @@ public class WeaponPerkRegistry {
         copy.set(ProgressionComponents.WEAPON_RANK.get(), nextUnlocked);
     }
 
-    /** Used during Max-Node Polarization to re-roll all unpinned columns while keeping pinned columns intact. */
     public static void rerollUnpinnedColumns(ItemStack copy, WeaponSpec sp, RandomSource rng, Set<Integer> pinnedSockets) {
         ArsenalRarity rarity = WeaponTierClassifier.rarityOfWeapon(copy);
         boolean siva = WeaponTierClassifier.isSivaWeapon(copy);
@@ -411,13 +413,26 @@ public class WeaponPerkRegistry {
         rerollUnpinnedColumns(copy, sp, rng, pinnedSockets);
     }
 
-    /** Passive inventory tick for carried/held perks (Reconstruction, Perpetual Motion, Scout's Compass). */
+    public static int[] getActiveUnlockedPerks(ItemStack st, WeaponSpec sp) {
+        int[] out = new int[SLOT_COUNT];
+        for (int s = 0; s < SLOT_COUNT; s++) {
+            out[s] = getActivePerk(st, sp, s);
+        }
+        return out;
+    }
+
+    public static boolean hasActivePerkAnywhere(ItemStack st, WeaponSpec sp, int perkId) {
+        for (int s = 0; s < SLOT_COUNT; s++) {
+            if (getActivePerk(st, sp, s) == perkId) return true;
+        }
+        return false;
+    }
+
     public static void onWeaponInventoryTick(ItemStack st, WeaponSpec sp, Level level, Entity holder, boolean selected) {
         if (level.isClientSide() || !(holder instanceof ServerPlayer player) || st.isEmpty()) return;
         long now = level.getGameTime();
-        int t1 = getActivePerk(st, sp, 2);
 
-        if (t1 == 308 && now % 40L == 0L) {
+        if (hasActivePerkAnywhere(st, sp, 308) && now % 40L == 0L) {
             int baseCap = getEffectiveMagSize(st, sp);
             int maxOver = Math.max(baseCap + 1, Math.round(baseCap * 1.5f));
             int curMag = CleanroomProfileResolver.isCleanroomGun(st)
@@ -430,7 +445,7 @@ public class WeaponPerkRegistry {
 
         if (!selected) return;
 
-        if (t1 == 307) {
+        if (hasActivePerkAnywhere(st, sp, 307)) {
             boolean moving = player.getDeltaMovement().horizontalDistanceSqr() > 0.0025 || player.isSprinting();
             if (moving && now % 20L == 0L) {
                 int run = Math.min(6, GunDataHelper.getInt(st, "d2_pm_sec", 0) + 1);
@@ -442,7 +457,7 @@ public class WeaponPerkRegistry {
             }
         }
 
-        if (t1 == 319 && now % 20L == 0L) {
+        if (hasActivePerkAnywhere(st, sp, 319) && now % 20L == 0L) {
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 35, 0, false, false, true));
         }
     }
@@ -458,22 +473,19 @@ public class WeaponPerkRegistry {
 
     public static float getRpmMultiplier(ItemStack st, WeaponSpec w, long now) {
         float m = 1.0f;
-        if (isSlotActiveAtCurrentRank(st, 1) && getActivePerk(st, w, 1) == 212) {
-            m *= 1.10f;
-        }
-        if (isSlotActiveAtCurrentRank(st, 3)) {
-            int t2 = getActivePerk(st, w, 3);
-            if (t2 == 415 && GunDataHelper.getLong(st, "d2_desp_rk") > now) {
+        for (int p : getActiveUnlockedPerks(st, w)) {
+            if (p == 212) {
+                m *= 1.10f;
+            } else if (p == 415 && GunDataHelper.getLong(st, "d2_desp_rk") > now) {
                 m *= 1.25f;
-            } else if (t2 == 416 && GunDataHelper.getLong(st, "d2_ons_exp") > now) {
+            } else if (p == 416 && GunDataHelper.getLong(st, "d2_ons_exp") > now) {
                 int stk = Math.clamp(GunDataHelper.getInt(st, "d2_ons_stk", 0), 0, 3);
                 if (stk == 1) m *= 1.12f;
                 else if (stk == 2) m *= 1.22f;
                 else if (stk >= 3) m *= 1.32f;
+            } else if (p == 506) {
+                m *= 1.08f;
             }
-        }
-        if (has(st, w, 506)) {
-            m *= 1.08f;
         }
         return m;
     }
@@ -483,12 +495,12 @@ public class WeaponPerkRegistry {
     }
 
     public static int getBonusPierce(ItemStack st, WeaponSpec w) {
-        if (!isSlotActiveAtCurrentRank(st, 1)) return 0;
-        int mag = getActivePerk(st, w, 1);
-        return (mag == 209 || mag == 211) ? 1 : 0;
+        for (int p : getActiveUnlockedPerks(st, w)) {
+            if (p == 209 || p == 211) return 1;
+        }
+        return 0;
     }
 
-    /** Resolves a deterministic 6-column variable-depth roll even on client preview stacks before first server tick. */
     public static ProgressionComponents.WeaponPerkRollData resolveRoll(ItemStack st, WeaponSpec sp) {
         if (st != null && !st.isEmpty()) {
             Optional<ProgressionComponents.WeaponPerkRollData> opt = ProgressionComponents.getWeaponPerkRoll(st);
@@ -534,7 +546,7 @@ public class WeaponPerkRegistry {
         if (st == null || sp == null || roll == null) return;
         for (int s = 0; s < SLOT_COUNT; s++) {
             int chosen = roll.activeChoice(s);
-            if (isValidPerkForWeapon(sp.index, s, chosen)) {
+            if (isAnyKnownPerkId(chosen)) {
                 GunDataHelper.setInt(st, getSlotKey(s), chosen);
             }
         }
@@ -543,7 +555,6 @@ public class WeaponPerkRegistry {
         GunDataHelper.setInt(st, "d2_mag", Math.max(0, Math.min(mag, cap)));
     }
 
-    /** Free, instant toggle between any unlocked row (`0..3`) inside a weapon's column! */
     public static void serverSelectPerkRow(ServerPlayer player, int inventorySlot, int socket, int row) {
         if (player == null || player.isSpectator() || socket < 0 || socket >= SLOT_COUNT) return;
         if (inventorySlot < 0 || inventorySlot >= player.getInventory().getContainerSize()) return;
@@ -559,7 +570,7 @@ public class WeaponPerkRegistry {
             int reqNode = requiredNodeNumber(stack, spec, socket, clampedRow);
             player.displayClientMessage(Component.literal(
                     "Level this weapon to Node " + reqNode + "/" + getTotalUnlockableNodes(stack, spec)
-                            + " to unlock " + getPerkName(current.perkAt(socket, clampedRow)) + "!")
+                            + " to unlock " + getPerkName(current.perkAt(socket, clampedRow)) + ".")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
@@ -580,17 +591,214 @@ public class WeaponPerkRegistry {
                 .withStyle(ChatFormatting.AQUA), true);
     }
 
+    public static void serverCreativeModifyPerk(ServerPlayer player, int inventorySlot, int packedTarget, int perkId) {
+        if (player == null || !player.isCreative()) {
+            if (player != null) {
+                player.displayClientMessage(Component.literal("Creative Mode is required to use Architect's Perk Forge.")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return;
+        }
+        if (inventorySlot < 0 || inventorySlot >= player.getInventory().getContainerSize()) return;
+        ItemStack stack = player.getInventory().getItem(inventorySlot);
+        if (stack.isEmpty() || !(stack.getItem() instanceof DestinyGunItem gun)) return;
+        WeaponSpec spec = gun.spec;
+
+        int socket = Math.clamp(packedTarget & 0xF, 0, SLOT_COUNT - 1);
+        int row = Math.clamp((packedTarget >>> 4) & 0xF, 0, 3);
+        int opMode = (packedTarget >>> 8) & 0xF;
+
+        ensureDualRollInitialized(stack, spec, player.getRandom());
+        ProgressionComponents.WeaponPerkRollData current = resolveRoll(stack, spec);
+        List<Integer> col = new ArrayList<>(current.column(socket));
+        int nextSelRow = current.selectedRow(socket);
+        String msg;
+
+        if (opMode == 1) {
+            if (col.size() >= 4) {
+                player.displayClientMessage(Component.literal(getSlotTitle(socket) + " already has 4 perk rows.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return;
+            }
+            int seed = isSelectablePerkId(perkId) ? perkId : pickFallbackPerkNotIn(col, socket);
+            col.add(seed);
+            nextSelRow = col.size() - 1;
+            msg = "Added Row " + col.size() + " [" + getPerkName(seed) + "] to " + getSlotTitle(socket) + ".";
+        } else if (opMode == 2) {
+            if (col.size() <= 1) {
+                player.displayClientMessage(Component.literal(getSlotTitle(socket) + " requires at least 1 perk row.")
+                        .withStyle(ChatFormatting.YELLOW), true);
+                return;
+            }
+            int removed = col.removeLast();
+            nextSelRow = Math.min(nextSelRow, col.size() - 1);
+            msg = "Removed Row " + (col.size() + 1) + " [" + getPerkName(removed) + "] from " + getSlotTitle(socket) + ".";
+        } else {
+            if (!isAnyKnownPerkId(perkId)) return;
+            while (col.size() <= row && col.size() < 4) {
+                col.add(perkId);
+            }
+            int targetRow = Math.clamp(row, 0, col.size() - 1);
+            col.set(targetRow, perkId);
+            nextSelRow = targetRow;
+            msg = "Installed [" + getPerkName(perkId) + "] in " + getSlotTitle(socket) + " (Row " + (targetRow + 1) + ").";
+        }
+
+        ProgressionComponents.WeaponPerkRollData updated = current.withColumn(socket, col, nextSelRow);
+        ItemStack copy = stack.copy();
+        copy.set(ProgressionComponents.WEAPON_PERK_ROLL.get(), updated);
+
+        int oldMax = getTotalUnlockableNodesWithRoll(stack, current);
+        int newMax = getTotalUnlockableNodesWithRoll(copy, updated);
+        int curNodes = ProgressionComponents.getWeaponRank(stack);
+        ArsenalRarity rarity = WeaponTierClassifier.rarityOfWeapon(copy);
+        if (curNodes >= oldMax) {
+            copy.set(ProgressionComponents.WEAPON_RANK.get(), newMax);
+            copy.set(ProgressionComponents.CURRENT_XP.get(), GearProgressionEngine.destinyCumulativeXpForNodes(rarity, newMax));
+        } else {
+            copy.set(ProgressionComponents.WEAPON_RANK.get(), Math.min(curNodes, newMax));
+        }
+
+        syncStoredPerksToRoll(copy, spec, updated);
+        player.getInventory().setItem(inventorySlot, copy);
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+        ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                "block.smithing_table.use", 0.7f, 1.35f);
+        player.displayClientMessage(Component.literal(msg).withStyle(ChatFormatting.GOLD), true);
+    }
+
+    public static void serverCreativeSandboxOp(ServerPlayer player, int inventorySlot, int mode, int weaponIndex) {
+        if (player == null || !player.isCreative()) {
+            if (player != null) {
+                player.displayClientMessage(Component.literal("Creative Mode is required to use Architect's Perk Forge.")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return;
+        }
+
+        if (mode == 2) {
+            if (weaponIndex < 0 || weaponIndex >= WeaponSpec.ALL.length) return;
+            ItemStack spawned = ModRegistries.createWeaponStackByIndex(weaponIndex);
+            initializeFreshDualRoll(spawned, player.getRandom());
+            ArsenalRarity rar = WeaponTierClassifier.rarityOfWeapon(spawned);
+            int maxN = getTotalUnlockableNodes(spawned, WeaponSpec.ALL[weaponIndex]);
+            spawned.set(ProgressionComponents.WEAPON_RANK.get(), maxN);
+            spawned.set(ProgressionComponents.CURRENT_XP.get(), GearProgressionEngine.destinyCumulativeXpForNodes(rar, maxN));
+            if (WeaponTierClassifier.EXOTIC_SPECS.containsKey(WeaponSpec.ALL[weaponIndex].id)) {
+                spawned.set(ProgressionComponents.EXOTIC_AWAKENED.get(), true);
+                spawned.set(ProgressionComponents.CATALYST_STATE.get(), new ProgressionComponents.CatalystData(true, true, 100));
+            }
+            int placedSlot = placeInInventoryReturningSlot(player, spawned);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+            ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                    "block.amethyst_block.chime", 0.9f, 1.4f);
+            player.displayClientMessage(Component.literal(
+                    "Acquired: " + spawned.getHoverName().getString()
+                            + (placedSlot >= 0 ? " (Slot " + (placedSlot + 1) + ")" : ""))
+                    .withStyle(ChatFormatting.AQUA), true);
+            return;
+        }
+
+        if (inventorySlot < 0 || inventorySlot >= player.getInventory().getContainerSize()) return;
+        ItemStack stack = player.getInventory().getItem(inventorySlot);
+        if (stack.isEmpty() || !(stack.getItem() instanceof DestinyGunItem gun)) return;
+        WeaponSpec spec = gun.spec;
+        ensureDualRollInitialized(stack, spec, player.getRandom());
+        ItemStack copy = stack.copy();
+        ArsenalRarity rarity = WeaponTierClassifier.rarityOfWeapon(copy);
+
+        if (mode == 0) {
+            copy.set(ProgressionComponents.WEAPON_RANK.get(), 0);
+            copy.set(ProgressionComponents.CURRENT_XP.get(), 0L);
+            copy.set(ProgressionComponents.PINNED_NODES.get(), List.of());
+            copy.set(ProgressionComponents.EXOTIC_AWAKENED.get(), false);
+            copy.set(ProgressionComponents.CATALYST_STATE.get(), ProgressionComponents.CatalystData.NONE);
+            syncStoredPerksToRoll(copy, spec, resolveRoll(copy, spec));
+            player.getInventory().setItem(inventorySlot, copy);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+            ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                    "block.grindstone.use", 0.75f, 1.2f);
+            player.displayClientMessage(Component.literal(
+                    "Reset " + copy.getHoverName().getString() + " to 0 XP (0/" + getTotalUnlockableNodes(copy, spec) + " Nodes).")
+                    .withStyle(ChatFormatting.YELLOW), true);
+        } else if (mode == 1) {
+            int maxNodes = getTotalUnlockableNodes(copy, spec);
+            copy.set(ProgressionComponents.WEAPON_RANK.get(), maxNodes);
+            copy.set(ProgressionComponents.CURRENT_XP.get(), GearProgressionEngine.destinyCumulativeXpForNodes(rarity, maxNodes));
+            copy.set(ProgressionComponents.DURABILITY_STATE.get(), 1.0f);
+            copy.set(ProgressionComponents.JAMMED_STATE.get(), false);
+            if (WeaponTierClassifier.EXOTIC_SPECS.containsKey(spec.id)) {
+                copy.set(ProgressionComponents.EXOTIC_AWAKENED.get(), true);
+                copy.set(ProgressionComponents.CATALYST_STATE.get(), new ProgressionComponents.CatalystData(true, true, 100));
+            }
+            syncStoredPerksToRoll(copy, spec, resolveRoll(copy, spec));
+            int cap = getEffectiveMagSize(copy, spec);
+            GunDataHelper.setInt(copy, "d2_mag", cap);
+            player.getInventory().setItem(inventorySlot, copy);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+            ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                    "ui.toast.challenge_complete", 0.85f, 1.35f);
+            player.displayClientMessage(Component.literal(
+                    "Unlocked All " + maxNodes + "/" + maxNodes + " Perk Nodes & Awakened " + copy.getHoverName().getString() + ".")
+                    .withStyle(ChatFormatting.GOLD), true);
+        } else if (mode == 3) {
+            initializeFreshDualRoll(copy, player.getRandom());
+            int maxNodes = getTotalUnlockableNodes(copy, spec);
+            copy.set(ProgressionComponents.WEAPON_RANK.get(), maxNodes);
+            copy.set(ProgressionComponents.CURRENT_XP.get(), GearProgressionEngine.destinyCumulativeXpForNodes(rarity, maxNodes));
+            player.getInventory().setItem(inventorySlot, copy);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+            ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
+                    "block.enchantment_table.use", 0.85f, 1.3f);
+            player.displayClientMessage(Component.literal(
+                    "Rerolled all 6 columns on " + copy.getHoverName().getString() + ".")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE), true);
+        }
+    }
+
+    private static int placeInInventoryReturningSlot(ServerPlayer player, ItemStack stack) {
+        int sel = player.getInventory().selected;
+        if (sel >= 0 && sel < 9 && player.getInventory().getItem(sel).isEmpty()) {
+            player.getInventory().setItem(sel, stack);
+            return sel;
+        }
+        for (int i = 0; i < player.getInventory().items.size(); i++) {
+            if (player.getInventory().items.get(i).isEmpty()) {
+                player.getInventory().setItem(i, stack);
+                return i;
+            }
+        }
+        player.drop(stack, false);
+        return -1;
+    }
+
+    private static int pickFallbackPerkNotIn(List<Integer> existing, int socket) {
+        int start = socket == 0 ? 101 : socket == 1 ? 201 : socket == 2 ? 301 : socket == 3 ? 401 : socket == 4 ? 501 : 601;
+        for (int p : ALL_SELECTABLE_PERKS) {
+            if (p >= start && !existing.contains(p)) return p;
+        }
+        for (int p : ALL_SELECTABLE_PERKS) {
+            if (!existing.contains(p)) return p;
+        }
+        return 101;
+    }
+
     public static int getStoredPerk(ItemStack st, WeaponSpec sp, int s) {
         if (st != null && !st.isEmpty() && s >= 0 && s < SLOT_COUNT) {
             Optional<ProgressionComponents.WeaponPerkRollData> opt = ProgressionComponents.getWeaponPerkRoll(st);
             if (opt.isPresent() && opt.get().columns().size() == SLOT_COUNT) {
                 int p = opt.get().activeChoice(s);
-                if (isValidPerkForWeapon(sp.index, s, p)) return p;
+                if (isAnyKnownPerkId(p)) return p;
             }
         }
         int def = getPoolOption(sp.index, s, 0);
         int v = st == null ? def : GunDataHelper.getInt(st, getSlotKey(s), def);
-        return isValidPerkForWeapon(sp.index, s, v) ? v : def;
+        return isAnyKnownPerkId(v) ? v : def;
     }
 
     public static int getActivePerk(ItemStack st, WeaponSpec sp, int s) {
@@ -602,13 +810,13 @@ public class WeaponPerkRegistry {
             int selRow = roll.selectedRow(s);
             int useRow = isNodeUnlocked(st, sp, s, selRow) ? selRow : 0;
             int p = roll.perkAt(s, useRow);
-            if (isValidPerkForWeapon(sp.index, s, p)) return p;
+            if (isAnyKnownPerkId(p)) return p;
         }
         return getStoredPerk(st, sp, s);
     }
 
     public static void setActivePerk(ItemStack st, WeaponSpec sp, int s, int p) {
-        if (st == null || !isValidPerkForWeapon(sp.index, s, p)) return;
+        if (st == null || !isAnyKnownPerkId(p)) return;
         GunDataHelper.setInt(st, getSlotKey(s), p);
         Optional<ProgressionComponents.WeaponPerkRollData> opt = ProgressionComponents.getWeaponPerkRoll(st);
         if (opt.isPresent() && opt.get().columns().size() == SLOT_COUNT && s >= 0 && s < SLOT_COUNT) {
@@ -635,7 +843,15 @@ public class WeaponPerkRegistry {
     }
 
     private static boolean has(ItemStack s, WeaponSpec w, int p) {
-        return getActivePerk(s, w, p < 600 ? 4 : 5) == p;
+        return hasActivePerkAnywhere(s, w, p);
+    }
+
+    private static boolean hasAnyActiveSlot(ItemStack s) {
+        if (s == null || s.isEmpty()) return true;
+        for (int i = 0; i < SLOT_COUNT; i++) {
+            if (isSlotActiveAtCurrentRank(s, i)) return true;
+        }
+        return false;
     }
 
     private static boolean hasGilded(ItemStack s, String statName) {
@@ -645,17 +861,17 @@ public class WeaponPerkRegistry {
     }
 
     public static int getEffectiveMagSize(ItemStack s, WeaponSpec w) {
-        int n = isSlotActiveAtCurrentRank(s, 1) ? LegacyWeaponPerks.getEffectiveMagSize(s, w) : w.magSize;
+        int n = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveMagSize(s, w) : w.magSize;
         return n + (has(s, w, 602) ? Math.max(1, (int) Math.ceil(n * .15)) : 0);
     }
 
     public static float getEffectiveRange(ItemStack s, WeaponSpec w, long t) {
-        float base = isSlotActiveAtCurrentRank(s, 0) ? LegacyWeaponPerks.getEffectiveRange(s, w, t) : w.range;
+        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveRange(s, w, t) : w.range;
         return base * (has(s, w, 501) ? 1.1f : 1.0f) * (hasGilded(s, "RANGE") ? 1.10f : 1.0f);
     }
 
     public static float getEffectiveSpread(ItemStack s, WeaponSpec w, int ads, long t) {
-        float base = isSlotActiveAtCurrentRank(s, 0) ? LegacyWeaponPerks.getEffectiveSpread(s, w, ads, t)
+        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveSpread(s, w, ads, t)
                 : (ads != 0 ? w.adsSpread : w.hipSpread);
         return base
                 * (has(s, w, 504) ? .88f : 1f)
@@ -666,18 +882,18 @@ public class WeaponPerkRegistry {
     }
 
     public static float getRecoilPitchMult(ItemStack s, WeaponSpec w) {
-        float base = isSlotActiveAtCurrentRank(s, 0) ? LegacyWeaponPerks.getRecoilPitchMult(s, w) : 1.0f;
+        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getRecoilPitchMult(s, w) : 1.0f;
         return base * (has(s, w, 502) ? .88f : 1f) * (hasGilded(s, "STABILITY") ? 0.88f : 1.0f);
     }
 
     public static float getRecoilYawMult(ItemStack s, WeaponSpec w) {
-        float base = isSlotActiveAtCurrentRank(s, 0) ? LegacyWeaponPerks.getRecoilYawMult(s, w) : 1.0f;
+        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getRecoilYawMult(s, w) : 1.0f;
         return base * (has(s, w, 502) ? .88f : 1f) * (has(s, w, 603) ? .8f : 1f)
                 * (hasGilded(s, "STABILITY") ? 0.88f : 1.0f);
     }
 
     public static int getEffectiveReloadTicks(ItemStack s, WeaponSpec w, long t) {
-        int base = isSlotActiveAtCurrentRank(s, 1) ? LegacyWeaponPerks.getEffectiveReloadTicks(s, w, t) : w.reloadTicks;
+        int base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveReloadTicks(s, w, t) : w.reloadTicks;
         return Math.max(1, Math.round(base
                 * (has(s, w, 503) ? .88f : 1f)
                 * (has(s, w, 505) ? .92f : 1f)
@@ -686,8 +902,7 @@ public class WeaponPerkRegistry {
     }
 
     public static float computeSwappableDamageMult(ItemStack s, WeaponSpec w, LivingEntity e, int crit, long t) {
-        boolean anyActive = isSlotActiveAtCurrentRank(s, 1) || isSlotActiveAtCurrentRank(s, 2) || isSlotActiveAtCurrentRank(s, 3);
-        float traitMult = anyActive ? LegacyWeaponPerks.computeSwappableDamageMult(s, w, e, crit, t) : 1.0f;
+        float traitMult = hasAnyActiveSlot(s) ? LegacyWeaponPerks.computeSwappableDamageMult(s, w, e, crit, t) : 1.0f;
         if (has(s, w, 507)) traitMult *= 1.05f;
         if (e != null) {
             float maxHp = e.getMaxHealth();
@@ -700,30 +915,30 @@ public class WeaponPerkRegistry {
     }
 
     public static void onSwappableReloadComplete(ServerPlayer shooter, ItemStack s, WeaponSpec w, long t) {
-        if (isSlotActiveAtCurrentRank(s, 2) || isSlotActiveAtCurrentRank(s, 3)) {
+        if (hasAnyActiveSlot(s)) {
             LegacyWeaponPerks.onSwappableReloadComplete(shooter, s, w, t);
         }
     }
 
     public static void onSwappableReloadComplete(ItemStack s, WeaponSpec w, long t) {
-        if (isSlotActiveAtCurrentRank(s, 2) || isSlotActiveAtCurrentRank(s, 3)) {
+        if (hasAnyActiveSlot(s)) {
             LegacyWeaponPerks.onSwappableReloadComplete(null, s, w, t);
         }
     }
 
     public static void onSwappableWallHit(ServerLevel l, ServerPlayer p, ItemStack s, WeaponSpec w, Vec3 v) {
-        if (isSlotActiveAtCurrentRank(s, 1)) LegacyWeaponPerks.onSwappableWallHit(l, p, s, w, v);
+        if (hasAnyActiveSlot(s)) LegacyWeaponPerks.onSwappableWallHit(l, p, s, w, v);
     }
 
     public static void onSwappablePostHit(ServerLevel l, ServerPlayer p, ItemStack s, WeaponSpec w, LivingEntity e, Vec3 v, int c, int k, long t) {
-        if (isSlotActiveAtCurrentRank(s, 1) || isSlotActiveAtCurrentRank(s, 2) || isSlotActiveAtCurrentRank(s, 3)) {
+        if (hasAnyActiveSlot(s)) {
             LegacyWeaponPerks.onSwappablePostHit(l, p, s, w, e, v, c, k, t);
         }
     }
 
     public static void appendPerkTooltips(ItemStack s, WeaponSpec w, List<Component> out) {
         if (ProgressionComponents.isItemLocked(s)) {
-            out.add(Component.literal("[LOCKED — Protected from Dismantle & Column Reroll]").withStyle(ChatFormatting.GOLD));
+            out.add(Component.literal("[LOCKED: Protected from Dismantle & Column Reroll]").withStyle(ChatFormatting.GOLD));
         }
         ProgressionComponents.WeaponPerkRollData roll = resolveRoll(s, w);
         for (int slot = 0; slot < 6; slot++) {

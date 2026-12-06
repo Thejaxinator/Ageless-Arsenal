@@ -37,24 +37,17 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
- * Enforces:
- * 1. Strict 1 Exotic Weapon (active hotbar + offhand) and 1 Exotic Armor (4 armor slots) Equip Cap.
- * 2. Volatile Exotic Engram 3 Survival Stabilization Rituals (Thermal Core 90s, Kinetic Lightning Rod, Deep Resonance 60s).
- * 3. 100% Knockout Duplicate-Protected Cryptarch Decoding + Floor Engram Decoding.
+ * Exotic Equip Cap, Volatile Exotic Engram Survival Rituals, and 100% Knockout Cryptarch Decoding.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class ExoticRitualAndLoadoutEngine {
     private static final EquipmentSlot[] ARMOR_SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
-    public static final int THERMAL_RITUAL_TICKS = 90 * 20; // 90 seconds = 1800 ticks
-    public static final int DEEP_RESONANCE_TICKS = 60 * 20; // 60 seconds = 1200 ticks
+    public static final int THERMAL_RITUAL_TICKS = 90 * 20;
+    public static final int DEEP_RESONANCE_TICKS = 60 * 20;
 
     private ExoticRitualAndLoadoutEngine() {}
-
-    // =========================================================================
-    // 1. STRICT EXOTIC EQUIP CAP (1 Exotic Weapon + 1 Exotic Armor)
-    // =========================================================================
 
     @SubscribeEvent
     public static void onEquipmentChange(LivingEquipmentChangeEvent event) {
@@ -63,7 +56,6 @@ public final class ExoticRitualAndLoadoutEngine {
         ItemStack newlyEquipped = event.getTo();
         if (newlyEquipped.isEmpty()) return;
 
-        // Armor Slot Check: at most ONE Exotic Armor piece across HEAD, CHEST, LEGS, FEET
         if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR && WeaponTierClassifier.isTrueExoticArmor(newlyEquipped)) {
             for (EquipmentSlot other : ARMOR_SLOTS) {
                 if (other == slot) continue;
@@ -77,16 +69,13 @@ public final class ExoticRitualAndLoadoutEngine {
                     ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                             "block.note_block.bass", 0.85f, 0.75f);
                     player.displayClientMessage(Component.literal(
-                            "Exotic Cap: Only 1 Exotic Armor piece may be equipped at a time!")
+                            "Exotic Cap: Only 1 Exotic Armor piece may be equipped at a time.")
                             .withStyle(ChatFormatting.RED), true);
                     return;
                 }
             }
-
-            // Lucky Pants R20 [Illegally Modded Holster] trigger when swapping to full Hand Cannon
         }
 
-        // Mainhand Swap Check for Lucky Pants R20
         if (slot == EquipmentSlot.MAINHAND && "hc".equals(WeaponTierClassifier.archetypeKey(newlyEquipped))
                 && com.jax.destiny2mc.armor.ArmorEffects.isWearingAwakenedExotic(player, ArmorPiece.LUCKY_PANTS)) {
             player.getPersistentData().putLong("aa_lucky_pants_until", player.level().getGameTime() + 100L);
@@ -98,13 +87,11 @@ public final class ExoticRitualAndLoadoutEngine {
     public static void onPlayerTickLoadoutAndRituals(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()) return;
 
-        // Check weapon loadout slots (hotbar 0..8 + offhand 40) every 5 ticks
         if (player.tickCount % 5 == 0) {
             enforceSingleExoticWeaponLoadout(player);
             enforceSingleExoticArmorLoadout(player);
         }
 
-        // Tick Volatile Exotic Engram Survival Rituals once per second (20 ticks)
         if (player.tickCount % 20 == 0) {
             tickEngramStabilizationRituals(player);
         }
@@ -133,7 +120,6 @@ public final class ExoticRitualAndLoadoutEngine {
         int selected = player.getInventory().selected;
         int primaryExoticSlot = -1;
 
-        // Prioritize the currently held hotbar slot if it holds an Exotic Weapon
         if (selected >= 0 && selected < 9 && WeaponTierClassifier.isTrueExoticWeapon(player.getInventory().getItem(selected))) {
             primaryExoticSlot = selected;
         }
@@ -169,10 +155,6 @@ public final class ExoticRitualAndLoadoutEngine {
         }
     }
 
-    // =========================================================================
-    // 2. VOLATILE EXOTIC ENGRAM SURVIVAL STABILIZATION RITUALS
-    // =========================================================================
-
     public static boolean isEngramStabilized(ItemStack stack) {
         if (stack == null || !(stack.getItem() instanceof ExoticEngramItem)) return false;
         var data = stack.get(ProgressionComponents.ENGRAM_RITUAL.get());
@@ -203,7 +185,6 @@ public final class ExoticRitualAndLoadoutEngine {
         var cur = volatileStack.getOrDefault(ProgressionComponents.ENGRAM_RITUAL.get(),
                 ProgressionComponents.EngramRitualData.VOLATILE);
 
-        // Ritual 3: Deep Resonance (Y < 0, within 16 blocks of Sculk Shrieker for 60s without Warden)
         if (ppos.getY() < 0) {
             boolean wardenNearby = !level.getEntitiesOfClass(Warden.class, player.getBoundingBox().inflate(32.0),
                     LivingEntity::isAlive).isEmpty();
@@ -211,7 +192,7 @@ public final class ExoticRitualAndLoadoutEngine {
                 updateEngramSlot(player, volatileSlot, volatileStack,
                         new ProgressionComponents.EngramRitualData(false, "deep_resonance", 0));
                 player.displayClientMessage(Component.literal(
-                        "WARDEN DETECTED — Deep Resonance Ritual destabilized & reset to 0%!")
+                        "WARDEN DETECTED: Deep Resonance Ritual destabilized and reset to 0%.")
                         .withStyle(ChatFormatting.DARK_RED), true);
                 return;
             }
@@ -224,14 +205,13 @@ public final class ExoticRitualAndLoadoutEngine {
                             new ProgressionComponents.EngramRitualData(false, "deep_resonance", nextTicks));
                     int pct = Math.round(100f * nextTicks / DEEP_RESONANCE_TICKS);
                     player.displayClientMessage(Component.literal(
-                            "Deep Resonance Ritual: " + pct + "% (Do not awaken a Warden!)")
+                            "Deep Resonance Ritual: " + pct + "% (Avoid awakening a Warden)")
                             .withStyle(ChatFormatting.DARK_AQUA), true);
                 }
                 return;
             }
         }
 
-        // Ritual 1: Thermal Core (within 8 blocks of Blaze Spawner or active Magma Chamber for 90s)
         if (isThermalChamber(level, ppos)) {
             int nextTicks = ("thermal_core".equals(cur.activeRitual()) ? cur.progressTicks() : 0) + 20;
             if (nextTicks >= THERMAL_RITUAL_TICKS) {
@@ -247,7 +227,6 @@ public final class ExoticRitualAndLoadoutEngine {
         }
     }
 
-    /** Ritual 2: Kinetic Lightning Charge — Right-click Volatile Exotic Engram on Copper Lightning Rod in thunderstorm! */
     @SubscribeEvent
     public static void onAnchorEngramToLightningRod(PlayerInteractEvent.RightClickBlock event) {
         ItemStack stack = event.getItemStack();
@@ -259,12 +238,11 @@ public final class ExoticRitualAndLoadoutEngine {
         if (!level.isClientSide() && event.getEntity() instanceof ServerPlayer sp && level instanceof ServerLevel sl) {
             if (!sl.isThundering() || !sl.canSeeSky(pos.above())) {
                 sp.displayClientMessage(Component.literal(
-                        "Kinetic Lightning Ritual requires an elevated sky-exposed Copper Lightning Rod during an active thunderstorm!")
+                        "Kinetic Lightning Ritual requires an elevated sky-exposed Copper Lightning Rod during an active thunderstorm.")
                         .withStyle(ChatFormatting.YELLOW), true);
             } else {
                 sp.getPersistentData().putLong("aa_lightning_rod_pos", pos.asLong());
                 sp.getPersistentData().putLong("aa_lightning_rod_until", sl.getGameTime() + 1200L);
-                // Channel atmospheric strike onto the anchored rod
                 LightningBolt bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(sl);
                 if (bolt != null) {
                     bolt.moveTo(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
@@ -338,13 +316,9 @@ public final class ExoticRitualAndLoadoutEngine {
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "ui.toast.challenge_complete", 1.0f, 1.3f);
         player.displayClientMessage(Component.literal(
-                ritualName + " Complete! Exotic Engram Stabilized — bring to Cryptarch Decoder or Energy Binder!")
+                ritualName + " Complete: Exotic Engram Stabilized. Bring to Cryptarch Decoder or Energy Binder.")
                 .withStyle(ChatFormatting.GOLD), true);
     }
-
-    // =========================================================================
-    // 3. 100% KNOCKOUT EXOTIC DECODING & FLOOR ENGRAM DECODING
-    // =========================================================================
 
     public static boolean isAnyEngram(ItemStack stack) {
         return stack != null && !stack.isEmpty()
@@ -369,7 +343,7 @@ public final class ExoticRitualAndLoadoutEngine {
         if (engramStack.getItem() instanceof ExoticEngramItem) {
             if (!isEngramStabilized(engramStack) && !player.isCreative()) {
                 player.displayClientMessage(Component.literal(
-                        "Volatile Exotic Engram! Stabilize via Thermal Core (90s Blaze/Magma), Kinetic Lightning Rod, or Deep Resonance (Y<0 Sculk) first!")
+                        "Volatile Exotic Engram: Stabilize via Thermal Core (90s Blaze/Magma), Kinetic Lightning Rod, or Deep Resonance (Y<0 Sculk) first.")
                         .withStyle(ChatFormatting.RED), true);
                 return false;
             }
@@ -386,7 +360,7 @@ public final class ExoticRitualAndLoadoutEngine {
             ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                     "ui.toast.challenge_complete", 1.0f, 1.25f);
             player.displayClientMessage(Component.literal(
-                    "Cryptarch Decoded [100% Knockout]: " + reward.getHoverName().getString() + "!")
+                    "Cryptarch Decoded [100% Knockout]: " + reward.getHoverName().getString() + ".")
                     .withStyle(ChatFormatting.GOLD), true);
             return true;
         }
@@ -415,7 +389,6 @@ public final class ExoticRitualAndLoadoutEngine {
         return false;
     }
 
-    /** Selects uniformly from ALL unowned Exotic Weapons (48) & Exotic Armors (12) first! */
     public static ItemStack rollKnockoutExotic(ServerPlayer player) {
         Set<String> owned = PlayerWallet.unlockedExotics(player);
         List<String> pool = new ArrayList<>();
@@ -442,7 +415,6 @@ public final class ExoticRitualAndLoadoutEngine {
             return st;
         }
 
-        // All catalog Exotics owned -> fall back to high-stat pre-ranked Exotic Armor roll!
         List<ArmorPiece> exoticArmors = new ArrayList<>();
         for (ArmorPiece p : ArmorPiece.values()) if (p.exotic) exoticArmors.add(p);
         ArmorPiece pick = exoticArmors.get(player.getRandom().nextInt(exoticArmors.size()));
@@ -474,7 +446,6 @@ public final class ExoticRitualAndLoadoutEngine {
         return st;
     }
 
-    /** Pinnacle Bosses drop Volatile Exotic Engrams (NEVER trash mobs!) + SIVA drops on Sepiks Prime. */
     @SubscribeEvent
     public static void onBossPinnacleDrops(LivingDropsEvent event) {
         LivingEntity victim = event.getEntity();
@@ -482,7 +453,6 @@ public final class ExoticRitualAndLoadoutEngine {
         if (!FactionEnemies.isBoss(victim)) return;
 
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(victim.getType()).getPath();
-        // Pinnacle Bosses have a 45% chance to drop a Volatile Exotic Engram + guaranteed Legendary Engram
         event.getDrops().add(new ItemEntity(sl, victim.getX(), victim.getY() + 0.3, victim.getZ(),
                 new ItemStack(ProgressionItems.item(ProgressionItems.LEGENDARY_ENGRAM), 1)));
         if (victim.getRandom().nextFloat() < 0.45f) {
@@ -490,7 +460,6 @@ public final class ExoticRitualAndLoadoutEngine {
                     createVolatileExoticEngram()));
         }
 
-        // Sepiks Prime & Fallen Bosses drop SIVA Particulate & Dormant SIVA Cluster
         if ("sepiks_prime".equals(entityId) || "devil_walker".equals(entityId) || "archon_priest".equals(entityId)) {
             event.getDrops().add(new ItemEntity(sl, victim.getX(), victim.getY() + 0.3, victim.getZ(),
                     new ItemStack(ProgressionItems.item(ProgressionItems.SIVA_PARTICULATE), 4 + victim.getRandom().nextInt(5))));

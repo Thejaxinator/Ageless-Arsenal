@@ -45,7 +45,6 @@ public final class GunsmithLayout {
 
         c.fill(0, 422, 800, 28, FOOTER);
 
-        // Left rail: Engram Synthesis & Focusing Programs + Starter Frames OR Carried Weapons
         c.fill(26, 82, 200, 326, PANE);
         c.fill(26, 82, 200, 1, HAIRLINE);
         c.fill(26, 108, 200, 1, HAIRLINE_SOFT);
@@ -65,7 +64,7 @@ public final class GunsmithLayout {
             if (sel) c.outline(29, y, 194, 21, WHITE);
             c.text(37, y + 7, r.title, sel ? WHITE : TEXT, .80f);
         }
-        if (s.rows.isEmpty()) c.wrap(37, 140, "Carry an Arsenal weapon to Reroll a Perk Column, Pin sockets, or Polarize.", 25, MUTED);
+        if (s.rows.isEmpty()) c.wrap(37, 140, "Carry an Arsenal weapon to reroll a perk column, pin sockets, or polarize.", 25, MUTED);
         c.text(36, 390, s.rows.size() + " entries  •  SCROLL", DIM, .75f);
 
         String subLow = s.subtitle != null ? s.subtitle.toLowerCase() : "";
@@ -150,19 +149,19 @@ public final class GunsmithLayout {
             c.wrap(248, 349, s.description, 72, TEXT);
             String colTarget = s.sockets.length == 6 ? titles[s.socket] : "COLUMN";
             c.text(248, 375, s.columnPinned
-                    ? ("★ Column [" + colTarget + "] is Pinned — Unpin [F] to Reroll, or switch columns with [R]!")
-                    : ("Column Reroll resets ONLY [" + colTarget + "] (1-2 lower / 2-4 Legendary+ perks); other 5 columns stay intact."),
+                    ? ("★ Column [" + colTarget + "] is Pinned: press [F] to unpin or [R] to switch columns.")
+                    : ("Target Column: [" + colTarget + "]. Rerolls this column while preserving the other five."),
                     s.columnPinned ? EXOTIC_GOLD : UPGRADE_GREEN, .70f);
 
             boolean hasGun = s.item >= 1000;
-            button(c, 246, 391, 96, "EXAMINE [I]", hasGun, PERK_BLUE);
+            button(c, 246, 391, 96, "EXAMINE", hasGun, PERK_BLUE);
             button(c, 348, 391, 130, "[R] NEXT COL: " + shortCol(s.socket), hasGun, UPGRADE_GREEN);
             button(c, 484, 391, 158, "REROLL " + colTarget, hasGun && !s.columnPinned, LEGENDARY_PURPLE);
             button(c, 648, 391, 124, s.columnPinned ? "UNPIN COL [F]" : "PIN COL [F]", hasGun, EXOTIC_GOLD);
         }
 
         if (!s.status.isEmpty()) c.text(476, 431, s.status, 0xff8fd0ff, .74f);
-        c.text(20, 431, "[I] Examine   [R] Next Column   [F] Pin Col   [P] Polarize   [K] Awaken   [L] Lock   [Shift+X] Dismantle", TEXT, .69f);
+        c.text(20, 431, "[Click] Inspect   [R] Next Column   [F] Pin Col   [P] Polarize   [K] Awaken   [L] Lock   [Shift+X] Dismantle", TEXT, .69f);
     }
 
     private static String shortCol(int sock) {

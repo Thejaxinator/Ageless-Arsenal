@@ -59,7 +59,7 @@ public final class VendorBountyContent {
                 new BlockItem(bountyBoardBlock, new Item.Properties().rarity(Rarity.RARE)) {
                     @Override
                     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-                        lines.add(Component.literal("Vanguard Bounty & Quartermaster Terminal — claim Bounties, earn Paracausal XP, and buy Foundry Parts.")
+                        lines.add(Component.literal("Vanguard Bounty & Quartermaster Terminal: claim Bounties, earn Paracausal XP, and requisition Foundry supplies.")
                                 .withStyle(ChatFormatting.AQUA));
                     }
                 }));

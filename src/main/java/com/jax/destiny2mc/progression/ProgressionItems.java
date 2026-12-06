@@ -26,6 +26,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -42,9 +43,9 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Registers all Ageless Arsenal 8.0 economy, maintenance, ammo, SIVA, engram,
- * Destiny melee weapons, Cryptarch Decoder workstation, and the interactive
- * animated Vanguard Progression Codex (`destiny2mc:arsenal_codex`).
+ * Registers Ageless Arsenal 8.0 economy, maintenance, munition, SIVA, engram,
+ * melee weapons, Cryptarch Decoder, Vanguard Progression Codex (`destiny2mc:arsenal_codex`),
+ * and Architect's Perk Forge (`destiny2mc:creative_perk_forge`).
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
 public final class ProgressionItems {
@@ -64,8 +65,10 @@ public final class ProgressionItems {
     public static final ResourceLocation SIVA_PARTICULATE = id("siva_particulate");
     public static final ResourceLocation DORMANT_SIVA_CLUSTER = id("dormant_siva_cluster");
     public static final ResourceLocation CRYPTARCH_DECODER = id("cryptarch_decoder");
+    public static final ResourceLocation CREATIVE_PERK_FORGE = id("creative_perk_forge");
 
     private static Block cryptarchDecoderBlock;
+    private static Block creativePerkForgeBlock;
     public static final Map<DestinyMeleeWeaponItem.Spec, DestinyMeleeWeaponItem> DESTINY_MELEES =
             new EnumMap<>(DestinyMeleeWeaponItem.Spec.class);
 
@@ -88,6 +91,12 @@ public final class ProgressionItems {
                     .noOcclusion()
                     .lightLevel(s -> 11));
             helper.register(CRYPTARCH_DECODER, cryptarchDecoderBlock);
+
+            creativePerkForgeBlock = new CreativePerkForgeBlock(BlockBehaviour.Properties.of()
+                    .strength(-1.0f, 3600000.0f)
+                    .sound(SoundType.LODESTONE)
+                    .lightLevel(s -> 13));
+            helper.register(CREATIVE_PERK_FORGE, creativePerkForgeBlock);
         });
 
         event.register(Registries.ITEM, helper -> {
@@ -113,6 +122,7 @@ public final class ProgressionItems {
             helper.register(DORMANT_SIVA_CLUSTER, new LabeledItem(Rarity.EPIC, ChatFormatting.RED,
                     "Compressed Golden Age replication node extracted from Splicer anomalies."));
             helper.register(CRYPTARCH_DECODER, new BlockItem(cryptarchDecoderBlock, new Item.Properties().rarity(Rarity.RARE)));
+            helper.register(CREATIVE_PERK_FORGE, new CreativePerkForgeBlockItem(creativePerkForgeBlock));
 
             for (DestinyMeleeWeaponItem.Spec spec : DestinyMeleeWeaponItem.Spec.values()) {
                 DestinyMeleeWeaponItem melee = new DestinyMeleeWeaponItem(spec);
@@ -126,6 +136,7 @@ public final class ProgressionItems {
     public static void addCreative(BuildCreativeModeTabContentsEvent event) {
         if (!event.getTabKey().equals(ModRegistries.ARSENAL_TAB.getKey())) return;
         event.accept(item(ARSENAL_CODEX));
+        event.accept(item(CREATIVE_PERK_FORGE));
         event.accept(item(PRIMARY_AMMO));
         event.accept(item(MAINTENANCE_KIT));
         event.accept(item(POLARIZATION_CORE));
@@ -146,7 +157,6 @@ public final class ProgressionItems {
         }
     }
 
-    /** Interactive Animated Progression & Mechanics Walkthrough Codex (`destiny2mc:arsenal_codex`). */
     public static final class ArsenalCodexItem extends Item {
         public ArsenalCodexItem() {
             super(new Properties().stacksTo(1).rarity(Rarity.EPIC));
@@ -162,10 +172,69 @@ public final class ProgressionItems {
 
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal("Right-Click: Open Interactive Animated Progression & Mechanics Walkthrough.")
+            lines.add(Component.literal("Right-Click: Open Vanguard Progression Codex.")
                     .withStyle(ChatFormatting.AQUA));
-            lines.add(Component.literal("Covers Engrams, D1 Node Leveling, Column Reroll, Subclasses, Bounties & Biomes.")
+            lines.add(Component.literal("Covers Engrams, Perk Node Leveling, Column Reroll, Subclasses, Bounties & Biomes.")
                     .withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    public static final class CreativePerkForgeBlockItem extends BlockItem {
+        public CreativePerkForgeBlockItem(Block block) {
+            super(block, new Item.Properties().rarity(Rarity.EPIC));
+        }
+
+        @Override
+        public InteractionResult place(BlockPlaceContext context) {
+            Player player = context.getPlayer();
+            if (player == null || !player.isCreative()) {
+                if (player != null && !context.getLevel().isClientSide()) {
+                    player.displayClientMessage(Component.literal(
+                            "Architect's Perk Forge can only be placed in Creative Mode.")
+                            .withStyle(ChatFormatting.RED), true);
+                }
+                return InteractionResult.FAIL;
+            }
+            return super.place(context);
+        }
+
+        @Override
+        public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
+            lines.add(Component.literal("Creative Mode Only").withStyle(ChatFormatting.LIGHT_PURPLE));
+            lines.add(Component.literal("Socket any of the 83 weapon perks across all 6 columns (1-4 rows).")
+                    .withStyle(ChatFormatting.GOLD));
+            lines.add(Component.literal("Includes Arsenal Weapon Acquisition, Full Unlock & Node XP Reset.")
+                    .withStyle(ChatFormatting.GRAY));
+        }
+    }
+
+    public static final class CreativePerkForgeBlock extends Block {
+        public static final MapCodec<CreativePerkForgeBlock> CODEC = simpleCodec(CreativePerkForgeBlock::new);
+
+        public CreativePerkForgeBlock(Properties properties) {
+            super(properties);
+        }
+
+        @Override
+        protected MapCodec<? extends Block> codec() {
+            return CODEC;
+        }
+
+        @Override
+        protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+                                                   Player player, BlockHitResult hit) {
+            if (player == null || !player.isCreative()) {
+                if (player != null && !level.isClientSide()) {
+                    player.displayClientMessage(Component.literal(
+                            "Architect's Perk Forge is restricted to Creative Mode.")
+                            .withStyle(ChatFormatting.RED), true);
+                }
+                return InteractionResult.FAIL;
+            }
+            if (level.isClientSide()) {
+                ClientScreenHelper.openCreativePerkForge();
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
         }
     }
 
@@ -357,7 +426,7 @@ public final class ProgressionItems {
 
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal("Primary / Kinetic Munition Pack — instantly tops up Primary magazines.").withStyle(ChatFormatting.WHITE));
+            lines.add(Component.literal("Primary / Kinetic Munition Pack: instantly tops up Primary magazines.").withStyle(ChatFormatting.WHITE));
         }
     }
 
@@ -371,7 +440,7 @@ public final class ProgressionItems {
 
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal("Encrypted " + tier.label + " Engram — decode at Cryptarch Decoder or Energy Binder.")
+            lines.add(Component.literal("Encrypted " + tier.label + " Engram: decode at Cryptarch Decoder or Energy Binder.")
                     .withStyle(tier.color));
         }
     }

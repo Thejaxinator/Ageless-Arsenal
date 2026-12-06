@@ -17,11 +17,12 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 /**
  * Request carries intent only. Block position is recorded during genuine server-side block use.
  * Loadout Preset swapping (LOAD_PRESET / CYCLE_PRESET) works anywhere on the fly while preserving cooldown clocks.
+ * TOGGLE_CREATIVE_FREE is strictly validated server-side via ServerPlayer#isCreative().
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
 public final class BinderNetwork {
     public static final int REFRESH = 0, PURCHASE = 1, EQUIP = 2, CAST = 3, CLOSE = 4,
-            UPGRADE = 5, SAVE_PRESET = 6, LOAD_PRESET = 7, CYCLE_PRESET = 8;
+            UPGRADE = 5, SAVE_PRESET = 6, LOAD_PRESET = 7, CYCLE_PRESET = 8, TOGGLE_CREATIVE_FREE = 9;
 
     record Request(int op, int slot, String id) implements CustomPacketPayload {
         static final Type<Request> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("destiny2mc", "binder_intent"));
@@ -69,6 +70,7 @@ public final class BinderNetwork {
                     b.writeVarInt(s.careerLevel());
                     b.writeVarInt(s.motes());
                     b.writeVarInt(s.levels());
+                    b.writeBoolean(s.creativeNoCost());
                     b.writeUtf(s.message(), 256);
                 },
                 b -> {
@@ -93,9 +95,11 @@ public final class BinderNetwork {
                     int careerLevel = Math.max(1, b.readVarInt());
                     int motes = b.readVarInt();
                     int levels = b.readVarInt();
+                    boolean creativeNoCost = b.readBoolean();
                     String msg = b.readUtf(256);
                     return new Reply(new BinderSnapshot(
-                            unlocked, active, passive, ready, ranks, activePreset, presets, careerLevel, motes, levels, msg), open);
+                            unlocked, active, passive, ready, ranks, activePreset, presets,
+                            careerLevel, motes, levels, creativeNoCost, msg), open);
                 });
 
         private static int boundedCount(RegistryFriendlyByteBuf b) {

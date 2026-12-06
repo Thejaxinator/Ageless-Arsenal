@@ -63,7 +63,6 @@ public final class CareerProgress {
         PacketDistributor.sendToPlayer(player, new CareerSync(points(player)));
     }
 
-    /** Grants Paracausal Career XP from Bounties, Bosses, or Combat, applying level-ups and Ability Tier unlocks. */
     public static void grantXp(ServerPlayer player, int reward) {
         if (player == null || reward <= 0) return;
         int oldPoints = points(player);
@@ -77,10 +76,10 @@ public final class CareerProgress {
             applyStats(player, nextLevel);
             player.heal(Math.max(0, player.getMaxHealth() - before));
             String tierUnlock = switch (nextLevel) {
-                case 8 -> " — Ability Tier II Unlocked!";
-                case 16 -> " — Ability Tier III Unlocked!";
-                case 26 -> " — Ability Tier IV Unlocked!";
-                case 36 -> " — Pinnacle Ability Tier V Unlocked!";
+                case 8 -> ": Ability Tier II Unlocked";
+                case 16 -> ": Ability Tier III Unlocked";
+                case 26 -> ": Ability Tier IV Unlocked";
+                case 36 -> ": Pinnacle Ability Tier V Unlocked";
                 default -> "";
             };
             player.displayClientMessage(Component.literal("Paracausal Level " + nextLevel + tierUnlock)

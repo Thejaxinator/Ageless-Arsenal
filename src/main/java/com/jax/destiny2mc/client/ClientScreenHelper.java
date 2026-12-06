@@ -2,6 +2,7 @@ package com.jax.destiny2mc.client;
 
 import com.jax.destiny2mc.client.frontier.FieldGuideScreen;
 import com.jax.destiny2mc.client.ui.ArsenalWalkthroughScreen;
+import com.jax.destiny2mc.client.ui.CreativePerkForgeScreen;
 import com.jax.destiny2mc.client.ui.GunsmithNavigation;
 import com.jax.destiny2mc.client.ui.GunsmithScreen;
 import com.jax.destiny2mc.client.ui.WeaponExamineScreen;
@@ -33,6 +34,13 @@ public class ClientScreenHelper {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft != null) {
             minecraft.setScreen(new ArsenalWalkthroughScreen(minecraft.screen));
+        }
+    }
+
+    public static void openCreativePerkForge() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft != null && minecraft.player != null && minecraft.player.isCreative()) {
+            minecraft.setScreen(new CreativePerkForgeScreen(minecraft.screen));
         }
     }
 

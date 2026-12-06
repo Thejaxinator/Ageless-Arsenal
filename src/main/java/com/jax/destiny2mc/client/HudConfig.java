@@ -11,10 +11,8 @@ public class HudConfig {
     public static boolean showPerks;
     public static boolean customCrosshair;
     public static boolean showDamageNums;
-    /** The inventory toggle and in-world visibility are independent per-client preferences. */
     public static boolean showAbilities = true;
-    public static boolean inventoryDrawerOpen = false;
-    /** Icon art toggle for Weapon Perks & Abilities: false = Official HD (64x64), true = PixelForge 16x16 Pixel Art. */
+    public static boolean inventoryDrawerOpen = true;
     public static boolean pixelArtIcons = false;
     public static boolean loaded = false;
 
@@ -26,6 +24,7 @@ public class HudConfig {
         showPerks = true;
         customCrosshair = true;
         showDamageNums = true;
+        inventoryDrawerOpen = true;
         pixelArtIcons = false;
     }
 
@@ -34,7 +33,7 @@ public class HudConfig {
     }
 
     public static String getIconArtStyleName() {
-        return pixelArtIcons ? "Pixel Art (16x)" : "Official HD";
+        return pixelArtIcons ? "Pixel (16x)" : "High-Detail (64x)";
     }
 
     public static void toggleIconArtStyle() {
@@ -68,7 +67,7 @@ public class HudConfig {
             case 2 -> "Simple Minimal";
             case 3 -> "Borderlands 2";
             case 4 -> "Borderlands 4";
-            default -> "Warframe Tenno";
+            default -> "Tenno Vitruvian";
         };
     }
 
@@ -120,7 +119,7 @@ public class HudConfig {
             recoilPreset = getPropInt(properties, "recoilPreset", 1, 3);
             showIcon = getPropInt(properties, "showIcon", 1, 1) != 0;
             showAbilities = getPropInt(properties, "showAbilities", 1, 1) != 0;
-            inventoryDrawerOpen = getPropInt(properties, "inventoryDrawerOpen", 0, 1) != 0;
+            inventoryDrawerOpen = getPropInt(properties, "inventoryDrawerOpen", 1, 1) != 0;
             showPerks = getPropInt(properties, "showPerks", 1, 1) != 0;
             customCrosshair = getPropInt(properties, "customCrosshair", 1, 1) != 0;
             showDamageNums = getPropInt(properties, "showDamageNums", 1, 1) != 0;

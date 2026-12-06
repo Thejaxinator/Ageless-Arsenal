@@ -35,9 +35,9 @@ import static com.jax.destiny2mc.client.ui.GunsmithNavigation.*;
 
 /**
  * Unified Armory Foundry & Vanguard Vendor Workstation Controller:
- * - Foundry -> Engram Crafting & Mod / Single-Column Reroll (resets ONE whole vertical column 0..5 at a time!).
+ * - Foundry -> Engram Crafting & Mod / Single-Column Reroll (resets one vertical column 0..5 at a time).
  * - Tenno -> Blueprints & 8-Slot Weapon Mods.
- * - Vendor -> D1 WeaponExamine-styled Vanguard Quartermaster & Bounty Board.
+ * - Vendor -> Vanguard Quartermaster & Bounty Board.
  */
 public class GunsmithScreen extends Screen {
     private int franchise = DESTINY;
@@ -311,19 +311,16 @@ public class GunsmithScreen extends Screen {
                 }
                 return true;
             }
-            // [EXAMINE [I]] (x=246..342)
             if (state.item() >= 1000 && a >= 246 && a < 342 && b >= 391 && b < 416) {
                 WeaponExamineScreen.openForPlayer(this, state.item() - 1000);
                 return true;
             }
-            // [[R] NEXT COL] (x=348..478)
             if (state.item() >= 1000 && a >= 348 && a < 478 && b >= 391 && b < 416) {
                 socket = Math.floorMod(socket + 1, 6);
                 chosen = -1;
                 status = "Targeted Column: " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
                 return true;
             }
-            // [REROLL <COL>] (x=484..642)
             if (state.item() >= 1000 && a >= 484 && a < 642 && b >= 391 && b < 416 && cooldown == 0) {
                 if (state.columnPinned()) {
                     status = "Unpin [" + WeaponPerkRegistry.getSlotTitle(socket) + "] with [F] before rerolling!";
@@ -418,10 +415,6 @@ public class GunsmithScreen extends Screen {
         ItemStack target = p.getInventory().getItem(invSlot);
         if (target.isEmpty()) return false;
 
-        if (key == GLFW.GLFW_KEY_I && GearProgressionEngine.isProgressableWeapon(target)) {
-            WeaponExamineScreen.openForPlayer(this, invSlot);
-            return true;
-        }
         if (key == GLFW.GLFW_KEY_F && franchise == DESTINY && activeTool() == SECOND_TOOL && invSlot >= 0) {
             sendPerkSwapPacket(invSlot, socket, chosen);
             status = "Toggled Pin on " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
