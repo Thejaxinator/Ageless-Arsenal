@@ -41,141 +41,9 @@ def build_all_armor():
     sys.path.insert(0, str(REPO / "tools"))
     shapes_mod = load_module("armor_shapes", REPO / "tools/armor_shapes.py")
     art_mod = load_module("armor_art", REPO / "tools/armor_art.py")
-
-    new_sets = {
-        "scavenger": ["scavengers_hood", "patched_field_vest", "drifters_cargo_pants", "worn_frontier_boots"],
-        "militia": ["militia_visor", "riveted_chestplate", "tactical_greaves", "ironshod_sabatons"],
-        "outrider": ["outrider_cowl", "transference_cuirass", "agile_tassets", "mag_lev_greaves"],
-        "knight_errant": ["knight_errant_helm", "vanguard_field_plate", "knight_errant_cuisses", "tread_of_the_pilgrim"],
-        "solaris": ["solaris_welder_rig", "coolant_jacket", "insulated_waders", "deck_boss_stompers"],
-        "iron_companion": ["iron_companion_helm", "iron_companion_plate", "iron_companion_greaves", "iron_companion_boots"],
-        "orokin_vanguard": ["orokin_ducat_crown", "gilded_aegis_cuirass", "filigree_leg_guards", "lua_striders"],
-        "cosmoclast": ["cosmoclast_helm", "spliced_cosmoclast_plate", "nanite_lattice_greaves", "plaguelands_striders"],
-        "resonant_witness": ["cowl_of_dissonance", "vestments_of_the_witness", "resonant_tassets", "harmonic_treads"],
-        "necrotic_grip_suit": ["necrotic_grip"],
-        "actium_war_rig_suit": ["actium_war_rig"],
-        "synthoceps_suit": ["synthoceps"],
-        "inmost_light_suit": ["heart_of_inmost_light"],
-        "lucky_pants_suit": ["lucky_pants"],
-        "nighthawk_suit": ["celestial_nighthawk"],
-        "nezarec_suit": ["nezarecs_sin"],
-        "lion_rampant_suit": ["lion_rampant"],
-        "gauss_redline_suit": ["gauss_redline_plating"],
-    }
-
-    new_palettes = {
-        "scavenger": dict(cloth="5a5248", metal="6c6a66", trim="a38552", plate="6d6354", mark="c9b898", dark="2a2724", iron="545350", lens="e6a145", signal="f5c16c", bone="b8ad96"),
-        "militia": dict(cloth="3b423c", metal="727875", trim="b09b68", plate="566357", mark="d8d5c8", dark="232724", iron="4e5452", lens="5dc2e8", signal="82dcf5", bone="c2b9a5"),
-        "outrider": dict(cloth="353945", metal="7b8494", trim="c9a66b", plate="4e5b73", mark="e3dfd5", dark="21242e", iron="575e6b", lens="66e3d4", signal="7ef5e8", bone="d4cfc5"),
-        "knight_errant": dict(cloth="2d384a", metal="88929e", trim="d98238", plate="3f5373", mark="ebeef2", dark="1e2430", iron="5b636e", lens="ff9642", signal="ffb566", bone="dce0e6"),
-        "solaris": dict(cloth="4a3b31", metal="786e65", trim="d99b38", plate="8f6239", mark="d6c4a8", dark="29231f", iron="57514c", lens="5CE1E6", signal="7cf2f7", bone="c9bda6"),
-        "iron_companion": dict(cloth="2e3830", metal="82857f", trim="c49a45", plate="48594a", mark="d9c79e", dark="1f2420", iron="525753", lens="ff8833", signal="ffb35c", bone="cfc5b0"),
-        "orokin_vanguard": dict(cloth="383540", metal="b5ad9e", trim="e0b858", plate="ebe6dc", mark="f7e29c", dark="24222b", iron="7a756c", lens="6ee6f7", signal="99f0ff", bone="f2ede4"),
-        "cosmoclast": dict(cloth="292426", metal="595255", trim="b83232", plate="3b3538", mark="e63939", dark="1a1618", iron="474144", lens="ff2a2a", signal="ff4d4d", bone="8c7d80"),
-        "resonant_witness": dict(cloth="292430", metal="6e6359", trim="d9a84e", plate="3d3647", mark="f5cc7a", dark="17141c", iron="4d4654", lens="ffbf47", signal="ffe082", bone="cfc2b2"),
-        "necrotic_grip_suit": dict(cloth="262e29", metal="4a544d", trim="6b8c6e", plate="364039", mark="79db8c", dark="191f1b", iron="3d453f", lens="57f287", signal="7aff9e", bone="9eab9f"),
-        "actium_war_rig_suit": dict(cloth="363d38", metal="6b736d", trim="c98a38", plate="4d5950", mark="e0d8c8", dark="222623", iron="505752", lens="ff9436", signal="ffb366", bone="bfb8a8"),
-        "synthoceps_suit": dict(cloth="332b36", metal="5e5463", trim="b57edc", plate="473d4d", mark="e3a8ff", dark="1f1a21", iron="4a424f", lens="ff7ae6", signal="ffa6f0", bone="c4b5cc"),
-        "inmost_light_suit": dict(cloth="2c333d", metal="808a99", trim="bfa675", plate="636e7d", mark="9eeeff", dark="1c2129", iron="535c69", lens="66e8ff", signal="99f2ff", bone="d1d8e0"),
-        "lucky_pants_suit": dict(cloth="453429", metal="7a6c5d", trim="c99e4c", plate="5c4433", mark="e0c796", dark="261e18", iron="544b42", lens="ffd166", signal="ffe08c", bone="cfc2ad"),
-        "nighthawk_suit": dict(cloth="332b28", metal="786c65", trim="d4a24c", plate="ebe3d5", mark="c94c38", dark="1f1a18", iron="524a46", lens="ff7b29", signal="ffb347", bone="f2ece1"),
-        "nezarec_suit": dict(cloth="2e2233", metal="69526e", trim="b88c58", plate="4f3557", mark="d48cff", dark="1a131d", iron="48384d", lens="c259ff", signal="df99ff", bone="b59eb8"),
-        "lion_rampant_suit": dict(cloth="333842", metal="7c8594", trim="d44638", plate="cdd4de", mark="f2efe9", dark="1f2229", iron="565d69", lens="ff6e42", signal="ff9e66", bone="e0e4eb"),
-        "gauss_redline_suit": dict(cloth="242d38", metal="8896a8", trim="c99e52", plate="b8c4d4", mark="47d1ff", dark="171d24", iron="556070", lens="38e8ff", signal="7cf2ff", bone="dde4ed"),
-    }
-
-    shapes_mod.sets.update(new_sets)
-    art_mod.colors.update(new_palettes)
-
-    def add_helmet_sculpt(pid: str, crest: bool, horns: bool, visor_mat="signal"):
-        shapes_mod.start(pid)
-        shapes_mod.shell("cloth")
-        shapes_mod.head("visor_housing", "dark", 0, -4.0, -3.9, 6, 3, 2)
-        shapes_mod.head("visor_slit", visor_mat, 0, -4.1, -4.65, 5, 1, 1, inf=-0.10)
-        shapes_mod.head("crown_plate", "plate", 0, -7.8, 0.0, 6, 1, 7)
-        shapes_mod.head("rear_guard", "metal", 0, -4.2, 3.8, 6, 5, 2)
-        for s in (-1, 1):
-            shapes_mod.head("cheek_plate", "plate", s * 3.3, -3.5, -0.5, 2, 5, 6, 0, 0, s * 7)
-            shapes_mod.head("brow_trim", "trim", s * 2.1, -5.8, -3.8, 3, 1, 2, 0, 0, -s * 12)
-            if horns:
-                shapes_mod.head("horn_base", "bone", s * 3.4, -7.2, -1.0, 2, 3, 2, 18, 0, s * 24)
-                shapes_mod.head("horn_tip", "trim", s * 4.4, -9.4, -0.4, 1, 3, 2, 22, 0, s * 30)
-        if crest:
-            shapes_mod.head("crest_spine", "trim", 0, -8.8, -0.2, 2, 2, 8)
-        shapes_mod.head("chin_vent", "iron", 0, -1.1, -3.8, 4, 2, 2)
-
-    def add_chest_sculpt(pid: str, ammo_rig: bool = False, glowing_core: bool = False, bio_veins: bool = False):
-        shapes_mod.start(pid)
-        shapes_mod.liner("cloth")
-        shapes_mod.body("chest_cuirass", "plate", 0, 4.2, -1.2, 8, 7, 4, inf=0.28)
-        shapes_mod.body("back_pack", "metal", 0, 4.4, 2.5, 6, 6, 2)
-        shapes_mod.body("sternum_core", "signal" if glowing_core else "trim", 0, 4.3, -3.5, 2, 3, 1, inf=-0.08)
-        shapes_mod.body("abdomen_guard", "iron", 0, 9.4, -2.0, 5, 2, 2)
-        for s in (-1, 1):
-            shapes_mod.body("collar_trim", "trim", s * 2.2, 1.5, -3.1, 3, 1, 2, 0, 0, -s * 20)
-            shapes_mod.arm(s, "pauldron_main", "plate", 1.5, -0.2, 0, 5, 4, 5, 0, 0, -s * 9)
-            shapes_mod.arm(s, "pauldron_trim", "trim", 1.9, 1.4, 0, 5, 1, 5, 0, 0, -s * 9)
-            shapes_mod.arm(s, "vambrace_shell", "metal", 1.1, 6.6, 0, 4, 4, 4, inf=0.35)
-            if ammo_rig:
-                shapes_mod.body("mag_bandolier", "trim", s * 2.2, 6.2, -3.7, 2, 3, 2, 0, 0, s * 10)
-            if bio_veins:
-                shapes_mod.arm(s, "biotic_vein", "signal", 2.8, 5.2, -0.4, 1, 6, 2, 0, 0, -s * 8, inf=-0.12)
-
-    def add_legs_sculpt(pid: str, holster: bool = False):
-        shapes_mod.start(pid)
-        shapes_mod.trousers()
-        shapes_mod.body("belt_buckle", "trim", 0, 11.2, -2.6, 3, 2, 1)
-        for s in (-1, 1):
-            shapes_mod.leg(s, "thigh_plate", "plate", 0.2, 2.8, -1.8, 4, 5, 2, -6, 0, -s * 6, inf=0.10)
-            shapes_mod.leg(s, "hip_tasset", "metal", 1.8, 2.6, 0.0, 1, 5, 4, 0, 0, -s * 10)
-        if holster:
-            shapes_mod.leg(-1, "holster_frame", "trim", 2.2, 3.4, -0.2, 2, 5, 3, 0, 0, -8)
-            shapes_mod.leg(-1, "holster_strap", "mark", 1.2, 3.2, -2.3, 3, 1, 1)
-
-    def add_boots_sculpt(pid: str, jump_jets: bool = False, turbines: bool = False):
-        shapes_mod.start(pid)
-        shapes_mod.boots()
-        for s in (-1, 1):
-            shapes_mod.leg(s, "knee_guard", "trim", 0, 5.6, -2.0, 4, 2, 2, -8, 0, 0)
-            shapes_mod.leg(s, "shin_plate", "plate", 0, 8.7, -1.9, 4, 5, 2, 4, 0, 0)
-            shapes_mod.leg(s, "armored_toe", "iron", 0, 11.4, -0.6, 4, 2, 5, inf=0.24)
-            if jump_jets:
-                shapes_mod.leg(s, "jump_thruster", "metal", 1.9, 8.2, 1.8, 2, 4, 2, 12, 0, -s * 10)
-                shapes_mod.leg(s, "jet_nozzle", "signal", 1.9, 10.3, 2.1, 1, 1, 1, inf=-0.08)
-            if turbines:
-                shapes_mod.leg(s, "redline_fin", "signal", 2.2, 7.4, 0.4, 1, 4, 3, -10, 0, -s * 14, inf=-0.10)
-
-    # Populate all 9 net-new 4-piece sets (36 pieces)
-    for fam in ["scavenger", "militia", "outrider", "knight_errant", "solaris",
-                "iron_companion", "orokin_vanguard", "cosmoclast", "resonant_witness"]:
-        h, c, l, b = new_sets[fam]
-        add_helmet_sculpt(h, crest=(fam in ("iron_companion", "orokin_vanguard")),
-                          horns=(fam == "cosmoclast"), visor_mat="signal")
-        add_chest_sculpt(c, ammo_rig=(fam in ("scavenger", "militia")),
-                         glowing_core=(fam in ("solaris", "orokin_vanguard", "cosmoclast", "resonant_witness")),
-                         bio_veins=(fam == "cosmoclast"))
-        add_legs_sculpt(l, holster=(fam in ("scavenger", "knight_errant")))
-        add_boots_sculpt(b, jump_jets=(fam == "outrider"), turbines=(fam == "cosmoclast"))
-
-    # Populate all 9 net-new Exotic Armor pieces
-    add_chest_sculpt("necrotic_grip", glowing_core=True, bio_veins=True)
-    add_chest_sculpt("actium_war_rig", ammo_rig=True, glowing_core=False)
-    add_chest_sculpt("synthoceps", glowing_core=True, bio_veins=True)
-    add_chest_sculpt("heart_of_inmost_light", glowing_core=True, bio_veins=False)
-    add_legs_sculpt("lucky_pants", holster=True)
-    add_helmet_sculpt("celestial_nighthawk", crest=True, horns=False, visor_mat="lens")
-    add_helmet_sculpt("nezarecs_sin", crest=False, horns=True, visor_mat="signal")
-    add_boots_sculpt("lion_rampant", jump_jets=True, turbines=False)
-    add_boots_sculpt("gauss_redline_plating", jump_jets=True, turbines=True)
-
-    # Patch armor_art.py in-memory so BOTH layer_1 and layer_2 are saved for every suit (needed for Lucky Pants leggings!)
-    art_src = (REPO / "tools/armor_art.py").read_text()
-    if "for layer in ([1,2] if len(items)>1 else [1]):" in art_src:
-        art_src = art_src.replace("for layer in ([1,2] if len(items)>1 else [1]):", "for layer in [1, 2]:")
-        (REPO / "tools/armor_art.py").write_text(art_src)
-        art_mod = load_module("armor_art", REPO / "tools/armor_art.py")
-        art_mod.colors.update(new_palettes)
-
+    a80 = load_module("armor80_unique", REPO / "tools/armor80_unique.py")
+    a80.populate_unique_80_armor(shapes_mod)
+    art_mod.colors.update(a80.NEW_PALETTES)
     art_mod.generate(REPO / "src/main")
 
 
@@ -649,33 +517,10 @@ def build_destiny_firearms():
 
     existing_row_ids = {r["id"]: r for r in rows}
 
-    # Map sculpt template builders from weapons70.py
-    template_fn = {
-        "rifle": w70.cabal_slug_rifle,
-        "cluster": w70.taken_shrapnel_launcher,
-        "revolver": w70.midnight_coup,
-        "fusion": w70.vex_slap_rifle,
-        "bullpup": w70.outbreak_perfected,
-        "trace": w70.graviton_lance,
-        "scout": w70.hung_jury_sr4,
-        "launcher": w70.hive_boomer,
-        "slab": w70.forerunner,
-        "rail": w70.arbalest,
-        "sniper": w70.wire_rifle,
-        "compact": w70.riskrunner,
-    }
-
+    w80 = load_module("weapons80_unique", REPO / "tools/weapons80_unique.py")
     for spec in NEW_DESTINY_WEAPONS:
         wid = spec["id"]
-        kind, length, pal, optic, action, reload_kind = spec["sculpt"]
-        row_tuple = (wid, kind, length, pal, optic, action, reload_kind)
-        # Register sculpt builder on w70 module namespace so Sculpt.carve() invokes it cleanly
-        setattr(w70, wid, template_fn[kind])
-        sculpt = w70.Sculpt(row_tuple)
-        sculpt.carve()
-        w70.verify_ray(sculpt)
-        w70.make_models(sculpt, ASSETS, REPO / "blockbench")
-        fit_row = w70.fit(sculpt)
+        fit_row = w80.export_weapon_80(w70, spec, ASSETS, REPO / "blockbench")
         if wid in existing_row_ids:
             idx_pos = next(i for i, r in enumerate(rows) if r["id"] == wid)
             rows[idx_pos] = fit_row
@@ -692,195 +537,21 @@ def build_destiny_firearms():
 # ==============================================================================
 def build_tenno_firearms():
     tr = load_module("tenno_receiver_art", REPO / "tools/tenno_receiver_art.py")
-    new_tenno = {
-        "mk1_paris": ("8c8578 5e5b54 242321 3d3b37 b59b68 d9d2c5 75e6ff 4f4b44", 12.8),
-        "mk1_kunai": ("787c85 52565e 212329 363942 9ea6b5 d4dbe6 85f2e0 424652", 12.6),
-        "mk1_strun": ("8a7e70 5e5852 262422 3d3935 b08c5acfc7ba ffa64d 4f4840".replace("5ac", "5a c"), 12.8),
-        "dera": ("8f9ba8 5c6875 212830 37424f 52b8e6 d4e3f0 66f0ff 42505e", 12.8),
-        "amprex": ("6e7d8c 4d5966 1f262e 333f4d 7d5cff cce0f5 70f5ff 3b4754", 12.8),
-        "nataruk": ("b89b78 6e4a44 261b1d 452d30 d9a84e f5dfb8 ff6647 593838", 12.8),
-        "phantasma_prime": ("d9d2c5 7a6e85 26212e 423952 d4af4c f7e39c 80f5e8 584d66", 12.8),
-        "epitaph_prime": ("cfc8bc 637082 222730 394252 d9b04c f7e29c 66e3ff 4a5566", 12.6),
-    }
-    tr.PALETTES.update({k: v[0] for k, v in new_tenno.items()})
-
-    for key, (_, axis) in new_tenno.items():
-        m = tr.Model(key)
-        m.axis = axis
-        if key in ("mk1_paris", "nataruk"):
-            #Sleek bow riser + upper/lower limbs + draw nock
-            m.box("riser_core", -2.5, 2.5, 6.2, 11.4, 1.2, "shell")
-            m.stroke("upper_limb", [(-1.0, 11.2), (-3.5, 14.2), (-6.2, 15.6)], 0.9, 0.8, "accent")
-            m.stroke("lower_limb", [(-1.0, 6.4), (-3.5, 3.4), (-6.2, 2.0)], 0.9, 0.8, "accent")
-            m.box("energy_string", -5.8, -5.2, 2.4, 15.2, 0.25, "lamp", part="action")
-            m.box("quiver_cell", -1.8, 1.2, 5.2, 6.4, 1.4, "metal", part="load")
-            m.sights(-2.0, 2.2, 10.6)
-        elif key in ("mk1_kunai", "epitaph_prime"):
-            m.box("wrist_chassis", -4.5, 4.8, 7.2, 10.2, 1.8, "shell")
-            m.box("blade_rail", -1.0, 7.5, 8.2, 9.8, 0.9, "edge", part="action")
-            m.box("holster_pack", -3.8, 1.0, 5.4, 7.2, 1.4, "metal", part="load")
-            m.muzzle(7.6, 9.0, 1.1, "lamp")
-            m.sights(-3.2, 5.5, 10.0)
-        else:
-            m.box("receiver_hull", -7.5, 6.5, 7.4, 10.8, 2.1, "shell", sides="etched")
-            m.box("barrel_shroud", 5.5, 13.5, 8.2, 10.4, 1.5, "metal")
-            m.box("grip_frame", -5.2, -2.4, 4.2, 7.6, 1.4, "dark", rotation=22.5)
-            m.box("stock_cheek", -12.0, -6.8, 7.0, 10.2, 1.8, "shade")
-            m.box("bolt_slide", -2.5, 3.5, 9.4, 10.9, 2.25, "accent", part="action")
-            m.box("mag_core", -0.5, 3.2, 4.5, 7.6, 1.65, "inset", part="load")
-            m.muzzle(13.6, 9.3, 1.45, "lamp" if key in ("amprex", "phantasma_prime", "dera") else "metal")
-            m.sights(-5.5, 11.2, 10.6)
-        m.export(REPO)
-    print(f"[Warframe Firearms] Generated {len(new_tenno)} Tenno firearm 3D model rigs & atlases.")
+    t80 = load_module("tenno80_unique", REPO / "tools/tenno80_unique.py")
+    t80.build_tenno_firearms_80(tr, REPO)
+    print("[Warframe Firearms] Generated 8 unique Tenno firearm 3D model rigs & atlases.")
 
 
-# ==============================================================================
-# 4. WARFRAME & DESTINY MELEE BLADE MESHES (9 Total: 5 Tenno + 4 Destiny)
-# ==============================================================================
 def build_melee_blades():
     blades = load_module("build_tenno_blades", REPO / "tools/build_tenno_blades.py")
-    extra_palettes = {
-        "skana": ["222730", "454d59", "b8c2cf", "eef4fc", "7a8c9e", "66e3ff", "333840", "9aa6b5"],
-        "mk1_bo": ["26221e", "594a3b", "9e876b", "dfd2be", "b89456", "75e6ff", "3d342b", "b5a48b"],
-        "stropha": ["1f2630", "3d4d5e", "9eb0c2", "e3f0fc", "c9a24d", "5ce6ff", "2c3642", "8599ad"],
-        "plague_kripath": ["1f1a1d", "42292e", "8c383e", "ff5959", "b83232", "7aff8c", "2e2226", "a65258"],
-        "xoris": ["1f2430", "3b4659", "a8b8cc", "f0f6ff", "d4a64c", "8c66ff", "2c3342", "8c9cb0"],
-        "etheric_arc_spear": ["1f2833", "3d5266", "8ca6bf", "d9f2ff", "b88c4c", "5ce6ff", "2b3642", "7892ab"],
-        "dreadfang": ["141821", "262e3d", "4f5f73", "d9fcff", "5c6e85", "b88cff", "1d222e", "73879c"],
-        "the_lament": ["241e1c", "4d3b33", "c9cdd4", "ffffff", "d96b27", "ff9d3b", "332824", "8c929c"],
-        "young_wolfs_howl": ["211a1b", "472c2e", "9e8c78", "ff5247", "c99a49", "ff3838", "2e2425", "b8a68e"],
-    }
-    blades.palettes.update(extra_palettes)
-
-    display_sword = {
-        "thirdperson_righthand": {"rotation": [0, -90, 55], "translation": [0, 4.0, 0.5], "scale": [0.85, 0.85, 0.85]},
-        "thirdperson_lefthand": {"rotation": [0, 90, -55], "translation": [0, 4.0, 0.5], "scale": [0.85, 0.85, 0.85]},
-        "firstperson_righthand": {"rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
-        "firstperson_lefthand": {"rotation": [0, 90, -25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68]},
-        "gui": {"rotation": [0, 0, -45], "translation": [0, -1.2, 0], "scale": [0.62, 0.62, 0.62]},
-        "ground": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.5, 0.5, 0.5]},
-        "fixed": {"rotation": [0, 180, -45], "translation": [0, -1, 0], "scale": [0.7, 0.7, 0.7]},
-    }
-
-    for name in extra_palettes:
-        blades.atlas(name)
-        elems = []
-        if name in ("mk1_bo", "etheric_arc_spear", "plague_kripath"):
-            blades.shaft(elems, -6.5, 19.5, 1, 0.76)
-            blades.binding(elems, [-6.0, -2.0, 2.0, 6.0, 11.0, 16.0], 4, 1.04)
-            if name == "mk1_bo":
-                blades.box(elems, "top_cap", 8, 21.0, 1.25, 3.2, 1.25, 5)
-                blades.box(elems, "bottom_cap", 8, -7.8, 1.25, 2.8, 1.25, 5)
-            else:
-                blades.strip(elems, "spearhead", [(18.5, 7.1, 8.9), (21.5, 6.8, 9.2), (25.5, 7.6, 8.4), (27.8, 7.9, 8.1)], 2, 5, 0.72)
-        elif name == "xoris":
-            blades.shaft(elems, 3.0, 8.5, 6, 0.9)
-            for ang in (0, 45):
-                blades.box(elems, "glaive_ring", 8, 11.0, 8.2, 8.2, 0.65, 2, rot=ang)
-            blades.box(elems, "core_void_lens", 8, 11.0, 3.2, 3.2, 0.95, 5, rot=45)
-        else:
-            blades.shaft(elems, 0.5, 7.8, 6, 1.0)
-            blades.binding(elems, [1.2, 2.8, 4.4, 6.0, 7.2], 0, 1.18)
-            blades.box(elems, "crossguard", 8.0, 8.0, 3.4, 0.9, 1.35, 4)
-            blades.strip(elems, name, [(8.4, 7.0, 9.2), (13.0, 6.8, 9.4), (19.0, 7.1, 9.2), (24.5, 7.7, 8.5)], 2, 5 if "lament" in name or "howl" in name else 3, 0.78)
-            if name == "the_lament":
-                for y in (10.0, 12.5, 15.0, 17.5, 20.0, 22.5):
-                    blades.box(elems, "chainsaw_tooth", 6.55, y, 0.65, 0.85, 0.92, 5, rot=22.5)
-
-        model_json = {
-            "credit": "Ageless Arsenal 8.0",
-            "ambientocclusion": False,
-            "textures": {
-                "metal": f"destiny2mc:item/tenno_blades/{name}",
-                "particle": f"destiny2mc:item/tenno_blades/{name}",
-            },
-            "display": display_sword,
-            "elements": elems,
-        }
-        (ASSETS / f"models/item/{name}.json").write_text(json.dumps(model_json, indent=2) + "\n")
-    print(f"[Melee Blades] Generated {len(extra_palettes)} 3D melee blade models & textures.")
-
-
-# ==============================================================================
-# 5. PROGRESSION ITEMS, CRYPTARCH DECODER BLOCK & BINDER ABILITY SPRITES
-# ==============================================================================
-def draw_item_icon(name: str, shape: str, primary: str, secondary: str, glow: str):
-    im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
-    c1 = ImageColor.getrgb("#" + primary) + (255,)
-    c2 = ImageColor.getrgb("#" + secondary) + (255,)
-    cg = ImageColor.getrgb("#" + glow) + (255,)
-    dark = tuple(max(0, x - 45) for x in c1[:3]) + (255,)
-
-    if shape == "engram":
-        d.polygon([(8, 1), (14, 5), (14, 11), (8, 15), (2, 11), (2, 5)], fill=c1, outline=dark)
-        d.polygon([(8, 3), (12, 6), (12, 10), (8, 13), (4, 10), (4, 6)], fill=c2)
-        d.polygon([(8, 5), (10, 7), (8, 11), (6, 7)], fill=cg)
-    elif shape == "orb":
-        d.ellipse((2, 2, 13, 13), fill=c1, outline=dark)
-        d.ellipse((4, 4, 11, 11), fill=c2)
-        d.ellipse((6, 5, 9, 8), fill=cg)
-    elif shape == "ammo":
-        d.rounded_rectangle((2, 4, 13, 13), radius=2, fill=c1, outline=dark)
-        d.rectangle((3, 6, 12, 8), fill=cg)
-        d.rectangle((4, 10, 11, 11), fill=c2)
-    elif shape == "kit":
-        d.rounded_rectangle((1, 4, 14, 14), radius=2, fill=c1, outline=dark)
-        d.rectangle((5, 2, 10, 4), fill=c2)
-        d.rectangle((7, 6, 8, 12), fill=cg)
-        d.rectangle((5, 8, 10, 9), fill=cg)
-    elif shape == "siva":
-        d.polygon([(8, 1), (14, 8), (8, 15), (2, 8)], fill=dark, outline=c2)
-        d.polygon([(8, 3), (12, 8), (8, 13), (4, 8)], fill=c1)
-        d.rectangle((7, 7, 9, 9), fill=cg)
-    else:  # core / data chip
-        d.rounded_rectangle((2, 2, 13, 13), radius=2, fill=c1, outline=dark)
-        d.polygon([(8, 3), (12, 8), (8, 12), (4, 8)], fill=c2)
-        d.rectangle((7, 6, 9, 9), fill=cg)
-
-    out_png = ASSETS / f"textures/item/{name}.png"
-    out_png.parent.mkdir(parents=True, exist_ok=True)
-    im.save(out_png)
-    (ASSETS / f"models/item/{name}.json").write_text(json.dumps({
-        "parent": "minecraft:item/generated",
-        "textures": {"layer0": f"destiny2mc:item/{name}"}
-    }, indent=2) + "\n")
+    t80 = load_module("tenno80_unique", REPO / "tools/tenno80_unique.py")
+    t80.build_melee_blades_80(blades, ASSETS)
+    print("[Melee Blades] Generated 9 unique 3D melee blade models & calibrated transforms.")
 
 
 def build_progression_items_and_glyphs():
-    items_art = [
-        ("foundry_calibration_data", "core", "2b4c66", "4fa3d1", "99f2ff"),
-        ("telemetry_core", "core", "2e5266", "52b8d9", "a6f7ff"),
-        ("polarization_core", "core", "4a2e66", "a652e6", "f2b8ff"),
-        ("maintenance_kit", "kit", "4f5752", "8c968f", "7aff9e"),
-        ("void_trace", "orb", "3b1f54", "8c42d9", "e0a6ff"),
-        ("energy_orb", "orb", "24526e", "5cd6ff", "ffffff"),
-        ("primary_ammo", "ammo", "cfd4db", "8c96a3", "ffffff"),
-        ("faction_bio_gel", "orb", "244d36", "4cc97a", "a6ffbe"),
-        ("munition_core", "core", "593b24", "d97b38", "ffd175"),
-        ("uncommon_engram", "engram", "266e3a", "4ad96e", "a6ffbe"),
-        ("rare_engram", "engram", "24548c", "4ca6ff", "b8e6ff"),
-        ("legendary_engram", "engram", "59247a", "b34cff", "f0b8ff"),
-        ("siva_particulate", "siva", "6e1818", "d92b2b", "ff7575"),
-        ("dormant_siva_cluster", "siva", "8c1c1c", "ff3838", "ffb8b8"),
-    ]
-    for row in items_art:
-        draw_item_icon(*row)
-
-    # Cryptarch Decoder Block texture, block model, blockstate & item model
-    blk_tex = Image.new("RGBA", (16, 16), (26, 22, 36, 255))
-    bd = ImageDraw.Draw(blk_tex)
-    bd.rectangle((0, 0, 15, 15), outline=(92, 74, 128, 255))
-    bd.polygon([(8, 2), (13, 8), (8, 13), (3, 8)], fill=(148, 92, 214, 255), outline=(212, 175, 55, 255))
-    bd.rectangle((7, 7, 9, 9), fill=(255, 232, 138, 255))
-    (ASSETS / "textures/block").mkdir(parents=True, exist_ok=True)
-    blk_tex.save(ASSETS / "textures/block/cryptarch_decoder.png")
-
-    (ASSETS / "models/block").mkdir(parents=True, exist_ok=True)
-    (ASSETS / "models/block/cryptarch_decoder.json").write_text(json.dumps({
-        "parent": "minecraft:block/cube_all",
-        "textures": {"all": "destiny2mc:block/cryptarch_decoder"}
-    }, indent=2) + "\n")
+    custom_art = load_module("generate_80_custom_art", REPO / "tools/generate_80_custom_art.py")
+    custom_art.main()
     (ASSETS / "blockstates").mkdir(parents=True, exist_ok=True)
     (ASSETS / "blockstates/cryptarch_decoder.json").write_text(json.dumps({
         "variants": {"": {"model": "destiny2mc:block/cryptarch_decoder"}}
@@ -888,30 +559,6 @@ def build_progression_items_and_glyphs():
     (ASSETS / "models/item/cryptarch_decoder.json").write_text(json.dumps({
         "parent": "destiny2mc:block/cryptarch_decoder"
     }, indent=2) + "\n")
-
-    # 20 Net-New Energy Binder HUD Ability 16x16 Glyphs
-    glyph_dir = ASSETS / "textures/gui/sprites/binder/ability"
-    glyph_dir.mkdir(parents=True, exist_ok=True)
-    new_ability_ids = [
-        "thermite_grenade", "strand_grapple", "larva", "ensnare",
-        "thunderclap", "pocket_singularity", "arcane_needle", "slash_dash", "tempest_barrage", "viral_plume",
-        "roar", "gloom", "pillage",
-        "golden_gun", "nova_bomb_cataclysm", "thundercrash", "ward_of_dawn",
-        "well_of_radiance", "song_of_flame", "exalted_blade", "peacemaker", "molecular_prime"
-    ]
-    for idx, aid in enumerate(new_ability_ids):
-        out_p = glyph_dir / f"{aid}.png"
-        if not out_p.exists():
-            im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-            d = ImageDraw.Draw(im)
-            rng = random.Random(aid)
-            # Crisp 1-bit alpha white HUD glyph matching ability_glyphs.py convention
-            d.ellipse((2, 2, 13, 13), outline=(255, 255, 255, 255), width=1)
-            pts = [(8, 2), (12, 6 + (idx % 4)), (8, 13), (4, 9 - (idx % 4))]
-            d.polygon(pts, fill=(255, 255, 255, 255))
-            d.line((6, 8, 10, 8), fill=(0, 0, 0, 0), width=1)
-            im.save(out_p)
-    print("[Items & Glyphs] Generated 15 progression items/blocks & 22 Binder HUD ability sprites.")
 
 
 # ==============================================================================
@@ -954,11 +601,11 @@ def build_recipes_and_lang():
     armor_set_recipes = [
         (["scavengers_hood", "patched_field_vest", "drifters_cargo_pants", "worn_frontier_boots"], "minecraft:leather", "minecraft:copper_ingot"),
         (["militia_visor", "riveted_chestplate", "tactical_greaves", "ironshod_sabatons"], "minecraft:iron_ingot", "minecraft:copper_ingot"),
-        (["outrider_cowl", "transference_cuirass", "agile_tassets", "mag_lev_greaves"], "minecraft:iron_ingot", "minecraft:amethyst_shard"),
-        (["knight_errant_helm", "vanguard_field_plate", "knight_errant_cuisses", "tread_of_the_pilgrim"], "minecraft:iron_ingot", "destiny2mc:ether_induction_coil"),
-        (["solaris_welder_rig", "coolant_jacket", "insulated_waders", "deck_boss_stompers"], "minecraft:copper_ingot", "destiny2mc:fieldron_cell"),
-        (["iron_companion_helm", "iron_companion_plate", "iron_companion_greaves", "iron_companion_boots"], "minecraft:diamond", "destiny2mc:breech_seal"),
-        (["orokin_ducat_crown", "gilded_aegis_cuirass", "filigree_leg_guards", "lua_striders"], "minecraft:gold_ingot", "destiny2mc:fieldron_cell"),
+        (["outrider_cowl", "transference_cuirass", "agile_tassets", "mag_latch_spurs"], "minecraft:iron_ingot", "minecraft:amethyst_shard"),
+        (["knight_errant_helm", "vanguard_field_plate", "rangers_braced_legs", "pathfinder_boots"], "minecraft:iron_ingot", "destiny2mc:ether_induction_coil"),
+        (["solaris_rebreather", "coolant_exo_harness", "rig_jockey_trousers", "magnetic_workboots"], "minecraft:copper_ingot", "destiny2mc:fieldron_cell"),
+        (["iron_companion_helm", "iron_companion_vestments", "ironbreed_greaves", "wolfswood_boots"], "minecraft:diamond", "destiny2mc:breech_seal"),
+        (["dex_vanguard_neuroptics", "orokin_alloy_carapace", "gilded_cuisses", "prime_parkour_greaves"], "minecraft:gold_ingot", "destiny2mc:fieldron_cell"),
     ]
     patterns = [
         ["MMM", "M A"],

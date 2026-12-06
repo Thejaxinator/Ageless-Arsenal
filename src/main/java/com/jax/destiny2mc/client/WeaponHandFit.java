@@ -77,31 +77,31 @@ final class WeaponHandFit {
         new Mounts(new Point(0.00000f, -0.13750f, 0.14531f), new Point(0.00000f, -0.06938f, -0.18203f), new Point(0.00000f, -0.14000f, 0.64766f)), // bxr_55_battler
         new Mounts(new Point(0.00000f, -0.15625f, 0.29167f), new Point(0.00000f, -0.18750f, 0.25104f), new Point(0.00000f, 0.03313f, 0.08750f)), // the_first_curse
         new Mounts(new Point(0.00000f, -0.15625f, 0.29167f), new Point(0.00000f, -0.18750f, 0.25104f), new Point(0.00000f, 0.03313f, 0.08750f)), // first_and_last
-        new Mounts(new Point(0.00000f, -0.13750f, 0.36458f), new Point(0.00000f, -0.10938f, -0.37552f), new Point(0.00000f, -0.18875f, -0.01458f)), // khvostov_7g_02
-        new Mounts(new Point(0.00000f, -0.13750f, 0.31823f), new Point(0.00000f, -0.11063f, -0.25594f), new Point(0.07625f, -0.03438f, 0.10156f)), // ded_acumen
-        new Mounts(new Point(0.00000f, -0.13750f, 0.35156f), new Point(0.00000f, -0.10938f, -0.36211f), new Point(0.00000f, -0.18875f, -0.01406f)), // marshal_a0
-        new Mounts(new Point(0.00000f, -0.13750f, 0.32906f), new Point(0.00000f, -0.17250f, 0.28594f), new Point(0.00000f, 0.03375f, 0.18891f)), // six_dreg_pride
-        new Mounts(new Point(0.00000f, -0.13750f, 0.23763f), new Point(0.00000f, -0.10187f, -0.21484f), new Point(0.00000f, -0.12000f, 0.10091f)), // murmur
-        new Mounts(new Point(0.00000f, -0.13750f, 0.34734f), new Point(0.00000f, -0.17250f, 0.30182f), new Point(0.00000f, 0.03375f, 0.19940f)), // zaoulis_bane
-        new Mounts(new Point(0.00000f, -0.13750f, 0.12760f), new Point(0.00000f, -0.05000f, -0.30844f), new Point(0.00000f, -0.13187f, 0.45281f)), // strangers_rifle
-        new Mounts(new Point(0.00000f, -0.13750f, 0.46823f), new Point(0.00000f, -0.08063f, -0.17219f), new Point(0.00000f, -0.06875f, 0.63438f)), // chroniton_trace_carbine
-        new Mounts(new Point(0.00000f, -0.13750f, 0.41385f), new Point(0.00000f, -0.06750f, -0.28698f), new Point(0.00000f, -0.13375f, 0.05740f)), // skyburners_annex_scout
-        new Mounts(new Point(0.00000f, -0.13625f, 0.36133f), new Point(0.00000f, -0.09500f, -0.18555f), new Point(0.00000f, -0.12750f, 0.05208f)), // tusk_of_the_boar
-        new Mounts(new Point(0.00000f, -0.13750f, 0.31823f), new Point(0.00000f, -0.11063f, -0.25594f), new Point(0.07625f, -0.03438f, 0.10156f)), // stolen_will
-        new Mounts(new Point(0.00000f, -0.13750f, 0.42812f), new Point(0.00000f, -0.06750f, -0.29688f), new Point(0.00000f, -0.13375f, 0.05937f)), // doom_of_chelchis
-        new Mounts(new Point(0.00000f, -0.13750f, 0.20039f), new Point(0.00000f, -0.17188f, 0.17070f), new Point(0.00000f, -0.27625f, 0.23255f)), // indebted_kindness
-        new Mounts(new Point(0.00000f, -0.13750f, 0.48438f), new Point(0.00000f, -0.08063f, -0.17813f), new Point(0.00000f, -0.06875f, 0.65625f)), // hollow_denial
-        new Mounts(new Point(0.00000f, -0.13750f, 0.40932f), new Point(0.00000f, -0.10812f, -0.01284f), new Point(0.00000f, -0.14563f, 0.08911f)), // subjugators_shard
-        new Mounts(new Point(0.00000f, -0.13750f, 0.56510f), new Point(0.00000f, -0.08063f, -0.20781f), new Point(0.00000f, -0.06875f, 0.76562f)), // lubraes_ruin
-        new Mounts(new Point(0.00000f, -0.13750f, 0.44271f), new Point(0.00000f, -0.06250f, -0.24792f), new Point(0.00000f, -0.09000f, 0.02656f)), // critical_anomaly
-        new Mounts(new Point(0.00000f, -0.13750f, 0.37760f), new Point(0.00000f, -0.10938f, -0.38893f), new Point(0.00000f, -0.18875f, -0.01510f)), // genesis_chain
-        new Mounts(new Point(0.00000f, -0.13750f, 0.42812f), new Point(0.00000f, -0.06750f, -0.29688f), new Point(0.00000f, -0.13375f, 0.05937f)), // chaos_dogma
-        new Mounts(new Point(0.00000f, -0.13750f, 0.31823f), new Point(0.00000f, -0.11063f, -0.25594f), new Point(0.07625f, -0.03438f, 0.10156f)), // quantiplasm
-        new Mounts(new Point(0.00000f, -0.13750f, 0.45573f), new Point(0.00000f, -0.06250f, -0.25521f), new Point(0.00000f, -0.09000f, 0.02734f)), // ex_machina
-        new Mounts(new Point(0.00000f, -0.13750f, 0.13216f), new Point(0.00000f, -0.05000f, -0.31945f), new Point(0.00000f, -0.13187f, 0.46898f)), // steel_medulla
-        new Mounts(new Point(0.00000f, -0.13750f, 0.28646f), new Point(0.00000f, -0.06250f, -0.16042f), new Point(0.00000f, -0.09000f, 0.01719f)), // buried_bloodline
-        new Mounts(new Point(0.00000f, -0.13625f, 0.39023f), new Point(0.00000f, -0.09500f, -0.20039f), new Point(0.00000f, -0.12750f, 0.05625f)), // anarchy
-        new Mounts(new Point(0.00000f, -0.13750f, 0.50625f), new Point(0.00000f, -0.07312f, -0.23750f), new Point(0.00000f, -0.15750f, -0.07938f)), // osteo_striga
-        new Mounts(new Point(0.00000f, -0.13750f, 0.43755f), new Point(0.00000f, -0.10812f, -0.01372f), new Point(0.00000f, -0.14563f, 0.09526f)), // euphony
+        new Mounts(new Point(0.00000f, -0.14062f, 0.32812f), new Point(0.00000f, -0.07000f, -0.30625f), new Point(0.00000f, -0.15937f, -0.05104f)), // khvostov_7g_02
+        new Mounts(new Point(0.00000f, -0.06563f, 0.39271f), new Point(0.00000f, -0.05312f, -0.29792f), new Point(0.07625f, -0.03438f, 0.14896f)), // ded_acumen
+        new Mounts(new Point(0.00000f, -0.14062f, 0.27422f), new Point(0.00000f, -0.06688f, -0.35156f), new Point(0.00000f, -0.17813f, -0.02813f)), // marshal_a0
+        new Mounts(new Point(0.00000f, -0.15313f, 0.30469f), new Point(0.00000f, -0.07187f, 0.11719f), new Point(0.00000f, 0.03313f, 0.05625f)), // six_dreg_pride
+        new Mounts(new Point(0.00000f, -0.14062f, 0.31250f), new Point(0.00000f, -0.10125f, -0.24740f), new Point(0.00000f, -0.12812f, 0.05208f)), // murmur
+        new Mounts(new Point(0.00000f, -0.15937f, 0.32656f), new Point(0.00000f, -0.07500f, 0.10885f), new Point(0.00000f, 0.03438f, 0.06927f)), // zaoulis_bane
+        new Mounts(new Point(0.00000f, -0.14688f, 0.13125f), new Point(0.00000f, -0.06813f, -0.37917f), new Point(0.00000f, -0.15313f, 0.56875f)), // strangers_rifle
+        new Mounts(new Point(0.00000f, -0.14688f, 0.28698f), new Point(0.00000f, -0.10750f, -0.33229f), new Point(0.00000f, -0.13437f, 0.09062f)), // chroniton_trace_carbine
+        new Mounts(new Point(0.00000f, -0.14688f, 0.34740f), new Point(0.00000f, -0.08875f, -0.34740f), new Point(0.00000f, -0.16562f, 0.01510f)), // skyburners_annex_scout
+        new Mounts(new Point(0.00000f, -0.14688f, 0.29297f), new Point(0.00000f, -0.10125f, -0.33854f), new Point(0.00000f, -0.13437f, 0.01302f)), // tusk_of_the_boar
+        new Mounts(new Point(0.00000f, -0.14375f, 0.31146f), new Point(0.00000f, -0.11375f, -0.31146f), new Point(0.07625f, -0.03438f, 0.12187f)), // stolen_will
+        new Mounts(new Point(0.00000f, -0.14688f, 0.34375f), new Point(0.00000f, -0.07000f, -0.32812f), new Point(0.00000f, -0.15313f, 0.04688f)), // doom_of_chelchis
+        new Mounts(new Point(0.00000f, -0.16562f, 0.27708f), new Point(0.00000f, -0.07187f, -0.18802f), new Point(0.00000f, -0.14062f, 0.00990f)), // indebted_kindness
+        new Mounts(new Point(0.00000f, -0.14688f, 0.34375f), new Point(0.00000f, -0.08250f, -0.32812f), new Point(0.00000f, -0.14062f, 0.07812f)), // hollow_denial
+        new Mounts(new Point(-0.06875f, -0.05625f, 0.10000f), new Point(-0.08438f, 0.00000f, 0.05000f), new Point(-0.08875f, 0.00000f, 0.40625f)), // subjugators_shard
+        new Mounts(new Point(0.00000f, -0.00750f, 0.38281f), new Point(0.00000f, -0.00750f, -0.10938f), new Point(0.00000f, -0.02813f, -0.25521f)), // lubraes_ruin
+        new Mounts(new Point(0.00000f, -0.14688f, 0.42500f), new Point(0.00000f, -0.07000f, -0.33646f), new Point(0.00000f, -0.14688f, 0.05312f)), // critical_anomaly
+        new Mounts(new Point(0.00000f, -0.14688f, 0.31719f), new Point(0.00000f, -0.08875f, -0.33229f), new Point(0.00000f, -0.16562f, 0.00000f)), // genesis_chain
+        new Mounts(new Point(0.00000f, -0.14688f, 0.37500f), new Point(0.00000f, -0.07625f, -0.35938f), new Point(0.00000f, 0.03438f, 0.12500f)), // chaos_dogma
+        new Mounts(new Point(0.00000f, -0.14688f, 0.31146f), new Point(0.00000f, -0.10750f, -0.29792f), new Point(0.07625f, -0.03438f, 0.13542f)), // quantiplasm
+        new Mounts(new Point(0.00000f, -0.14688f, 0.43750f), new Point(0.00000f, -0.07000f, -0.29167f), new Point(0.00000f, -0.15313f, 0.01823f)), // ex_machina
+        new Mounts(new Point(0.00000f, -0.14688f, 0.12083f), new Point(0.00000f, -0.07625f, -0.39271f), new Point(0.00000f, -0.15937f, 0.58906f)), // steel_medulla
+        new Mounts(new Point(0.00000f, -0.15937f, 0.29531f), new Point(0.00000f, -0.04688f, -0.17500f), new Point(0.00000f, -0.11563f, 0.01094f)), // buried_bloodline
+        new Mounts(new Point(0.00000f, -0.15313f, 0.36562f), new Point(0.00000f, -0.08875f, -0.43594f), new Point(0.00000f, 0.02187f, 0.01406f)), // anarchy
+        new Mounts(new Point(0.00000f, -0.15313f, 0.27500f), new Point(0.00000f, -0.07625f, -0.27500f), new Point(0.00000f, -0.16562f, -0.03750f)), // osteo_striga
+        new Mounts(new Point(0.00000f, -0.14688f, 0.35521f), new Point(0.00000f, -0.08875f, -0.30677f), new Point(0.00000f, -0.14062f, 0.08073f)), // euphony
     };
 }

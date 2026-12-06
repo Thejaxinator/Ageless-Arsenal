@@ -29,7 +29,7 @@ public final class GunMechanism {
     private static double lastRotorTime;
     @SubscribeEvent public static void register(ModelEvent.RegisterAdditional event) {
         for(var spec:WeaponSpec.ALL) for(int n=0;n<PIECES.length;n++){
-            if(n==3 && !spec.id.equals("le_monarque"))continue;
+            if(n==3 && SightFit.ACTION[spec.index]!=Action.DRAW)continue;
             var id=ResourceLocation.fromNamespaceAndPath("destiny2mc","armory/"+spec.id+"/"+PIECES[n]);
             MODELS[spec.index][n]=ModelResourceLocation.standalone(id);
             event.register(MODELS[spec.index][n]);
