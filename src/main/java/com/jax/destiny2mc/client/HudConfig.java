@@ -3,6 +3,10 @@ package com.jax.destiny2mc.client;
 import java.util.Properties;
 import net.minecraft.client.Minecraft;
 
+/**
+ * Client HUD preferences supporting strictly the 2 canonical themes:
+ * 0 = Destiny 2, 1 = Minecraft.
+ */
 public class HudConfig {
     public static int hudStyle;
     public static int scalePreset;
@@ -12,7 +16,6 @@ public class HudConfig {
     public static boolean customCrosshair;
     public static boolean showDamageNums;
     public static boolean showAbilities = true;
-    public static boolean inventoryDrawerOpen = false;
     public static boolean pixelArtIcons = false;
     public static boolean loaded = false;
 
@@ -24,7 +27,7 @@ public class HudConfig {
         showPerks = true;
         customCrosshair = true;
         showDamageNums = true;
-        inventoryDrawerOpen = false;
+        showAbilities = true;
         pixelArtIcons = false;
     }
 
@@ -60,15 +63,12 @@ public class HudConfig {
         };
     }
 
+    public static int validStyle() {
+        return hudStyle == 1 ? 1 : 0;
+    }
+
     public static String getStyleName() {
-        return switch (hudStyle) {
-            case 0 -> "Destiny 2 FUI";
-            case 1 -> "Minecraft Compact";
-            case 2 -> "Simple Minimal";
-            case 3 -> "Borderlands 2";
-            case 4 -> "Borderlands 4";
-            default -> "Tenno Vitruvian";
-        };
+        return validStyle() == 1 ? "Minecraft" : "Destiny 2";
     }
 
     public static String getScaleName() {
@@ -114,12 +114,11 @@ public class HudConfig {
         Properties properties = new Properties();
         try (var stream = java.nio.file.Files.newInputStream(path)) {
             properties.load(stream);
-            hudStyle = getPropInt(properties, "hudStyle", 0, 5);
+            hudStyle = getPropInt(properties, "hudStyle", 0, 1);
             scalePreset = getPropInt(properties, "scalePreset", 1, 3);
             recoilPreset = getPropInt(properties, "recoilPreset", 1, 3);
             showIcon = getPropInt(properties, "showIcon", 1, 1) != 0;
             showAbilities = getPropInt(properties, "showAbilities", 1, 1) != 0;
-            inventoryDrawerOpen = getPropInt(properties, "inventoryDrawerOpen", 0, 1) != 0;
             showPerks = getPropInt(properties, "showPerks", 1, 1) != 0;
             customCrosshair = getPropInt(properties, "customCrosshair", 1, 1) != 0;
             showDamageNums = getPropInt(properties, "showDamageNums", 1, 1) != 0;
@@ -133,12 +132,11 @@ public class HudConfig {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.gameDirectory == null) return;
         Properties properties = new Properties();
-        properties.setProperty("hudStyle", Integer.toString(hudStyle));
+        properties.setProperty("hudStyle", Integer.toString(validStyle()));
         properties.setProperty("scalePreset", Integer.toString(scalePreset));
         properties.setProperty("recoilPreset", Integer.toString(recoilPreset));
         properties.setProperty("showIcon", showIcon ? "1" : "0");
         properties.setProperty("showAbilities", showAbilities ? "1" : "0");
-        properties.setProperty("inventoryDrawerOpen", inventoryDrawerOpen ? "1" : "0");
         properties.setProperty("showPerks", showPerks ? "1" : "0");
         properties.setProperty("customCrosshair", customCrosshair ? "1" : "0");
         properties.setProperty("showDamageNums", showDamageNums ? "1" : "0");

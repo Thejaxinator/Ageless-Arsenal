@@ -2,8 +2,6 @@ package com.jax.destiny2mc.client.gunfeel;
 
 import com.jax.destiny2mc.client.DarciOptic;
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
-import com.jax.destiny2mc.tenno.TennoGunSpec;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import net.minecraft.client.Minecraft;
@@ -13,7 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Destiny-authentic optical sniper scope renderer with per-exotic reticles, matte optical bezel,
+ * Destiny & Marathon optical sniper scope renderer with per-weapon reticles, matte optical bezel,
  * eye-relief vignette, chromatic lens rim, subtle sway parallax, and live weapon telemetry.
  */
 public final class SniperScopeOverlay {
@@ -26,16 +24,14 @@ public final class SniperScopeOverlay {
         if (stack.getItem() instanceof DestinyGunItem gun) {
             return isDestinySniper(gun.spec);
         }
-        if (stack.getItem() instanceof TennoGunItem tenno) {
-            return tenno.profile().family == TennoGunSpec.Family.PERIGALE;
-        }
         return false;
     }
 
     public static boolean isDestinySniper(WeaponSpec spec) {
         return switch (spec.id) {
             case "izanagis_burden", "cloudstrike", "whisper_of_the_worm",
-                 "darci", "ice_breaker", "praedyths_revenge", "wire_rifle" -> true;
+                 "darci", "ice_breaker", "praedyths_revenge", "wire_rifle",
+                 "critical_anomaly", "ex_machina", "longshot" -> true;
             default -> false;
         };
     }
@@ -52,16 +48,14 @@ public final class SniperScopeOverlay {
                 case "ice_breaker" -> 4.8f;
                 case "darci" -> 4.6f;
                 case "cloudstrike" -> 4.5f;
-                case "praedyths_revenge" -> 4.2f;
+                case "praedyths_revenge", "critical_anomaly", "ex_machina" -> 4.2f;
+                case "longshot" -> 4.0f;
                 case "wire_rifle" -> 3.6f;
                 default -> {
                     float fz = Mth.clamp(gun.spec.fovZoom, 0.25f, 0.95f);
                     yield 1.0f / fz;
                 }
             };
-        }
-        if (stack.getItem() instanceof TennoGunItem tenno) {
-            return tenno.profile().family == TennoGunSpec.Family.PERIGALE ? 4.4f : 1.32f;
         }
         return 1.0f;
     }
@@ -78,7 +72,7 @@ public final class SniperScopeOverlay {
         int cy = h / 2 + Math.round(WeaponSwayController.scopeSwayY() * 0.45f);
         int radius = Math.max(48, (int) (Math.min(w, h) * 0.44f));
 
-        String id = stack.getItem() instanceof DestinyGunItem g ? g.spec.id : "perigale";
+        String id = stack.getItem() instanceof DestinyGunItem g ? g.spec.id : "sniper";
         int accent = scopeAccentColor(id, stack);
         boolean onTarget = mc.crosshairPickEntity instanceof LivingEntity;
         int reticleColor = onTarget ? 0xFFE84A3C : accent;
@@ -190,6 +184,10 @@ public final class SniperScopeOverlay {
                 drawChevron(gui, cx, cy, 11, lineCol);
                 gui.fill(cx - 10, cy + 9, cx + 11, cy + 10, lineCol);
             }
+            case "longshot" -> {
+                drawBoxBrackets(gui, cx, cy, 14, 5, lineCol);
+                drawChevron(gui, cx, cy, 7, dimCol);
+            }
             default -> {
                 drawDiamondRing(gui, cx, cy, 12, lineCol);
                 drawBoxBrackets(gui, cx, cy, 20, 5, dimCol);
@@ -216,8 +214,9 @@ public final class SniperScopeOverlay {
             case "whisper_of_the_worm" -> 0xFFD9EEFF;
             case "cloudstrike", "wire_rifle" -> 0xFF72D6FF;
             case "darci" -> 0xFF91E5D2;
-            case "ice_breaker" -> 0xFFFF9A3C;
+            case "ice_breaker", "ex_machina" -> 0xFFFF9A3C;
             case "praedyths_revenge" -> 0xFFE0B46A;
+            case "longshot" -> 0xFF92E82C;
             default -> 0xFF8CE5FF;
         };
     }

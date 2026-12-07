@@ -11,7 +11,7 @@ import com.jax.destiny2mc.cleanroom.spec.ShotPattern;
 import com.jax.destiny2mc.cleanroom.spec.SpreadStance;
 import com.jax.destiny2mc.cleanroom.state.ShooterRuntimeState;
 import com.jax.destiny2mc.frontier.CombatRules;
-import com.jax.destiny2mc.tenno.TennoGunRegistration;
+import net.minecraft.resources.ResourceLocation;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -40,8 +40,8 @@ import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class CleanroomBallistics {
-    private static final ResourceKey<DamageType> TENNO_ROUND =
-            ResourceKey.create(Registries.DAMAGE_TYPE, TennoGunRegistration.id("tenno_round"));
+    private static final ResourceKey<DamageType> KINETIC_ROUND =
+            ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("destiny2mc", "kinetic_round"));
 
     private CleanroomBallistics() {}
 
@@ -77,7 +77,7 @@ public final class CleanroomBallistics {
         RandomSource rng = shooter.getRandom();
         float aim = state.aimProgress;
         SpreadStance stance = SpreadStance.resolve(shooter, aim);
-        float baseSpreadDeg = profile.spreadFor(stance, aim) * (stance == SpreadStance.AIM ? 1.0f : com.jax.destiny2mc.progression.FoulingAndAcoustics.hipSpreadMultiplier(stack));
+        float baseSpreadDeg = profile.spreadFor(stance, aim);
         float bloomDeg = stepDynamicBloomDeg(state, profile, aim, System.nanoTime() / 1_000_000L);
         float totalSpreadDeg = Math.max(0.0f, baseSpreadDeg + bloomDeg);
 
@@ -178,11 +178,10 @@ public final class CleanroomBallistics {
         Vec3 beamStop = wallHit.getType() != HitResult.Type.MISS ? wallHit.getLocation() : maxEnd;
 
         String path = profile.weaponId().getPath();
-        boolean flameStream = path.startsWith("ignis");
+        boolean flameStream = false;
         GunFxArchetype beamArch = GunFxArchetype.fromHeldStack(stack);
         if (!beamArch.isContinuousStream()) {
-            beamArch = flameStream ? GunFxArchetype.FLAME_STREAM
-                    : (path.contains("nukor") ? GunFxArchetype.MICROWAVE_CHAIN : GunFxArchetype.TRACE_LASER);
+            beamArch = GunFxArchetype.TRACE_LASER;
         }
         EffectProfile fx = GunFxArchetype.resolveWeaponProfile(stack, resolveBeamEffectProfile(path, profile.visualElement()));
         DamageSource src = buildBeamDamageSource(level, shooter);
@@ -230,29 +229,7 @@ public final class CleanroomBallistics {
             float dmg = profile.baseDamage() * (headshot ? profile.headshotMultiplier() : 1.0f);
             applyBeamDamage(level, shooter, stack, profile, hitEntity, hitPoint, dmg, headshot, src);
 
-            if ("kuva_nukor".equals(path) || "amprex".equals(path)) {
-                Set<UUID> visited = new HashSet<>();
-                visited.add(hitEntity.getUUID());
-                LivingEntity prev = hitEntity;
-                for (int hop = 1; hop <= 2; hop++) {
-                    Vec3 origin = prev.getBoundingBox().getCenter();
-                    final LivingEntity fromEnt = prev;
-                    List<LivingEntity> nearby = level.getEntitiesOfClass(LivingEntity.class,
-                            new AABB(origin, origin).inflate(5.5),
-                            v -> v != shooter && v.isAlive() && !visited.contains(v.getUUID())
-                                    && CombatRules.canDamage(shooter, v)
-                                    && CombatRules.visible(fromEnt, origin, v));
-                    if (nearby.isEmpty()) break;
-                    nearby.sort(Comparator.comparingDouble(v -> v.distanceToSqr(origin)));
-                    LivingEntity next = nearby.getFirst();
-                    visited.add(next.getUUID());
-                    Vec3 nextCenter = next.getBoundingBox().getCenter();
-                    VoxelEffects.weaponTrace(level, null, GunFxArchetype.MICROWAVE_CHAIN, fx, origin, nextCenter, false);
-                    float chainDmg = dmg * (hop == 1 ? 0.65f : 0.42f);
-                    applyBeamDamage(level, shooter, stack, profile, next, nextCenter, chainDmg, false, src);
-                    prev = next;
-                }
-            }
+            
         }
     }
 
@@ -282,7 +259,6 @@ public final class CleanroomBallistics {
     }
 
     private static EffectProfile resolveBeamEffectProfile(String path, int visualElem) {
-        if (path.contains("nukor")) return EffectProfile.RADIATION;
         return switch (visualElem) {
             case 1 -> EffectProfile.SOLAR;
             case 2 -> EffectProfile.ARC;
@@ -294,11 +270,11 @@ public final class CleanroomBallistics {
     }
 
     private static DamageSource buildBeamDamageSource(ServerLevel level, ServerPlayer shooter) {
-        Optional<Holder.Reference<DamageType>> tennoRound = level.registryAccess()
+        Optional<Holder.Reference<DamageType>> kineticRound = level.registryAccess()
                 .registryOrThrow(Registries.DAMAGE_TYPE)
-                .getHolder(TENNO_ROUND);
-        if (tennoRound.isPresent()) {
-            return new DamageSource(tennoRound.get(), shooter, shooter);
+                .getHolder(KINETIC_ROUND);
+        if (kineticRound.isPresent()) {
+            return new DamageSource(kineticRound.get(), shooter, shooter);
         }
         return shooter.damageSources().playerAttack(shooter);
     }

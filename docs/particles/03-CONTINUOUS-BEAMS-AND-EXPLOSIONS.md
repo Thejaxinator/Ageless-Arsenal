@@ -6,7 +6,6 @@ Previously, rapid-fire beam weapons (`Kuva Nukor`, `Ignis`, Trace Rifles, Vex la
 
 `WorldEffects` solves this at two levels:
 1. **Explicit Named Emitters (`VoxelEffects.beam(...)`)**: Weapon engines (including `WeaponREVAMP`'s `CleanroomBulletEntity` via the Cleanroom FX bridge) emit `EFFEK_CONTINUOUS_BEAM` with a per-shooter `ResourceLocation` key (`destiny2mc:beam_<entityId>`). Re-emitting updates `targetStart` and `targetEnd` while refreshing keep-alive ticks; `ParticleInstance` applies exponential sub-frame pursuit (`1 - exp(-dt * 1.85)`) so the beam sweeps smoothly at render framerate with continuous UV scrolling, muzzle flare, and dancing endpoint impact sparks.
-2. **Automatic Legacy `TRACE` Coalescing**: Even on unmodified `main` callers (`TennoHits`, `WeaponVisuals`), `WorldEffects.tryMatchRapidBeam(...)` detects consecutive non-kinetic `TRACE` cues arriving within `3` ticks and `1.35m` origin distance and automatically upgrades them into a `NamedEmitter` continuous beam.
 
 ## True-Radius Multi-Track Explosions (`EFFEK_ORDNANCE_EXPLOSION`)
 

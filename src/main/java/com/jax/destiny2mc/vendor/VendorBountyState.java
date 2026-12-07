@@ -247,8 +247,8 @@ public final class VendorBountyState {
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
-        if (offerId < 0 || offerId >= VendorCatalog.SHOP_OFFERS.size()) return;
-        VendorCatalog.ShopOffer offer = VendorCatalog.SHOP_OFFERS.get(offerId);
+        VendorCatalog.ShopOffer offer = VendorCatalog.offerById(offerId);
+        if (offer == null) return;
         if (!sp.isCreative() && vanguardRank(sp) < offer.requiredVanguardRank()) {
             sp.displayClientMessage(Component.literal("Requires Vanguard Rank " + offer.requiredVanguardRank() + " (Complete Bounties to rank up!).")
                     .withStyle(ChatFormatting.RED), true);
@@ -259,7 +259,7 @@ public final class VendorBountyState {
             return;
         }
 
-        if (offer.id() == 5) {
+        if ("Enhancement Core".equals(offer.title())) {
             PlayerWallet.addEnhancementCores(sp, 1);
         } else {
             Item item = BuiltInRegistries.ITEM.get(offer.resultItem());
@@ -351,7 +351,7 @@ public final class VendorBountyState {
     private static boolean matchesFactionFilter(String filter, String mobFaction) {
         if ("darkness".equals(filter)) {
             return "taken".equals(mobFaction) || "scorn".equals(mobFaction)
-                    || "dread".equals(mobFaction) || "corpus".equals(mobFaction);
+                    || "dread".equals(mobFaction);
         }
         return filter.equals(mobFaction);
     }

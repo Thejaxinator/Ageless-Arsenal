@@ -53,7 +53,7 @@ public final class BenchAccess {
         }
     }
 
-    /** Permits Armory Foundry, Perk Reroll, Tenno Foundry, and Weapon Mod Bench operations only at a GunsmithBlock. */
+    /** Permits Armory Foundry, Perk Reroll, and Marathon Fabricator operations only at a GunsmithBlock. */
     public static boolean permitsFoundry(ServerPlayer p) {
         GlobalPos bench = OPENED.get(p.getUUID());
         return bench != null && p.isAlive() && !p.isSpectator()

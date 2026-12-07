@@ -14,14 +14,13 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-/** Destiny 2 styled Settings screen hosting HUD, Icon Art Style (Official HD vs Pixel Art), Recoil & Difficulty. */
+/** Destiny 2 styled Settings screen hosting HUD (Destiny 2 / Minecraft), Icon Art Style, Recoil & Difficulty. */
 public class HudSettingsScreen extends Screen {
     private static final int BACKDROP = 0xdc090d13, PANE = 0xe8101620, TOPBAR = 0xf20b1017,
             ROW = 0x14ffffff, ROW_HOVER = 0x2cffffff, ROW_ACTIVE = 0x36ffffff,
             HAIRLINE = 0x40ffffff, HAIRLINE_SOFT = 0x20ffffff,
             TEXT = 0xfff2f4f7, MUTED = 0xff9aa7b6, GOLD = 0xffceae33, PERK_BLUE = 0xff5c9ed6;
 
-    // IDs 0-9 are retained for older SettingsButtonAction callers; 10 toggles Official HD vs Pixel Art icons.
     private static final int THEME = 0, SIZE = 1, RECOIL = 2, ITEM_ICON = 3, PERKS = 4,
             RETICLE = 5, DAMAGE = 6, RESET = 7, DONE = 8, ABILITIES = 9, ICON_ART = 10;
     private final Button[] controls = new Button[11];
@@ -145,7 +144,7 @@ public class HudSettingsScreen extends Screen {
             case PERKS -> toggle("Perk banners", HudConfig.showPerks);
             case RETICLE -> toggle("Custom reticle", HudConfig.customCrosshair);
             case DAMAGE -> toggle("Damage popups", HudConfig.showDamageNums);
-            case ABILITIES -> toggle("Ability HUD", HudConfig.showAbilities);
+            case ABILITIES -> toggle("Super & Cooldowns", HudConfig.showAbilities);
             case RESET -> Component.literal("Reset appearance");
             case DONE -> CommonComponents.GUI_DONE;
             default -> throw new IllegalArgumentException("Unknown HUD control " + id);
@@ -159,7 +158,7 @@ public class HudSettingsScreen extends Screen {
     public static void handleAction(int id) {
         var mc = Minecraft.getInstance();
         switch (id) {
-            case THEME -> HudConfig.hudStyle = (HudConfig.hudStyle + 1) % 6;
+            case THEME -> HudConfig.hudStyle = (HudConfig.validStyle() + 1) % 2;
             case ICON_ART -> HudConfig.pixelArtIcons = !HudConfig.pixelArtIcons;
             case SIZE -> HudConfig.scalePreset = (HudConfig.scalePreset + 1) % 4;
             case RECOIL -> HudConfig.recoilPreset = (HudConfig.recoilPreset + 1) % 4;
@@ -198,7 +197,7 @@ public class HudSettingsScreen extends Screen {
         graphics.renderOutline(contentLeft, previewTop, contentWidth, previewHeight, HAIRLINE_SOFT);
         boolean withLabel = previewHeight >= 48;
         if (withLabel) {
-            graphics.drawString(font, "LIVE PREVIEW  •  " + HudConfig.getIconArtStyleName().toUpperCase(), contentLeft + 6, previewTop + 4, MUTED, false);
+            graphics.drawString(font, "LIVE PREVIEW  •  " + HudConfig.getStyleName().toUpperCase(), contentLeft + 6, previewTop + 4, MUTED, false);
         }
         var held = minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem();
         ItemStack stack = held.getItem() instanceof DestinyGunItem ? held : sampleGun;

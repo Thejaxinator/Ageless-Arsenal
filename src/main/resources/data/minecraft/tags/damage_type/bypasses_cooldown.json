@@ -1,7 +1,6 @@
 {
   "replace": false,
   "values": [
-    "destiny2mc:thrall_follow_through",
-    "destiny2mc:tenno_round"
+    "destiny2mc:thrall_follow_through"
   ]
 }

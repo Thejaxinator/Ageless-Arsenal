@@ -5,9 +5,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Authoritative registry of Destiny Elemental Verbs, Warframe Status Procs,
- * Subclass/Warframe Buffs & Debuffs, and Weapon Perk / Exotic Combat Buffs.
- * Free of client-only imports so common combat, networking, and dedicated servers share one contract.
+ * Authoritative registry of Destiny 3.0 Elemental Verbs, Subclass Buffs & Debuffs,
+ * and Weapon Perk / Exotic Combat Buffs.
+ * Free of client-only imports so common combat, networking, dedicated servers, and vanguard_bars share one contract.
  */
 public enum StatusType {
     // --- Destiny 2 Elemental Debuffs & Verbs ---
@@ -62,70 +62,6 @@ public enum StatusType {
     SONG_OF_FLAME_BUFF("song_of_flame_buff", "Song of Flame", OriginSeries.DESTINY, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFFFF8833,
             "Solar Super overdrive: 50% DR, 4x ability regen, and Scorching rounds."),
 
-    // --- Warframe Elemental & Physical Status Procs ---
-    HEAT("heat", "Heat", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.INDEPENDENT_DOT, 20, 0xFFFF6E2E,
-            "Stacking fire DoT that strips 50% target armor and briefly panics foes."),
-    COLD("cold", "Cold", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.CAPPED_STACKS, 10, 0xFF75D5FF,
-            "Slows enemies and raises Critical Damage taken; 10 stacks freeze solid."),
-    WF_FREEZE("wf_freeze", "Frozen Solid", OriginSeries.WARFRAME, Kind.DEBUFF, StackRule.REFRESH_DURATION, 1, 0xFFB8F2FF,
-            "Cryogenic deep-freeze immobilizing target and doubling Critical bonus."),
-    ELECTRICITY("electricity", "Electricity", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.INDEPENDENT_DOT, 10, 0xFF57C9FF,
-            "3.5m chain lightning stun dealing periodic Tesla shock damage."),
-    TOXIN("toxin", "Toxin", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.INDEPENDENT_DOT, 15, 0xFF5CE67E,
-            "Lethal bio-poison DoT that completely bypasses enemy shields."),
-    SLASH_BLEED("slash_bleed", "Slash Bleed", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.INDEPENDENT_DOT, 15, 0xFFFF4D5E,
-            "True-damage hemorrhage DoT that completely bypasses armor."),
-    IMPACT("impact", "Impact", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.CAPPED_STACKS, 5, 0xFFC7D3E0,
-            "Concussive stagger opening weakened targets to early Mercy finishers."),
-    PUNCTURE("puncture", "Puncture", OriginSeries.WARFRAME, Kind.DEBUFF, StackRule.CAPPED_STACKS, 5, 0xFFE6D4A8,
-            "Weakens target outgoing attacks (-25%) and boosts incoming crit chance."),
-    VIRAL("viral", "Viral", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.CAPPED_STACKS, 10, 0xFFF0569C,
-            "Amplifies all damage dealt to target Health (+25% to +100% across stacks)."),
-    CORROSIVE("corrosive", "Corrosive", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.CAPPED_STACKS, 10, 0xFFA8E62E,
-            "Erodes up to 80% of target armor mitigation across 10 stacks."),
-    MAGNETIC("magnetic", "Magnetic", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.CAPPED_STACKS, 10, 0xFF5C8AFF,
-            "Amplifies damage to Shields & Overguard and triggers Electric burst on break."),
-    RADIATION("radiation", "Radiation", OriginSeries.WARFRAME, Kind.DEBUFF, StackRule.CAPPED_STACKS, 10, 0xFFE5CF49,
-            "Confuses hostile targeting so enemies attack nearby squadmates."),
-    BLAST("blast", "Blast", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.CAPPED_STACKS, 10, 0xFFFF7F38,
-            "Detonates in a radial concussive explosion at 10 stacks or on death."),
-    GAS("gas", "Gas", OriginSeries.WARFRAME, Kind.ELEMENTAL_PROC, StackRule.INDEPENDENT_DOT, 10, 0xFF86C96C,
-            "Forms a lingering toxic gas cloud damaging surrounding enemies."),
-    MOLECULAR_PRIMED("molecular_primed", "Molecular Prime", OriginSeries.WARFRAME, Kind.DEBUFF, StackRule.REFRESH_DURATION, 1, 0xFFD98BFF,
-            "Slowed by antimatter, takes +100% damage, and detonates violently on death."),
-
-    // --- Warframe Buffs ---
-    OVERGUARD("overguard", "Overguard", OriginSeries.WARFRAME, Kind.BUFF, StackRule.CAPPED_STACKS, 60, 0xFF7EE8FA,
-            "Hardened Tenno barrier granting full status immunity and a 0.5s break gate."),
-    MESMER_SKIN("mesmer_skin", "Mesmer Skin", OriginSeries.WARFRAME, Kind.BUFF, StackRule.CAPPED_STACKS, 12, 0xFF66F2D5,
-            "Negates incoming damage hits per charge and stuns the attacker."),
-    ROAR_BUFF("roar_buff", "Roar", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFFFFB84D,
-            "+30% universal faction multiplier to weapons, abilities, and status DoTs."),
-    WARCRY_BUFF("warcry_buff", "Warcry", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFFFF7A38,
-            "Boosts melee speed, armor resistance, and melee lifesteal."),
-    ECLIPSE_SOLAR("eclipse_solar", "Eclipse (Solar)", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFFFFDF73,
-            "Radiant Mirage empowerment granting +35% weapon damage."),
-    ECLIPSE_LUNAR("eclipse_lunar", "Eclipse (Lunar)", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFF9AC2FF,
-            "Shadow Mirage veil granting 50% incoming damage reduction."),
-    REDLINE_BUFF("redline_buff", "Redline", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFF42E8FF,
-            "Gauss kinetic overdrive: +40% fire rate, +40% reload speed, +30% melee speed."),
-    VITALITY_MOTE("vitality_mote", "Vitality Mote", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFFFF6B6B,
-            "Wisp Reservoir blessing granting Absorption and continuous health regen."),
-    HASTE_MOTE("haste_mote", "Haste Mote", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFF5CE6A0,
-            "Wisp Reservoir blessing boosting movement, attack, and fire rate by 25%."),
-    SHOCK_MOTE("shock_mote", "Shock Mote", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFF57C9FF,
-            "Wisp Reservoir blessing periodically stunning nearby foes with Electricity."),
-    TOXIC_LASH("toxic_lash", "Toxic Lash", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFF65F078,
-            "Imbues all attacks with guaranteed Toxin procs and bursts Saryn Spores."),
-    WRATHFUL_CRIT("wrathful_crit", "Wrathful Advance", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFFFF4D5E,
-            "Grants +120% heavy critical strike multiplier on melee and ranged hits."),
-    PRESERVING_SHELL("preserving_shell", "Preserving Shell", OriginSeries.WARFRAME, Kind.BUFF, StackRule.CAPPED_STACKS, 9, 0xFFFF6EE0,
-            "Citrine crystalline ward granting 10% damage reduction per stack (up to 90%)."),
-    IRON_SKIN("iron_skin", "Iron Skin", OriginSeries.WARFRAME, Kind.BUFF, StackRule.CAPPED_STACKS, 50, 0xFFE6C86E,
-            "Rhino ferrite armor plating absorbing incoming damage and knockback."),
-    HALL_OF_MIRRORS("hall_of_mirrors", "Hall of Mirrors", OriginSeries.WARFRAME, Kind.BUFF, StackRule.REFRESH_DURATION, 1, 0xFFD99BFF,
-            "Mirage hologram decoys adding +30% multishot volleys and evasion."),
-
     // --- Weapon Perk & Exotic Combat Buffs ---
     RAMPAGE("rampage", "Rampage", OriginSeries.SHARED, Kind.WEAPON_BUFF, StackRule.CAPPED_STACKS, 3, 0xFFFFB74D,
             "Stacking +11% weapon damage per stack (up to +33% at x3)."),
@@ -176,7 +112,6 @@ public enum StatusType {
 
     public enum OriginSeries {
         DESTINY,
-        WARFRAME,
         SHARED
     }
 
@@ -248,13 +183,11 @@ public enum StatusType {
 
     public String elementKey() {
         return switch (this) {
-            case SCORCH, IGNITION, RADIANT, RESTORATION, CURE, HEAT, BLAST, ROAR_BUFF, WARCRY_BUFF,
-                 ECLIPSE_SOLAR, SONG_OF_FLAME_BUFF, BANSHEES_WAIL -> "solar";
-            case JOLT, BLIND, AMPLIFIED, BOLT_CHARGE, ELECTRICITY, MAGNETIC, SHOCK_MOTE, REDLINE_BUFF -> "arc";
-            case VOLATILE, WEAKEN, SUPPRESS, DEVOUR, VOID_OVERSHIELD, WEAPONS_OF_LIGHT, MOLECULAR_PRIMED,
-                 HALL_OF_MIRRORS -> "void";
-            case STASIS_SLOW, STASIS_FREEZE, FROST_ARMOR, COLD, WF_FREEZE, ECLIPSE_LUNAR, OVERGUARD -> "stasis";
-            case SEVER, UNRAVEL, SUSPEND, WOVEN_MAIL, NECROTIC, TOXIN, GAS, VIRAL, CORROSIVE, TOXIC_LASH -> "strand";
+            case SCORCH, IGNITION, RADIANT, RESTORATION, CURE, SONG_OF_FLAME_BUFF, BANSHEES_WAIL -> "solar";
+            case JOLT, BLIND, AMPLIFIED, BOLT_CHARGE -> "arc";
+            case VOLATILE, WEAKEN, SUPPRESS, DEVOUR, VOID_OVERSHIELD, WEAPONS_OF_LIGHT -> "void";
+            case STASIS_SLOW, STASIS_FREEZE, FROST_ARMOR -> "stasis";
+            case SEVER, UNRAVEL, SUSPEND, WOVEN_MAIL, NECROTIC -> "strand";
             default -> "kinetic";
         };
     }

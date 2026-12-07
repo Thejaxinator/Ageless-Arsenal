@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "trigger": "automatic",
+  "feed": "capacitor",
+  "recharge_ticks": 3,
+  "delivery": "ray",
+  "fx": "toxin",
+  "cooldown": 2
+}

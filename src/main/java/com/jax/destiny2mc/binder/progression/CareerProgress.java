@@ -75,14 +75,7 @@ public final class CareerProgress {
             float before = player.getMaxHealth();
             applyStats(player, nextLevel);
             player.heal(Math.max(0, player.getMaxHealth() - before));
-            String tierUnlock = switch (nextLevel) {
-                case 8 -> ": Ability Tier II Unlocked";
-                case 16 -> ": Ability Tier III Unlocked";
-                case 26 -> ": Ability Tier IV Unlocked";
-                case 36 -> ": Pinnacle Ability Tier V Unlocked";
-                default -> "";
-            };
-            player.displayClientMessage(Component.literal("Paracausal Level " + nextLevel + tierUnlock)
+            player.displayClientMessage(Component.literal("Paracausal Level " + nextLevel)
                     .withStyle(ChatFormatting.AQUA), true);
             PlayerWallet.sync(player);
         }

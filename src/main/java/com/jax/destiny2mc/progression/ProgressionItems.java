@@ -1,7 +1,6 @@
 package com.jax.destiny2mc.progression;
 
 import com.jax.destiny2mc.ModRegistries;
-import com.jax.destiny2mc.binder.BinderState;
 import com.jax.destiny2mc.client.ClientScreenHelper;
 import com.mojang.serialization.MapCodec;
 import java.util.EnumMap;
@@ -18,14 +17,12 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.ItemInteractionResult;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -43,8 +40,8 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Registers Ageless Arsenal 8.0 economy, maintenance, munition, SIVA, engram,
- * melee weapons, Cryptarch Decoder, Vanguard Progression Codex (`destiny2mc:arsenal_codex`),
+ * Registers Ageless Arsenal Destiny economy, munition, SIVA, engram, melee weapons,
+ * Cryptarch Decoder, Vanguard Progression Codex (`destiny2mc:arsenal_codex`),
  * and Architect's Perk Forge (`destiny2mc:creative_perk_forge`).
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
@@ -53,7 +50,6 @@ public final class ProgressionItems {
     public static final ResourceLocation FOUNDRY_CALIBRATION_DATA = id("foundry_calibration_data");
     public static final ResourceLocation TELEMETRY_CORE = id("telemetry_core");
     public static final ResourceLocation POLARIZATION_CORE = id("polarization_core");
-    public static final ResourceLocation MAINTENANCE_KIT = id("maintenance_kit");
     public static final ResourceLocation VOID_TRACE = id("void_trace");
     public static final ResourceLocation ENERGY_ORB = id("energy_orb");
     public static final ResourceLocation PRIMARY_AMMO = id("primary_ammo");
@@ -106,14 +102,13 @@ public final class ProgressionItems {
             helper.register(POLARIZATION_CORE, new LabeledItem(Rarity.EPIC, ChatFormatting.LIGHT_PURPLE,
                     "Crystallized alignment core for Max-Node Weapon & Rank 20 Armor Polarization."));
             helper.register(TELEMETRY_CORE, new TelemetryCoreItem());
-            helper.register(MAINTENANCE_KIT, new MaintenanceKitItem());
             helper.register(VOID_TRACE, new VoidTraceItem());
             helper.register(ENERGY_ORB, new EnergyOrbItem());
             helper.register(PRIMARY_AMMO, new PrimaryAmmoItem());
             helper.register(FACTION_BIO_GEL, new LabeledItem(Rarity.UNCOMMON, ChatFormatting.GREEN,
                     "Refined Hive & Scorn bio-luminescent gel used in Special Ammo synthesis."));
             helper.register(MUNITION_CORE, new LabeledItem(Rarity.RARE, ChatFormatting.GOLD,
-                    "Pressurized Cabal & Corpus ordinance core used in Heavy Ammo synthesis."));
+                    "Pressurized Cabal ordinance core used in Heavy Ammo synthesis."));
             helper.register(UNCOMMON_ENGRAM, new FloorEngramItem(ArsenalRarity.UNCOMMON, Rarity.UNCOMMON));
             helper.register(RARE_ENGRAM, new FloorEngramItem(ArsenalRarity.RARE, Rarity.RARE));
             helper.register(LEGENDARY_ENGRAM, new FloorEngramItem(ArsenalRarity.LEGENDARY, Rarity.EPIC));
@@ -138,7 +133,6 @@ public final class ProgressionItems {
         event.accept(item(ARSENAL_CODEX));
         event.accept(item(CREATIVE_PERK_FORGE));
         event.accept(item(PRIMARY_AMMO));
-        event.accept(item(MAINTENANCE_KIT));
         event.accept(item(POLARIZATION_CORE));
         event.accept(item(TELEMETRY_CORE));
         event.accept(item(FOUNDRY_CALIBRATION_DATA));
@@ -201,7 +195,7 @@ public final class ProgressionItems {
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
             lines.add(Component.literal("Creative Mode Only").withStyle(ChatFormatting.LIGHT_PURPLE));
-            lines.add(Component.literal("Socket any of the 83 weapon perks across all 6 columns (1-4 rows).")
+            lines.add(Component.literal("Socket any Destiny or Marathon weapon perk across all 6 columns (1-4 rows).")
                     .withStyle(ChatFormatting.GOLD));
             lines.add(Component.literal("Includes Arsenal Weapon Acquisition, Full Unlock & Node XP Reset.")
                     .withStyle(ChatFormatting.GRAY));
@@ -294,77 +288,6 @@ public final class ProgressionItems {
         }
     }
 
-    public static final class MaintenanceKitItem extends Item {
-        public MaintenanceKitItem() {
-            super(new Properties().durability(4).rarity(Rarity.UNCOMMON));
-        }
-
-        @Override
-        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            ItemStack kit = player.getItemInHand(hand);
-            ItemStack target = findTargetWeapon(player, hand);
-            if (target.isEmpty()) {
-                if (!level.isClientSide()) {
-                    player.displayClientMessage(Component.literal("Hold a firearm in your other hand or hotbar to service it."), true);
-                }
-                return InteractionResultHolder.fail(kit);
-            }
-            if (ProgressionComponents.getDurabilityState(target) >= 0.999f && !ProgressionComponents.isJammed(target)) {
-                if (!level.isClientSide()) {
-                    player.displayClientMessage(Component.literal("Weapon bore is already clean (100%)."), true);
-                }
-                return InteractionResultHolder.fail(kit);
-            }
-            player.startUsingItem(hand);
-            return InteractionResultHolder.consume(kit);
-        }
-
-        @Override
-        public UseAnim getUseAnimation(ItemStack stack) {
-            return UseAnim.BRUSH;
-        }
-
-        @Override
-        public int getUseDuration(ItemStack stack, LivingEntity entity) {
-            return 60;
-        }
-
-        @Override
-        public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity living) {
-            if (!level.isClientSide() && living instanceof ServerPlayer sp) {
-                InteractionHand usedHand = sp.getUsedItemHand();
-                ItemStack target = findTargetWeapon(sp, usedHand);
-                if (!target.isEmpty()) {
-                    FoulingAndAcoustics.applyMaintenanceKit(sp, target);
-                    if (!sp.isCreative()) {
-                        stack.hurtAndBreak(1, sp, LivingEntity.getSlotForHand(usedHand));
-                    }
-                }
-            }
-            return stack;
-        }
-
-        private static ItemStack findTargetWeapon(Player player, InteractionHand kitHand) {
-            InteractionHand other = kitHand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
-            ItemStack opposite = player.getItemInHand(other);
-            if (GearProgressionEngine.isProgressableWeapon(opposite)) return opposite;
-            for (int i = 0; i < 9; i++) {
-                ItemStack hotbar = player.getInventory().getItem(i);
-                if (GearProgressionEngine.isProgressableWeapon(hotbar)
-                        && (ProgressionComponents.isJammed(hotbar) || ProgressionComponents.getDurabilityState(hotbar) < 0.999f)) {
-                    return hotbar;
-                }
-            }
-            return ItemStack.EMPTY;
-        }
-
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal("3.0s Field Channel: Restores +50% Cleanliness & clears jams.").withStyle(ChatFormatting.GREEN));
-            lines.add(Component.literal("Remaining Uses: " + (stack.getMaxDamage() - stack.getDamageValue()) + "/4").withStyle(ChatFormatting.GRAY));
-        }
-    }
-
     public static final class VoidTraceItem extends Item {
         public VoidTraceItem() {
             super(new Properties().stacksTo(64).rarity(Rarity.RARE));
@@ -374,7 +297,7 @@ public final class ProgressionItems {
         public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             ItemStack stack = player.getItemInHand(hand);
             if (!level.isClientSide() && player instanceof ServerPlayer sp) {
-                VoidBoundCombatEngine.consumeVoidTraceOrOrb(sp, true);
+                DestinyCombatEngine.consumeVoidTraceOrOrb(sp, true);
                 if (!sp.isCreative()) stack.shrink(1);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -382,7 +305,7 @@ public final class ProgressionItems {
 
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal("Siphons -4.0s off active Energy Binder cooldowns & empowers Void/Exotic traits.").withStyle(ChatFormatting.DARK_PURPLE));
+            lines.add(Component.literal("Siphons active Subclass ability cooldowns & empowers Void/Exotic traits.").withStyle(ChatFormatting.DARK_PURPLE));
         }
     }
 
@@ -395,7 +318,7 @@ public final class ProgressionItems {
         public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             ItemStack stack = player.getItemInHand(hand);
             if (!level.isClientSide() && player instanceof ServerPlayer sp) {
-                VoidBoundCombatEngine.consumeVoidTraceOrOrb(sp, false);
+                DestinyCombatEngine.consumeVoidTraceOrOrb(sp, false);
                 if (!sp.isCreative()) stack.shrink(1);
             }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
@@ -403,7 +326,7 @@ public final class ProgressionItems {
 
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal("Restores Super & Energy Binder charge; empowers Master-Polarized & Exotic traits.").withStyle(ChatFormatting.AQUA));
+            lines.add(Component.literal("Orb of Power: restores Super energy, Subclass charge & Explosive Light stacks.").withStyle(ChatFormatting.AQUA));
         }
     }
 
@@ -416,7 +339,7 @@ public final class ProgressionItems {
         public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
             ItemStack brick = player.getItemInHand(hand);
             if (!level.isClientSide() && player instanceof ServerPlayer sp) {
-                if (FoulingAndAcoustics.usePrimaryAmmoBrick(sp)) {
+                if (MunitionsAndAcoustics.usePrimaryAmmoBrick(sp)) {
                     if (!sp.isCreative()) brick.shrink(1);
                     return InteractionResultHolder.success(brick);
                 }
@@ -440,7 +363,7 @@ public final class ProgressionItems {
 
         @Override
         public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal("Encrypted " + tier.label + " Engram: decode at Cryptarch Decoder or Energy Binder.")
+            lines.add(Component.literal("Encrypted " + tier.label + " Engram: decode at Cryptarch Decoder.")
                     .withStyle(tier.color));
         }
     }
@@ -485,7 +408,9 @@ public final class ProgressionItems {
             if (player.isSpectator()) return InteractionResult.FAIL;
             if (!level.isClientSide() && player instanceof ServerPlayer sp) {
                 if (!ExoticRitualAndLoadoutEngine.tryDecodeFirstInventoryEngram(sp)) {
-                    BinderState.openAtAnyStation(sp, pos);
+                    sp.displayClientMessage(Component.literal(
+                            "Cryptarch Decoder ready: bring an Encrypted Floor Engram or Stabilized Exotic Engram.")
+                            .withStyle(ChatFormatting.AQUA), true);
                 }
             }
             return InteractionResult.sidedSuccess(level.isClientSide());

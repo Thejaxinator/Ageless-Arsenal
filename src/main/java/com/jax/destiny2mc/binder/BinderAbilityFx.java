@@ -15,7 +15,7 @@ import static com.jax.destiny2mc.ageless.fx.VoxelEffects.*;
 import static com.jax.destiny2mc.binder.ActiveAbilities.Action;
 
 /**
- * Overhauled volumetric 3D particle dispatcher covering 100% of all 60 Destiny abilities
+ * Volumetric 3D particle dispatcher covering all Destiny Subclass 3.0 abilities
  * across Cast, Cone, ShotTrail, ColdsnapChain, GrenadeImpact, MeleeImpact, and SustainFieldZone.
  */
 public final class BinderAbilityFx {
@@ -79,6 +79,7 @@ public final class BinderAbilityFx {
                     onShotTrail(p, Action.THROWING_HAMMER, false, false, f, p.position().add(0, 1, 0));
                 }
                 if (k == VoxelCue.Kind.TRACE && (currentAction == Action.PULSE_GRENADE
+                        || currentAction == Action.ELECTRIFIED_SNARE
                         || currentAction == Action.BLEAK_WATCHER || currentAction == Action.HELLION_MORTAR)) {
                     setSuppressAbilityGeneric(true);
                     try {
@@ -189,21 +190,11 @@ public final class BinderAbilityFx {
                 up(p, ABILITY_ARC_METEOR, ARC, ft, 6.2, 1.55, 0);
                 abilityEffect(p.serverLevel(), p, ABILITY_CLEAVE_WAVE, ARC, ch, ch.add(lk.scale(5.0)), 5.0f, 1.4f, 2);
             }
-            case THUNDERCRASH -> {
-                up(p, ABILITY_ARC_METEOR, ARC, ft, 4.0, 1.4, 0);
-            }
-            case WARD_OF_DAWN -> {
-                up(p, ABILITY_VOID_AEGIS, VOID, ft, 5.0, 1.5, 0);
-            }
-            case WELL_OF_RADIANCE -> {
-                up(p, ABILITY_DAWN_SANCTUARY, SOLAR, ft, 5.0, 1.55, 0);
-            }
-            case SONG_OF_FLAME -> {
-                up(p, ABILITY_DAWN_SANCTUARY, SOLAR, ft, 4.2, 1.45, 1);
-            }
-            case NEEDLESTORM -> {
-                up(p, ABILITY_STRAND_DERVISH, STRAND, ch.add(lk.scale(3.0)), 4.6, 1.45, 0);
-            }
+            case THUNDERCRASH -> up(p, ABILITY_ARC_METEOR, ARC, ft, 4.0, 1.4, 0);
+            case WARD_OF_DAWN -> up(p, ABILITY_VOID_AEGIS, VOID, ft, 5.0, 1.5, 0);
+            case WELL_OF_RADIANCE -> up(p, ABILITY_DAWN_SANCTUARY, SOLAR, ft, 5.0, 1.55, 0);
+            case SONG_OF_FLAME -> up(p, ABILITY_DAWN_SANCTUARY, SOLAR, ft, 4.2, 1.45, 1);
+            case NEEDLESTORM -> up(p, ABILITY_STRAND_DERVISH, STRAND, ch.add(lk.scale(3.0)), 4.6, 1.45, 0);
             default -> {}
         }
     }
@@ -232,7 +223,8 @@ public final class BinderAbilityFx {
             tr(p, ABILITY_HAILFIRE_CYCLONE, STASIS, o, t, 1.45, 0.85, 0);
         } else if (ac == Action.LUMINOUS_MOTH_CAGE) {
             tr(p, ABILITY_ORBITING_SOUL, ht ? ARC : VOID, o, t, 0.95, 0.65, 0);
-        } else if (ht || ac == Action.SHACKLE_GRENADE || ac == Action.THREADLING_GRENADE || ac == Action.WHIRLING_MAELSTROM) {
+        } else if (ht || ac == Action.SHACKLE_GRENADE || ac == Action.THREADLING_GRENADE
+                || ac == Action.WHIRLING_MAELSTROM || ac == Action.ELECTRIFIED_SNARE) {
             tr(p, ABILITY_STRAND_BOLA, profOf(ac), o, t, .90, .45, 1);
         } else if (ac == Action.THROWING_HAMMER || ac == Action.GUNPOWDER_GAMBLE) {
             tr(p, ABILITY_JAVELIN, SOLAR, o, t, 1.15, .52, 1);
@@ -280,6 +272,10 @@ public final class BinderAbilityFx {
             case WHIRLING_MAELSTROM -> up(p, ABILITY_STRAND_DERVISH, STRAND, at, 3.6, 1.3, 0);
             case FREEZING_SINGULARITY -> up(p, ABILITY_PRISMATIC_SINGULARITY, VOID, at, 3.4, 1.25, 0);
             case HAILFIRE_SPIKE -> up(p, ABILITY_HAILFIRE_CYCLONE, STASIS, at, 3.2, 1.2, 0);
+            case ELECTRIFIED_SNARE -> {
+                up(p, ABILITY_STRAND_BOLA, STRAND, at, 3.6, 1.3, 0);
+                up(p, ABILITY_PULSE_SPHERE, ARC, at, 3.4, 1.2, 0);
+            }
             case NOVA_BOMB_CATACLYSM -> {
                 up(p, ABILITY_VOID_VORTEX, VOID, at, 6.4, 1.65, 0);
                 up(p, ORDNANCE_EXPLOSION, VOID, at, 5.6, 1.45, 0);
@@ -333,6 +329,7 @@ public final class BinderAbilityFx {
                 case THUNDERCRASH -> zn(p, k, ABILITY_ARC_METEOR, ARC, p.position(), p.position().add(p.getLookAngle()), 2.8, 0, s);
                 case FREEZING_SINGULARITY -> zn(p, k, ABILITY_PRISMATIC_SINGULARITY, VOID, at, u, 3.5, 0, s);
                 case HAILFIRE_SPIKE -> zn(p, k, ABILITY_HAILFIRE_CYCLONE, q < 16 ? STASIS : SOLAR, at, u, 3.4, q < 16 ? 0 : 1, s);
+                case ELECTRIFIED_SNARE -> zn(p, k, ABILITY_PULSE_SPHERE, (q % 8 == 0) ? STRAND : ARC, at, u, 3.6, 0, s);
                 case THROWING_HAMMER -> zn(p, k, ABILITY_HELLFIRE_BRIMSTONE, SOLAR, at, u, 1.5, 0, s);
                 default -> {}
             }

@@ -5,19 +5,20 @@ import com.jax.destiny2mc.ageless.fx.VoxelCue;
 import com.jax.destiny2mc.ageless.fx.VoxelEffects;
 import com.jax.destiny2mc.binder.BinderAbility;
 import com.jax.destiny2mc.binder.FactionEnemies;
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTier;
+import com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver;
 import com.jax.destiny2mc.cleanroom.ammo.HeavyAmmoSystem;
 import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
-import com.jax.destiny2mc.frontier.CombatRules;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.progression.DestinyCombatEngine;
+import com.jax.destiny2mc.progression.DestinyMeleeWeaponItem;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
+import com.jax.destiny2mc.progression.ProgressionComponents;
 import com.jax.destiny2mc.progression.ProgressionItems;
-import com.jax.destiny2mc.progression.VoidBoundCombatEngine;
 import com.jax.destiny2mc.progression.WeaponTierClassifier;
-import com.jax.destiny2mc.tenno.melee.TennoMeleeItem;
-import com.jax.destiny2mc.tenno.parkour.ParkourData;
-import com.jax.destiny2mc.tenno.parkour.ParkourState;
+import com.jax.destiny2mc.subclass.SubclassCombatEngine;
 import com.jax.destiny2mc.world.RadiolariaLiquidBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -53,8 +54,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
- * Complete "3 + 1" Set Bonus Evaluator (Sets #1-#3 = 2pc; Sets #4-#12 = 2pc + 3pc)
- * and all 12 Exotic Armor Rank 0 Base + Rank 20 Signature Awakening runtime hooks.
+ * Destiny "3 + 1" Set Bonus Evaluator and Exotic Armor Rank 0 Base + Rank 20 Signature Awakening runtime hooks.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class ArmorEffects {
@@ -116,23 +116,10 @@ public final class ArmorEffects {
         }
     }
 
-    // --- Tick Evaluator: Actium War Rig, Lucky Pants holster, Solaris Overshield, Gauss Redline, Nezarec ---
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()) return;
         long now = player.level().getGameTime();
-
-        // Gauss Redline Plating: Sprinting/Sliding/Dodging charges Redline Battery (0..100)
-        if (isWearingExotic(player, ArmorPiece.GAUSS_REDLINE_PLATING)) {
-            ParkourState ps = ParkourData.stateOf(player);
-            int battery = player.getPersistentData().getInt("aa_gauss_redline");
-            if (player.isSprinting() || ps == ParkourState.SLIDE || ps == ParkourState.ROLL || ps == ParkourState.JUMP_KICK || ps == ParkourState.WALL_DASH) {
-                battery = Math.min(100, battery + 2);
-            } else if (player.tickCount % 5 == 0) {
-                battery = Math.max(0, battery - 1);
-            }
-            player.getPersistentData().putInt("aa_gauss_redline", battery);
-        }
 
         // Actium War Rig (every 30 ticks = 1.5s): auto-loads 10% of held Auto Rifle or Machine Gun mag
         if (player.tickCount % 30 == 0 && isWearingExotic(player, ArmorPiece.ACTIUM_WAR_RIG)) {
@@ -164,34 +151,24 @@ public final class ArmorEffects {
             }
         }
 
-        // Solaris Hazmat 2pc [Thermal Shield-Gate]: 4 HP Absorption Overshield after 5s (100 ticks) out of combat
-        if (player.tickCount % 20 == 0 && hasSetPieces(player, ArmorPiece.Suit.SOLARIS, 2)) {
-            long lastHurt = player.getPersistentData().getLong("aa_last_damaged_t");
-            if (now - lastHurt >= 100L && player.getAbsorptionAmount() < 4.0f) {
-                player.setAbsorptionAmount(4.0f);
-            }
-        }
-
-        // Nezarec's Sin R20 [Abyssal Surge] & Heart of Inmost Light extra Binder cooldown acceleration
+        // Nezarec's Sin [Abyssal Surge], Heart of Inmost Light & Resonant Witness 3pc Subclass cooldown acceleration
         if (player.tickCount % 10 == 0) {
             if (player.getPersistentData().getLong("aa_nezarec_until") > now) {
-                VoidBoundCombatEngine.siphonBinderCooldowns(player, isWearingAwakenedExotic(player, ArmorPiece.NEZARECS_SIN) ? 15 : 8);
+                DestinyCombatEngine.siphonAbilityCooldowns(player, isWearingAwakenedExotic(player, ArmorPiece.NEZARECS_SIN) ? 15 : 8);
             }
             if (player.getPersistentData().getLong("aa_hoil_until") > now) {
                 int stacks = Math.max(1, player.getPersistentData().getInt("aa_hoil_stacks"));
-                VoidBoundCombatEngine.siphonBinderCooldowns(player, 6 * stacks);
+                DestinyCombatEngine.siphonAbilityCooldowns(player, 6 * stacks);
             }
             if (player.getPersistentData().getLong("aa_pervading_brilliance_until") > now) {
-                VoidBoundCombatEngine.siphonBinderCooldowns(player, 10); // Resonant Witness 3pc 2.0x Binder CD speed
+                DestinyCombatEngine.siphonAbilityCooldowns(player, 10);
             }
         }
     }
 
-    // --- Incoming Damage Protection & Set/Exotic Defensive Triggers ---
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void setProtection(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
-            // Outgoing Synthoceps R0/R20 (+50% melee when 3+ hostiles within 8m, +35% Glaive/Sword cleave)
             if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
                 applyOutgoingArmorBonuses(attacker, event);
             }
@@ -202,7 +179,7 @@ public final class ArmorEffects {
         player.getPersistentData().putLong("aa_last_damaged_t", now);
         var source = event.getSource();
 
-        // Set #8 Kabr 2pc [Glass Lattice]: Full immunity to Vex Radiolaria fluid damage/dissolution!
+        // Kabr 2pc [Glass Lattice]: Full immunity to Vex Radiolaria fluid damage
         if (source.is(RadiolariaLiquidBlock.RADIOLARIA_DAMAGE) && hasSetPieces(player, ArmorPiece.Suit.KABR, 2)) {
             event.setCanceled(true);
             return;
@@ -212,22 +189,16 @@ public final class ArmorEffects {
 
         float amount = event.getAmount();
 
-        // Set #12 Resonant Witness 2pc [Harmonic Dissonance]: -25% Warden sonic & Darkness CC damage
+        // Resonant Witness 2pc [Harmonic Dissonance]: -25% Warden sonic & Darkness CC damage
         if ((source.is(DamageTypes.SONIC_BOOM) || source.getEntity() instanceof Warden)
                 && hasSetPieces(player, ArmorPiece.Suit.RESONANT_WITNESS, 2)) {
             amount *= 0.75f;
         }
 
-        // Set #4 Vanguard Knight-Errant 2pc [Frontier Recon]: -15% burn/splash
+        // Vanguard Knight-Errant 2pc [Frontier Recon]: -15% burn/splash
         if ((source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_EXPLOSION))
                 && hasSetPieces(player, ArmorPiece.Suit.KNIGHT_ERRANT, 2)) {
             amount *= 0.85f;
-        }
-
-        // Set #5 Solaris Hazmat 2pc: -50% fire/magma/freeze environmental ticks
-        if ((source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_FREEZING))
-                && hasSetPieces(player, ArmorPiece.Suit.SOLARIS, 2)) {
-            amount *= 0.50f;
         }
 
         // Riskrunner R0 [Arc Conductor]: 50% Arc DR while active
@@ -236,7 +207,7 @@ public final class ArmorEffects {
             amount *= 0.50f;
         }
 
-        // Set #8/#9/#10 Raid 2pc damage reductions
+        // Raid 2pc damage reductions
         if (source.is(DamageTypeTags.IS_EXPLOSION)) {
             if (hasSetPieces(player, ArmorPiece.Suit.RULL, 2)) amount *= 0.75f;
             if (hasSetPieces(player, ArmorPiece.Suit.WILLBREAKER, 2)) amount *= 0.80f;
@@ -244,13 +215,6 @@ public final class ArmorEffects {
             if (hasSetPieces(player, ArmorPiece.Suit.KABR, 2)) amount *= 0.82f;
         } else if (source.getDirectEntity() instanceof Mob mob && source.getEntity() == mob && hostile(player, mob)) {
             if (hasSetPieces(player, ArmorPiece.Suit.WILLBREAKER, 2)) amount *= 0.80f;
-        }
-
-        // Solaris 3pc [Capacitor Discharge]: Overshield break vents 5-block Arc stun pulse (12s CD)
-        if (player.getAbsorptionAmount() > 0.0f && amount >= player.getAbsorptionAmount()
-                && hasSetPieces(player, ArmorPiece.Suit.SOLARIS, 3) && spend(player, "solaris_vent", 240)) {
-            nearby(player, 5.0, false);
-            cue(player, "arc", VoxelCue.Kind.RING, player.position().add(0, 0.5, 0), 5.0f);
         }
 
         // Spliced Cosmoclast 2pc [Directive: Replicate]: 5-block blinding nanite vent below 30% HP (20s CD)
@@ -265,7 +229,6 @@ public final class ArmorEffects {
 
     private static void applyOutgoingArmorBonuses(ServerPlayer attacker, LivingIncomingDamageEvent event) {
         long now = attacker.level().getGameTime();
-        // Synthoceps: +50% melee when 3+ hostiles within 8m (lingers 5s at R20 + +35% Glaive/Sword cleave)
         if (isWearingExotic(attacker, ArmorPiece.SYNTHOCEPS)) {
             int nearbyHostiles = attacker.serverLevel().getEntitiesOfClass(Mob.class, attacker.getBoundingBox().inflate(8.0),
                     m -> hostile(attacker, m)).size();
@@ -277,8 +240,8 @@ public final class ArmorEffects {
                     && attacker.getPersistentData().getLong("aa_synthoceps_linger") > now);
             if (bioticActive && event.getSource().getDirectEntity() == attacker) {
                 ItemStack held = attacker.getMainHandItem();
-                boolean bladeOrGlaive = held.getItem() instanceof TennoMeleeItem
-                        || held.getItem() instanceof com.jax.destiny2mc.progression.DestinyMeleeWeaponItem;
+                boolean bladeOrGlaive = held.getItem() instanceof DestinyMeleeWeaponItem
+                        || "glaive".equals(WeaponTierClassifier.archetypeKey(held));
                 event.setAmount(event.getAmount() * (bladeOrGlaive ? 1.35f : 1.50f));
             }
         }
@@ -287,10 +250,6 @@ public final class ArmorEffects {
     @SubscribeEvent
     public static void onFall(LivingFallEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        // Set #3 Tenno Outrider 2pc [Void Acrobat]: -30% fall damage
-        if (hasSetPieces(player, ArmorPiece.Suit.OUTRIDER, 2)) {
-            event.setDamageMultiplier(event.getDamageMultiplier() * 0.70f);
-        }
         if (isWearingExotic(player, ArmorPiece.LION_RAMPANT)) {
             event.setDamageMultiplier(event.getDamageMultiplier() * 0.50f);
         }
@@ -299,12 +258,6 @@ public final class ArmorEffects {
     @SubscribeEvent
     public static void onKnockback(LivingKnockBackEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        // Gauss Redline R20 >80% battery: complete KB/stagger immunity!
-        if (isWearingAwakenedExotic(player, ArmorPiece.GAUSS_REDLINE_PLATING)
-                && player.getPersistentData().getInt("aa_gauss_redline") >= 80) {
-            event.setCanceled(true);
-            return;
-        }
         if (hasSetPieces(player, ArmorPiece.Suit.RULL, 2)) {
             event.setStrength(event.getStrength() * 0.50f);
         } else if (hasSetPieces(player, ArmorPiece.Suit.IRON_COMPANION, 2)) {
@@ -322,16 +275,15 @@ public final class ArmorEffects {
         ItemStack held = killer.getMainHandItem();
         boolean elite = FactionEnemies.isEnemy(victim) && victim.getMaxHealth() >= 45.0f;
 
-        // Set #6 Iron Companion 3pc [Strength of the Pack]: Elite or <35% HP kill heals 2 Hearts & -2s Binder CD (5s CD)
+        // Iron Companion 3pc [Strength of the Pack]: Elite or <35% HP kill heals 2 Hearts & -2s Subclass CD (5s CD)
         if ((elite || killer.getHealth() <= killer.getMaxHealth() * 0.35f)
                 && hasSetPieces(killer, ArmorPiece.Suit.IRON_COMPANION, 3) && spend(killer, "iron_pack", 100)) {
             killer.heal(4.0f);
-            VoidBoundCombatEngine.siphonBinderCooldowns(killer, 40);
+            DestinyCombatEngine.siphonAbilityCooldowns(killer, 40);
         }
 
-        // Set #9 Willbreaker 2pc & 3pc [Tithe of the Pit & Sword Logic Ascendant]
-        boolean meleeOrSorrow = held.getItem() instanceof TennoMeleeItem
-                || held.getItem() instanceof com.jax.destiny2mc.progression.DestinyMeleeWeaponItem
+        // Willbreaker 2pc & 3pc [Tithe of the Pit & Sword Logic Ascendant]
+        boolean meleeOrSorrow = held.getItem() instanceof DestinyMeleeWeaponItem
                 || victim.hasEffect(MobEffects.POISON) || victim.hasEffect(MobEffects.WITHER);
         if (meleeOrSorrow && hasSetPieces(killer, ArmorPiece.Suit.WILLBREAKER, 2)) {
             killer.removeEffect(MobEffects.POISON);
@@ -349,18 +301,18 @@ public final class ArmorEffects {
             }
         }
 
-        // Nezarec's Sin: any Void weapon or Void Binder kill grants Abyssal Extractors
-        int elem = VoidBoundCombatEngine.resolveWeaponElement(killer, held);
+        // Nezarec's Sin: any Void weapon or Void Subclass ability kill grants Abyssal Extractors
+        int elem = DestinyCombatEngine.resolveWeaponElement(killer, held);
         boolean voidAbility = "void".equals(victim.getPersistentData().getString("aa_binder_last_element"))
                 && victim.getPersistentData().getLong("aa_binder_last_tick") + 40L >= now;
         if ((elem == 3 || voidAbility) && isWearingExotic(killer, ArmorPiece.NEZARECS_SIN)) {
             killer.getPersistentData().putLong("aa_nezarec_until", now + 160L);
         }
 
-        // Celestial Nighthawk R20 [Hawkeye Hack]: Sniper/LFR crit kills refund 6% Super
+        // Celestial Nighthawk R20 [Hawkeye Hack]: Sniper/LFR kills refund +6% Super
         String arch = WeaponTierClassifier.archetypeKey(held);
         if (("sniper".equals(arch) || "linear".equals(arch)) && isWearingAwakenedExotic(killer, ArmorPiece.CELESTIAL_NIGHTHAWK)) {
-            VoidBoundCombatEngine.siphonBinderCooldowns(killer, 216); // ~6% of 180s Super
+            SubclassCombatEngine.addSuperEnergy(killer, 60);
         }
     }
 
@@ -409,16 +361,13 @@ public final class ArmorEffects {
         }
     }
 
-    /** One grant per successful Binder cast. true means the bonus reserve paid for the grenade. */
     public static boolean afterCast(ServerPlayer player, BinderAbility ability) {
         long now = player.level().getGameTime();
 
-        // Set #11 Spliced Cosmoclast 3pc [Perfected Swarm]: casting any Binder ability splices weapons for 8s
         if (hasSetPieces(player, ArmorPiece.Suit.COSMOCLAST, 3)) {
             player.getPersistentData().putLong("aa_cosmoclast_splice_until", now + 160L);
         }
 
-        // Heart of Inmost Light: casting any Binder slot empowers other slots for 8s (stacks 2x at R20)
         if (isWearingExotic(player, ArmorPiece.HEART_OF_INMOST_LIGHT)) {
             int maxStacks = isWearingAwakenedExotic(player, ArmorPiece.HEART_OF_INMOST_LIGHT) ? 2 : 1;
             int cur = player.getPersistentData().getLong("aa_hoil_until") > now
@@ -428,12 +377,11 @@ public final class ArmorEffects {
         }
 
         if (ability.category().equals("grenade") && isWearingExotic(player, ArmorPiece.THE_ARMAMENTARIUM)) {
-            // R20 [Firepower Ordnance]: auto-loads 25% of Heavy weapon from reserves on grenade cast/hit
             if (isWearingAwakenedExotic(player, ArmorPiece.THE_ARMAMENTARIUM)) {
                 for (int i = 0; i < 9; i++) {
                     ItemStack st = player.getInventory().getItem(i);
                     if (st.getItem() instanceof DestinyGunItem dg
-                            && com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver.of(dg.spec) == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.HEAVY) {
+                            && AmmoTierResolver.of(dg.spec) == AmmoTier.HEAVY) {
                         CleanroomGunProfile prof = CleanroomProfileResolver.resolve(st, player);
                         int res = HeavyAmmoSystem.getReserve(st, dg.spec);
                         if (prof != null && res > 0) {
@@ -459,30 +407,25 @@ public final class ArmorEffects {
         return false;
     }
 
-
     public static float abilityCooldownMultiplier(ServerPlayer player, int slot) {
         if (player == null) return 1.0f;
         long now = player.level().getGameTime();
         float mult = 1.0f;
-        // Armor Rank 0-20 & Polarization tuning nodes (-2.5% per polarized piece)
         for (EquipmentSlot eq : SLOTS) {
             ItemStack st = player.getItemBySlot(eq);
             if (st.getItem() instanceof ArsenalArmorItem) {
-                int rank = com.jax.destiny2mc.progression.ProgressionComponents.getArmorRank(st);
-                int pols = com.jax.destiny2mc.progression.ProgressionComponents.getArmorPolarizations(st);
+                int rank = ProgressionComponents.getArmorRank(st);
+                int pols = ProgressionComponents.getArmorPolarizations(st);
                 mult -= (rank * 0.002f) + (pols * 0.025f);
             }
         }
-        // Set #12 Resonant Witness 3pc: -20% Prismatic & Ultimate/Tactical cooldowns
         if (hasSetPieces(player, ArmorPiece.Suit.RESONANT_WITNESS, 3)) {
             mult *= 0.80f;
         }
-        // Heart of Inmost Light empowerment
         if (player.getPersistentData().getLong("aa_hoil_until") > now) {
             int stacks = Math.clamp(player.getPersistentData().getInt("aa_hoil_stacks"), 1, 2);
             mult *= (1.0f - 0.15f * stacks);
         }
-        // Song of Flame Ultimate active: 4.0x ability regeneration (0.25x cooldown)
         if (player.getPersistentData().getLong("aa_song_of_flame_until") > now && slot < 3) {
             mult *= 0.25f;
         }
@@ -500,7 +443,6 @@ public final class ArmorEffects {
         var level = p.serverLevel();
         var origin = p.position();
         Vec3 destination = origin;
-        // 10-block Fallen Captain Shift-Blink (40 quarter-block steps)
         for (int i = 1; i <= 40; i++) {
             var offset = direction.scale(i * .25);
             var candidate = origin.add(offset);

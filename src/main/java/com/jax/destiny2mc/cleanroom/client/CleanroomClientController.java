@@ -31,13 +31,6 @@ import com.jax.destiny2mc.client.gunfeel.SpringDamper;
 import com.jax.destiny2mc.client.gunfeel.WeaponSwayController;
 import com.jax.destiny2mc.item.DestinyGunItem;
 import com.jax.destiny2mc.item.SpecialAmmoItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
-import com.jax.destiny2mc.tenno.TennoGunSpec;
-import com.jax.destiny2mc.tenno.TennoGunStats;
-import com.jax.destiny2mc.tenno.TennoIntent;
-import com.jax.destiny2mc.tenno.parkour.ParkourData;
-import com.jax.destiny2mc.tenno.parkour.ParkourState;
-import com.jax.destiny2mc.tenno.parkour.client.ParkourKeys;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
@@ -99,8 +92,6 @@ public final class CleanroomClientController {
     private static boolean chargeCuePlaying = false;
     private static float spoolProgress = 0.0f;
     private static boolean continuousBeamActive = false;
-    private static long nextTennoAltWallMs = 0L;
-    private static boolean tennoAltDryLatched = false;
     private static int dualMuzzleToggle = -1;
 
     private static int pendingVisualPulses = 0;
@@ -204,7 +195,6 @@ public final class CleanroomClientController {
         } else if (event.isUseItem()) {
             boolean groundedSneakInteract = player.isShiftKeyDown()
                     && player.onGround()
-                    && ParkourData.stateOf(player) == ParkourState.NONE
                     && mc.hitResult instanceof BlockHitResult bhr
                     && bhr.getType() == HitResult.Type.BLOCK;
             if (!groundedSneakInteract) {
@@ -323,25 +313,19 @@ public final class CleanroomClientController {
             PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(false));
         }
 
-        ParkourState parkourState = ParkourData.stateOf(player);
-        boolean parkourActionLocked = parkourState == ParkourState.ROLL || parkourState == ParkourState.MANTLE;
-        boolean blockedAim = parkourActionLocked
-                || (profile.exitAdsOnReload() && reloadingClient)
+        boolean blockedAim = (profile.exitAdsOnReload() && reloadingClient)
                 || (profile.exitAdsOnBolt() && boltingClient)
                 || nowMs < drawReadyAtMs;
-        boolean wantAim = !blockedAim && (mc.options.keyUse.isDown() || ParkourKeys.isAimDown());
+        boolean wantAim = !blockedAim && mc.options.keyUse.isDown();
         if (wantAim != clientAiming) {
             clientAiming = wantAim;
             PacketDistributor.sendToServer(new CleanroomPayloads.AimIntentPayload(clientAiming));
         }
-        if ((clientAiming || (reloadingClient && prevReloadNorm < 0.76))
-                && player.onGround()
-                && parkourState == ParkourState.NONE) {
+        if ((clientAiming || (reloadingClient && prevReloadNorm < 0.76)) && player.onGround()) {
             player.setSprinting(false);
         }
 
         handleReloadKeyInput(player, held, profile, nowMs);
-        handleTennoAltFireKey(mc, player, held, profile, nowMs);
 
         boolean attackHeld = mc.options.keyAttack.isDown();
         boolean attackPressed = attackEdgeQueued || (attackHeld && !attackHeldPrev);
@@ -351,7 +335,7 @@ public final class CleanroomClientController {
         }
 
         if (profile.fireMechanism() == FireMechanism.SPINNER_AUTO) {
-            spoolProgress = (attackHeld && !reloadingClient && !parkourActionLocked && nowMs >= drawReadyAtMs)
+            spoolProgress = (attackHeld && !reloadingClient && nowMs >= drawReadyAtMs)
                     ? Math.min(1.0f, spoolProgress + 0.045f)
                     : Math.max(0.0f, spoolProgress - 0.09f);
             ClientWeaponState.spinUp = spoolProgress;
@@ -368,16 +352,6 @@ public final class CleanroomClientController {
             return;
         }
         boolean rDown = ClientWeaponState.RELOAD_KEY.isDown();
-        if (com.jax.destiny2mc.progression.ProgressionComponents.isJammed(held)) {
-            if (rDown && reloadHoldTicks == 0) {
-                reloadHoldTicks = 1;
-                PacketDistributor.sendToServer(new com.jax.destiny2mc.progression.ProgressionPayloads.ProgressionActionPayload(
-                        com.jax.destiny2mc.progression.ProgressionPayloads.ACTION_CLEAR_JAM, player.getInventory().selected, 0, 0, ""));
-            } else if (!rDown) {
-                reloadHoldTicks = 0;
-            }
-            return;
-        }
         if (rDown) {
             reloadHoldTicks++;
             if (!profile.supportsHoldRAltMode()) {
@@ -406,58 +380,6 @@ public final class CleanroomClientController {
             }
             reloadHoldTicks = 0;
             reloadHoldTriggered = false;
-        }
-    }
-
-    private static void handleTennoAltFireKey(Minecraft mc, LocalPlayer player, ItemStack held, CleanroomGunProfile profile, long nowMs) {
-        if (!(held.getItem() instanceof TennoGunItem tenno) || !tenno.profile().alternate()) {
-            tennoAltDryLatched = false;
-            return;
-        }
-        TennoGunSpec spec = tenno.profile();
-        TennoGunStats stats = TennoGunStats.of(player, held);
-        for (var km : mc.options.keyMappings) {
-            if (!"key.destiny2mc.tenno_alt".equals(km.getName())) {
-                continue;
-            }
-            boolean altDown = km.isDown();
-            boolean altEdge = km.consumeClick();
-            if (!altDown) {
-                tennoAltDryLatched = false;
-            }
-            if (reloadingClient || boltingClient || isActionLockedByParkour(player) || nowMs < drawReadyAtMs || nowMs < nextTennoAltWallMs) {
-                return;
-            }
-            if (spec.family == TennoGunSpec.Family.CEDO) {
-                if (altEdge || altDown) {
-                    long cdMs = Math.max(800L, stats.shotTicks(50) * 50L);
-                    nextTennoAltWallMs = nowMs + cdMs;
-                    PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
-                    triggerClientShotVisualsAndSpline(player, held, profile, true);
-                }
-            } else if ("phantasma_prime".equals(spec.id())) {
-                if (altEdge) {
-                    nextTennoAltWallMs = nowMs + 1400L;
-                    PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
-                    triggerClientShotVisualsAndSpline(player, held, profile, true);
-                }
-            } else if (spec.family == TennoGunSpec.Family.BUBONICO) {
-                if (altDown || altEdge) {
-                    GunStateComponent gs = GunStateAccess.getOrInit(held, player);
-                    if (!player.isCreative() && gs.magazineAmmo() < 9) {
-                        if (!tennoAltDryLatched) {
-                            tennoAltDryLatched = true;
-                            CleanroomSoundEngine.playDryFireOnce(player);
-                        }
-                        return;
-                    }
-                    long intervalMs = Math.max(150L, stats.shotTicks(5) * 50L);
-                    nextTennoAltWallMs = nowMs + intervalMs;
-                    PacketDistributor.sendToServer(new TennoIntent((byte) 2, clientAiming));
-                    triggerClientShotVisualsAndSpline(player, held, profile, true);
-                }
-            }
-            return;
         }
     }
 
@@ -499,22 +421,8 @@ public final class CleanroomClientController {
         PacketDistributor.sendToServer(new CleanroomPayloads.ReloadIntentPayload(CleanroomPayloads.RELOAD_START));
     }
 
-    private static boolean isActionLockedByParkour(LocalPlayer player) {
-        ParkourState ps = ParkourData.stateOf(player);
-        return ps == ParkourState.ROLL || ps == ParkourState.MANTLE;
-    }
-
-    /**
-     * Exempts mid-air movement and active Parkour 2.0 combat states (Slide, Bullet/Double Jump,
-     * Jump Kick, Aim Glide, Wall Dash, Wall Latch) from ground sprint-to-fire lockouts while
-     * pausing weapon fire cleanly during tucked Dodge Rolls and two-handed Ledge Mantles.
-     */
     private static boolean isSprintBlockingWeapon(LocalPlayer player) {
-        ParkourState ps = ParkourData.stateOf(player);
-        if (ps == ParkourState.ROLL || ps == ParkourState.MANTLE) {
-            return true;
-        }
-        if (!player.onGround() || ps != ParkourState.NONE) {
+        if (!player.onGround()) {
             return false;
         }
         return player.isSprinting() && !player.isCrouching() && player.getPose() != Pose.SWIMMING;
@@ -528,13 +436,6 @@ public final class CleanroomClientController {
             boolean attackPressed,
             long nowMs
     ) {
-        if (com.jax.destiny2mc.progression.ProgressionComponents.isJammed(held)) {
-            continuousBeamActive = false;
-            if (attackPressed) {
-                CleanroomSoundEngine.playDryFireOnce(player);
-            }
-            return;
-        }
         if (reloadingClient || boltingClient || nowMs < drawReadyAtMs || isSprintBlockingWeapon(player)) {
             continuousBeamActive = false;
             if (chargeProgress > 0.0f) {

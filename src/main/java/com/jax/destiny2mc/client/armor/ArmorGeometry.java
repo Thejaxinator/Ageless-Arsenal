@@ -30,26 +30,14 @@ final class ArmorGeometry {
         "riveted_chestplate",
         "tactical_greaves",
         "ironshod_sabatons",
-        "outrider_cowl",
-        "transference_cuirass",
-        "agile_tassets",
-        "mag_latch_spurs",
         "knight_errant_helm",
         "vanguard_field_plate",
         "rangers_braced_legs",
         "pathfinder_boots",
-        "solaris_rebreather",
-        "coolant_exo_harness",
-        "rig_jockey_trousers",
-        "magnetic_workboots",
         "iron_companion_helm",
         "iron_companion_vestments",
         "ironbreed_greaves",
         "wolfswood_boots",
-        "dex_vanguard_neuroptics",
-        "orokin_alloy_carapace",
-        "gilded_cuisses",
-        "prime_parkour_greaves",
         "cosmoclast_helm",
         "cosmoclast_plate",
         "nanomania_cuisses",
@@ -65,8 +53,7 @@ final class ArmorGeometry {
         "synthoceps",
         "necrotic_grip",
         "lucky_pants",
-        "lion_rampant",
-        "gauss_redline_plating"
+        "lion_rampant"
     };
     static LayerDefinition layer(String id) {
         var mesh = new MeshDefinition();
@@ -514,69 +501,6 @@ final class ArmorGeometry {
                 box(root, "left_leg", "shin_trim_bar", 49, 50, 0f, 8.6f, -3.05f, 1f, 4f, 1f, 0f, 0f, 0f, -0.14f);
                 box(root, "left_leg", "heavy_kick_sabaton", 55, 50, 0f, 11.4f, -0.8f, 4f, 2f, 5f, 0f, 0f, 0f, 0.3f);
             }
-            case "outrider_cowl" -> {
-                box(root, "head", "enclosed_shell", 1, 1, 0f, -4f, 0f, 8f, 8f, 8f, 0f, 0f, 0f, 0.34f);
-                box(root, "head", "sleek_face_carapace", 35, 1, 0f, -3.9f, -4.15f, 6f, 7f, 2f, 6f, 0f, 0f, 0.1f);
-                box(root, "head", "dorsal_aero_fin", 53, 1, 0f, -8.3f, 0.8f, 2f, 2f, 8f, -14f, 0f, 0f, 0.08f);
-                box(root, "head", "occipital_tail", 75, 1, 0f, -6.2f, 4.5f, 3f, 3f, 3f, -24f, 0f, 0f, 0f);
-                box(root, "head", "lotus_v_seam", 89, 1, -1.15f, -4.2f, -5.05f, 1f, 5f, 1f, 6f, 0f, -22f, -0.16f);
-                box(root, "head", "swept_cheek_wing", 95, 1, -3.6f, -3.2f, -1.2f, 2f, 4f, 6f, -12f, -10f, 14f, 0f);
-                box(root, "head", "gold_temple_pin", 113, 1, -3.9f, -5.5f, -2.4f, 1f, 1f, 3f, -10f, 0f, 0f, -0.08f);
-                box(root, "head", "lotus_v_seam_2", 123, 1, 1.15f, -4.2f, -5.05f, 1f, 5f, 1f, 6f, 0f, 22f, -0.16f);
-                box(root, "head", "swept_cheek_wing_2", 129, 1, 3.6f, -3.2f, -1.2f, 2f, 4f, 6f, -12f, 10f, -14f, 0f);
-                box(root, "head", "gold_temple_pin_2", 147, 1, 3.9f, -5.5f, -2.4f, 1f, 1f, 3f, -10f, 0f, 0f, -0.08f);
-                box(root, "head", "forehead_lotus_node", 157, 1, 0f, -6.2f, -5.05f, 1f, 2f, 1f, 0f, 0f, 0f, -0.12f);
-            }
-            case "transference_cuirass" -> {
-                box(root, "body", "body_liner", 163, 1, 0f, 5.9f, 0f, 8f, 12f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "right_arm", "sleeve", 189, 1, -1f, 4f, 0f, 4f, 12f, 4f, 0f, 0f, 0f, 0.2f);
-                box(root, "left_arm", "sleeve", 207, 1, 1f, 4f, 0f, 4f, 12f, 4f, 0f, 0f, 0f, 0.2f);
-                box(root, "body", "upper_pectoral_shell", 225, 1, 0f, 3.2f, -1.2f, 8f, 5f, 4f, 0f, 0f, 0f, 0.26f);
-                box(root, "body", "tapered_waist_corset", 1, 19, 0f, 8.2f, -0.6f, 6f, 5f, 4f, 0f, 0f, 0f, 0.22f);
-                box(root, "body", "transference_bezel", 23, 19, 0f, 4.1f, -3.65f, 3f, 3f, 1f, 0f, 0f, 45f, -0.12f);
-                box(root, "body", "transference_core", 33, 19, 0f, 4.1f, -4.05f, 2f, 2f, 1f, 0f, 0f, 45f, -0.18f);
-                box(root, "body", "collar_clavicle", 41, 19, -2.2f, 1.2f, -2.8f, 4f, 1f, 2f, 0f, 0f, 20f, 0f);
-                box(root, "right_arm", "aero_spaulder", 55, 19, -2.1f, -0.6f, 0.2f, 5f, 3f, 5f, -8f, 0f, 24f, 0f);
-                box(root, "right_arm", "spaulder_wingtip", 77, 19, -3.6f, -2.1f, 0.6f, 2f, 3f, 4f, -14f, 0f, 32f, 0f);
-                box(root, "right_arm", "spaulder_energy_slit", 91, 19, -3.1f, -0.8f, -2.1f, 2f, 1f, 1f, 0f, 0f, 24f, -0.14f);
-                box(root, "right_arm", "sleek_bracer", 99, 19, -1.1f, 6.4f, 0f, 4f, 5f, 4f, 0f, 0f, 0f, 0.32f);
-                box(root, "right_arm", "ulnar_blade_fin", 117, 19, -2.7f, 6.2f, 1.1f, 1f, 5f, 2f, 12f, 0f, -10f, 0f);
-                box(root, "body", "collar_clavicle_2", 125, 19, 2.2f, 1.2f, -2.8f, 4f, 1f, 2f, 0f, 0f, -20f, 0f);
-                box(root, "left_arm", "aero_spaulder", 139, 19, 2.1f, -0.6f, 0.2f, 5f, 3f, 5f, -8f, 0f, -24f, 0f);
-                box(root, "left_arm", "spaulder_wingtip", 161, 19, 3.6f, -2.1f, 0.6f, 2f, 3f, 4f, -14f, 0f, -32f, 0f);
-                box(root, "left_arm", "spaulder_energy_slit", 175, 19, 3.1f, -0.8f, -2.1f, 2f, 1f, 1f, 0f, 0f, -24f, -0.14f);
-                box(root, "left_arm", "sleek_bracer", 183, 19, 1.1f, 6.4f, 0f, 4f, 5f, 4f, 0f, 0f, 0f, 0.32f);
-                box(root, "left_arm", "ulnar_blade_fin", 201, 19, 2.7f, 6.2f, 1.1f, 1f, 5f, 2f, 12f, 0f, 10f, 0f);
-                box(root, "body", "syandana_pylon", 209, 19, -2f, 2.4f, 3.1f, 1f, 4f, 2f, -15f, 0f, -12f, 0f);
-                box(root, "body", "pylon_vent", 217, 19, -2f, 2.4f, 4f, 1f, 2f, 1f, -15f, 0f, -12f, -0.15f);
-                box(root, "body", "syandana_pylon_2", 223, 19, 2f, 2.4f, 3.1f, 1f, 4f, 2f, -15f, 0f, 12f, 0f);
-                box(root, "body", "pylon_vent_2", 231, 19, 2f, 2.4f, 4f, 1f, 2f, 1f, -15f, 0f, 12f, -0.15f);
-            }
-            case "agile_tassets" -> {
-                box(root, "right_leg", "thigh_liner", 237, 19, 0f, 3.3f, 0f, 4f, 7f, 4f, 0f, 0f, 0f, 0.21f);
-                box(root, "left_leg", "thigh_liner", 1, 32, 0f, 3.3f, 0f, 4f, 7f, 4f, 0f, 0f, 0f, 0.21f);
-                box(root, "body", "belt", 19, 32, 0f, 11.25f, 0f, 8f, 2f, 4f, 0f, 0f, 0f, 0.42f);
-                box(root, "right_leg", "flared_hip_tasset", 45, 32, -2.1f, 2.8f, 0.2f, 2f, 6f, 5f, -10f, 0f, 18f, 0f);
-                box(root, "right_leg", "tasset_gold_edge", 61, 32, -2.9f, 2.8f, -1.8f, 1f, 5f, 1f, -10f, 0f, 18f, -0.1f);
-                box(root, "left_leg", "flared_hip_tasset", 67, 32, 2.1f, 2.8f, 0.2f, 2f, 6f, 5f, -10f, 0f, -18f, 0f);
-                box(root, "left_leg", "tasset_gold_edge", 83, 32, 2.9f, 2.8f, -1.8f, 1f, 5f, 1f, -10f, 0f, -18f, -0.1f);
-                box(root, "body", "tenno_pendulum_sash", 89, 32, 0f, 13f, -2.7f, 3f, 5f, 1f, -5f, 0f, 0f, 0f);
-                box(root, "body", "pendulum_gem", 99, 32, 0f, 14.2f, -3.2f, 1f, 2f, 1f, -5f, 0f, 0f, -0.14f);
-            }
-            case "mag_latch_spurs" -> {
-                box(root, "right_leg", "greave_liner", 105, 32, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "left_leg", "greave_liner", 123, 32, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "right_leg", "pointed_knee_crest", 141, 32, 0f, 5.2f, -2.3f, 3f, 3f, 2f, -16f, 0f, 0f, 0f);
-                box(root, "right_leg", "sleek_shin_carapace", 153, 32, 0f, 8.6f, -1.9f, 4f, 5f, 2f, 6f, 0f, 0f, 0f);
-                box(root, "right_leg", "split_tabi_toe", 167, 32, 0f, 11.5f, -0.8f, 4f, 2f, 5f, 0f, 0f, 0f, 0.2f);
-                box(root, "right_leg", "ankle_stabilizer_fin", 187, 32, -2.2f, 8.6f, 1.4f, 1f, 4f, 3f, -18f, 0f, 14f, 0f);
-                box(root, "right_leg", "mag_latch_spur", 197, 32, 0f, 10.4f, 2.5f, 2f, 2f, 2f, -22f, 0f, 0f, -0.1f);
-                box(root, "left_leg", "pointed_knee_crest", 207, 32, 0f, 5.2f, -2.3f, 3f, 3f, 2f, -16f, 0f, 0f, 0f);
-                box(root, "left_leg", "sleek_shin_carapace", 219, 32, 0f, 8.6f, -1.9f, 4f, 5f, 2f, 6f, 0f, 0f, 0f);
-                box(root, "left_leg", "split_tabi_toe", 233, 32, 0f, 11.5f, -0.8f, 4f, 2f, 5f, 0f, 0f, 0f, 0.2f);
-                box(root, "left_leg", "ankle_stabilizer_fin", 1, 45, 2.2f, 8.6f, 1.4f, 1f, 4f, 3f, -18f, 0f, -14f, 0f);
-                box(root, "left_leg", "mag_latch_spur", 11, 45, 0f, 10.4f, 2.5f, 2f, 2f, 2f, -22f, 0f, 0f, -0.1f);
-            }
             case "knight_errant_helm" -> {
                 box(root, "head", "enclosed_shell", 1, 1, 0f, -4f, 0f, 8f, 8f, 8f, 0f, 0f, 0f, 0.34f);
                 box(root, "head", "close_helm_visor_plate", 35, 1, 0f, -4.1f, -3.95f, 7f, 5f, 2f, 0f, 0f, 0f, 0.08f);
@@ -632,66 +556,6 @@ final class ArmorGeometry {
                 box(root, "left_leg", "vanguard_greave", 211, 33, 0f, 8.6f, -2f, 4f, 5f, 2f, 4f, 0f, 0f, 0.14f);
                 box(root, "left_leg", "orange_calf_stripe", 225, 33, 1.6f, 8.4f, -1.2f, 1f, 4f, 2f, 0f, 0f, -5f, -0.08f);
                 box(root, "left_leg", "armored_sabaton", 233, 33, 0f, 11.45f, -0.6f, 4f, 2f, 5f, 0f, 0f, 0f, 0.26f);
-            }
-            case "solaris_rebreather" -> {
-                box(root, "head", "enclosed_shell", 1, 1, 0f, -4f, 0f, 8f, 8f, 8f, 0f, 0f, 0f, 0.34f);
-                box(root, "head", "welder_face_box", 35, 1, 0f, -4.1f, -3.8f, 7f, 6f, 2f, 0f, 0f, 0f, 0.14f);
-                box(root, "head", "viewport_housing", 55, 1, 0f, -4.3f, -4.65f, 3f, 5f, 1f, 0f, 0f, 0f, 0f);
-                box(root, "head", "vertical_welder_lens", 65, 1, 0f, -4.3f, -5.1f, 2f, 4f, 1f, 0f, 0f, 0f, -0.12f);
-                box(root, "head", "top_roll_bar", 73, 1, 0f, -8.35f, -0.5f, 8f, 1f, 7f, 0f, 0f, 0f, 0.08f);
-                box(root, "head", "side_roll_strut", 105, 1, -3.9f, -4.6f, -2.2f, 1f, 7f, 1f, 8f, 0f, 0f, 0f);
-                box(root, "head", "coolant_jaw_hose", 111, 1, -2.7f, -1.1f, -3.6f, 2f, 2f, 3f, 18f, -14f, 16f, 0f);
-                box(root, "head", "side_roll_strut_2", 123, 1, 3.9f, -4.6f, -2.2f, 1f, 7f, 1f, 8f, 0f, 0f, 0f);
-                box(root, "head", "coolant_jaw_hose_2", 129, 1, 2.7f, -1.1f, -3.6f, 2f, 2f, 3f, 18f, 14f, -16f, 0f);
-                box(root, "head", "rear_junction_box", 141, 1, 0f, -3.8f, 4.3f, 5f, 4f, 2f, 0f, 0f, 0f, 0f);
-            }
-            case "coolant_exo_harness" -> {
-                box(root, "body", "body_liner", 157, 1, 0f, 5.9f, 0f, 8f, 12f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "right_arm", "sleeve", 183, 1, -1f, 4f, 0f, 4f, 12f, 4f, 0f, 0f, 0f, 0.2f);
-                box(root, "left_arm", "sleeve", 201, 1, 1f, 4f, 0f, 4f, 12f, 4f, 0f, 0f, 0f, 0.2f);
-                box(root, "body", "hazmat_harness_rig", 219, 1, 0f, 4.6f, -0.9f, 8f, 8f, 4f, 0f, 0f, 0f, 0.3f);
-                box(root, "body", "coolant_chamber", 245, 1, 0f, 4.4f, -3.45f, 4f, 5f, 1f, 0f, 0f, 0f, 0f);
-                box(root, "body", "coolant_fluid_glow", 1, 19, 0f, 4.5f, -3.9f, 3f, 4f, 1f, 0f, 0f, 0f, -0.1f);
-                box(root, "body", "cage_bar_mid", 11, 19, 0f, 4.5f, -4.3f, 4f, 1f, 1f, 0f, 0f, 0f, -0.18f);
-                box(root, "right_arm", "industrial_pauldron", 23, 19, -1.9f, -0.1f, 0f, 5f, 3f, 5f, 0f, 0f, 6f, 0.12f);
-                box(root, "right_arm", "hydraulic_cylinder", 45, 19, -3.4f, 2.6f, 0f, 1f, 6f, 2f, 0f, 0f, 4f, 0f);
-                box(root, "right_arm", "piston_rod", 53, 19, -3.4f, 6.2f, 0f, 1f, 4f, 1f, 0f, 0f, 0f, -0.1f);
-                box(root, "right_arm", "welder_gauntlet", 59, 19, -1.2f, 6.8f, 0f, 4f, 4f, 4f, 0f, 0f, 0f, 0.4f);
-                box(root, "left_arm", "industrial_pauldron", 77, 19, 1.9f, -0.1f, 0f, 5f, 3f, 5f, 0f, 0f, -6f, 0.12f);
-                box(root, "left_arm", "hydraulic_cylinder", 99, 19, 3.4f, 2.6f, 0f, 1f, 6f, 2f, 0f, 0f, -4f, 0f);
-                box(root, "left_arm", "piston_rod", 107, 19, 3.4f, 6.2f, 0f, 1f, 4f, 1f, 0f, 0f, 0f, -0.1f);
-                box(root, "left_arm", "welder_gauntlet", 113, 19, 1.2f, 6.8f, 0f, 4f, 4f, 4f, 0f, 0f, 0f, 0.4f);
-                box(root, "body", "exo_spine_rack", 131, 19, 0f, 4.6f, 2.8f, 7f, 6f, 2f, 0f, 0f, 0f, 0f);
-                box(root, "body", "coolant_tank_body", 151, 19, -2.2f, 4.4f, 4.1f, 2f, 7f, 2f, 0f, 0f, 0f, 0f);
-                box(root, "body", "coolant_tank_cap", 161, 19, -2.2f, 0.8f, 4.1f, 2f, 1f, 2f, 0f, 0f, 0f, 0.1f);
-                box(root, "body", "coolant_tank_window", 171, 19, -2.2f, 4.4f, 5.15f, 1f, 4f, 1f, 0f, 0f, 0f, -0.12f);
-                box(root, "body", "coolant_tank_body_2", 177, 19, 2.2f, 4.4f, 4.1f, 2f, 7f, 2f, 0f, 0f, 0f, 0f);
-                box(root, "body", "coolant_tank_cap_2", 187, 19, 2.2f, 0.8f, 4.1f, 2f, 1f, 2f, 0f, 0f, 0f, 0.1f);
-                box(root, "body", "coolant_tank_window_2", 197, 19, 2.2f, 4.4f, 5.15f, 1f, 4f, 1f, 0f, 0f, 0f, -0.12f);
-            }
-            case "rig_jockey_trousers" -> {
-                box(root, "right_leg", "thigh_liner", 203, 19, 0f, 3.3f, 0f, 4f, 7f, 4f, 0f, 0f, 0f, 0.21f);
-                box(root, "left_leg", "thigh_liner", 221, 19, 0f, 3.3f, 0f, 4f, 7f, 4f, 0f, 0f, 0f, 0.21f);
-                box(root, "body", "belt", 1, 32, 0f, 11.25f, 0f, 8f, 2f, 4f, 0f, 0f, 0f, 0.42f);
-                box(root, "right_leg", "exo_thigh_rail", 27, 32, -2.2f, 3.2f, 0f, 1f, 7f, 2f, 0f, 0f, 0f, 0f);
-                box(root, "right_leg", "servo_hip_joint", 35, 32, -2.3f, 0.8f, 0f, 2f, 2f, 2f, 0f, 0f, 0f, -0.05f);
-                box(root, "right_leg", "canvas_knee_pad", 45, 32, 0f, 4.2f, -1.9f, 4f, 3f, 1f, 0f, 0f, 0f, 0.12f);
-                box(root, "left_leg", "exo_thigh_rail", 57, 32, 2.2f, 3.2f, 0f, 1f, 7f, 2f, 0f, 0f, 0f, 0f);
-                box(root, "left_leg", "servo_hip_joint", 65, 32, 2.3f, 0.8f, 0f, 2f, 2f, 2f, 0f, 0f, 0f, -0.05f);
-                box(root, "left_leg", "canvas_knee_pad", 75, 32, 0f, 4.2f, -1.9f, 4f, 3f, 1f, 0f, 0f, 0f, 0.12f);
-                box(root, "body", "heavy_tool_box", 87, 32, -2.6f, 11.4f, -2.6f, 3f, 2f, 2f, 0f, 0f, 0f, 0f);
-            }
-            case "magnetic_workboots" -> {
-                box(root, "right_leg", "greave_liner", 99, 32, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "left_leg", "greave_liner", 117, 32, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "right_leg", "exo_lower_strut", 135, 32, -2.2f, 8.2f, 0f, 1f, 6f, 2f, 0f, 0f, 0f, 0f);
-                box(root, "right_leg", "heavy_deck_shin", 143, 32, 0f, 8.5f, -2.1f, 4f, 5f, 2f, 0f, 0f, 0f, 0.2f);
-                box(root, "right_leg", "mag_clamp_boot", 157, 32, 0f, 11.3f, -0.7f, 5f, 2f, 6f, 0f, 0f, 0f, 0.22f);
-                box(root, "right_leg", "mag_lock_light", 181, 32, 0f, 11.3f, -3.7f, 2f, 1f, 1f, 0f, 0f, 0f, -0.12f);
-                box(root, "left_leg", "exo_lower_strut", 189, 32, 2.2f, 8.2f, 0f, 1f, 6f, 2f, 0f, 0f, 0f, 0f);
-                box(root, "left_leg", "heavy_deck_shin", 197, 32, 0f, 8.5f, -2.1f, 4f, 5f, 2f, 0f, 0f, 0f, 0.2f);
-                box(root, "left_leg", "mag_clamp_boot", 211, 32, 0f, 11.3f, -0.7f, 5f, 2f, 6f, 0f, 0f, 0f, 0.22f);
-                box(root, "left_leg", "mag_lock_light", 235, 32, 0f, 11.3f, -3.7f, 2f, 1f, 1f, 0f, 0f, 0f, -0.12f);
             }
             case "iron_companion_helm" -> {
                 box(root, "head", "enclosed_shell", 1, 1, 0f, -4f, 0f, 8f, 8f, 8f, 0f, 0f, 0f, 0.34f);
@@ -752,65 +616,6 @@ final class ArmorGeometry {
                 box(root, "left_leg", "knightly_shin_greave", 59, 45, 0f, 8.6f, -2f, 4f, 5f, 2f, 4f, 0f, 0f, 0.16f);
                 box(root, "left_leg", "wolfswood_sabaton", 73, 45, 0f, 11.45f, -0.7f, 4f, 2f, 5f, 0f, 0f, 0f, 0.26f);
                 box(root, "left_leg", "sabaton_gold_ridge", 93, 45, 0f, 11.1f, -2.9f, 2f, 1f, 2f, 12f, 0f, 0f, -0.1f);
-            }
-            case "dex_vanguard_neuroptics" -> {
-                box(root, "head", "enclosed_shell", 1, 1, 0f, -4f, 0f, 8f, 8f, 8f, 0f, 0f, 0f, 0.34f);
-                box(root, "head", "porcelain_face", 35, 1, 0f, -4f, -4.15f, 6f, 7f, 2f, 0f, 0f, 0f, 0.14f);
-                box(root, "head", "void_lotus_slit", 53, 1, 0f, -4.2f, -4.95f, 1f, 5f, 1f, 0f, 0f, 0f, -0.12f);
-                box(root, "head", "void_brow_gem", 59, 1, 0f, -6.3f, -4.95f, 2f, 1f, 1f, 0f, 0f, 0f, -0.1f);
-                box(root, "head", "orokin_horn_root", 67, 1, -3.8f, -5.2f, -1.2f, 1f, 4f, 3f, 12f, 0f, 18f, 0f);
-                box(root, "head", "orokin_horn_spire", 77, 1, -4.6f, -8.8f, -0.2f, 1f, 5f, 2f, -8f, 0f, -14f, 0f);
-                box(root, "head", "orokin_cheek_filigree", 85, 1, -2.4f, -2.6f, -4.65f, 1f, 4f, 1f, 0f, 0f, 22f, -0.12f);
-                box(root, "head", "orokin_horn_root_2", 91, 1, 3.8f, -5.2f, -1.2f, 1f, 4f, 3f, 12f, 0f, -18f, 0f);
-                box(root, "head", "orokin_horn_spire_2", 101, 1, 4.6f, -8.8f, -0.2f, 1f, 5f, 2f, -8f, 0f, 14f, 0f);
-                box(root, "head", "orokin_cheek_filigree_2", 109, 1, 2.4f, -2.6f, -4.65f, 1f, 4f, 1f, 0f, 0f, -22f, -0.12f);
-                box(root, "head", "prime_crown_ring", 115, 1, 0f, -8.2f, 0.5f, 4f, 1f, 6f, 0f, 0f, 0f, 0.08f);
-            }
-            case "orokin_alloy_carapace" -> {
-                box(root, "body", "body_liner", 137, 1, 0f, 5.9f, 0f, 8f, 12f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "right_arm", "sleeve", 163, 1, -1f, 4f, 0f, 4f, 12f, 4f, 0f, 0f, 0f, 0.2f);
-                box(root, "left_arm", "sleeve", 181, 1, 1f, 4f, 0f, 4f, 12f, 4f, 0f, 0f, 0f, 0.2f);
-                box(root, "body", "porcelain_prime_cuirass", 199, 1, 0f, 4.2f, -1f, 8f, 7f, 4f, 0f, 0f, 0f, 0.3f);
-                box(root, "body", "void_sternum_conduit", 225, 1, 0f, 4.4f, -3.75f, 2f, 5f, 1f, 0f, 0f, 0f, -0.14f);
-                box(root, "body", "gold_filigree_rib", 233, 1, -2.2f, 4.2f, -3.45f, 1f, 6f, 1f, 0f, 0f, 24f, -0.08f);
-                box(root, "right_arm", "prime_porcelain_pauldron", 1, 19, -1.9f, -0.4f, 0f, 5f, 4f, 5f, 0f, 0f, 14f, 0.12f);
-                box(root, "right_arm", "orokin_gold_arch", 23, 19, -3.4f, -1.6f, 0f, 2f, 4f, 6f, 0f, 0f, 22f, 0f);
-                box(root, "right_arm", "pauldron_void_vent", 41, 19, -3.1f, -0.4f, -2.65f, 2f, 1f, 1f, 0f, 0f, 14f, -0.14f);
-                box(root, "right_arm", "prime_vambrace", 49, 19, -1.15f, 6.5f, 0f, 4f, 5f, 4f, 0f, 0f, 0f, 0.36f);
-                box(root, "right_arm", "gold_vambrace_wing", 67, 19, -2.6f, 6.2f, 0.4f, 1f, 4f, 2f, -10f, 0f, 8f, 0f);
-                box(root, "body", "gold_filigree_rib_2", 75, 19, 2.2f, 4.2f, -3.45f, 1f, 6f, 1f, 0f, 0f, -24f, -0.08f);
-                box(root, "left_arm", "prime_porcelain_pauldron", 81, 19, 1.9f, -0.4f, 0f, 5f, 4f, 5f, 0f, 0f, -14f, 0.12f);
-                box(root, "left_arm", "orokin_gold_arch", 103, 19, 3.4f, -1.6f, 0f, 2f, 4f, 6f, 0f, 0f, -22f, 0f);
-                box(root, "left_arm", "pauldron_void_vent", 121, 19, 3.1f, -0.4f, -2.65f, 2f, 1f, 1f, 0f, 0f, -14f, -0.14f);
-                box(root, "left_arm", "prime_vambrace", 129, 19, 1.15f, 6.5f, 0f, 4f, 5f, 4f, 0f, 0f, 0f, 0.36f);
-                box(root, "left_arm", "gold_vambrace_wing", 147, 19, 2.6f, 6.2f, 0.4f, 1f, 4f, 2f, -10f, 0f, -8f, 0f);
-                box(root, "body", "dorsal_orokin_key", 155, 19, 0f, 3.6f, 3.4f, 5f, 5f, 1f, 0f, 0f, 45f, -0.05f);
-                box(root, "body", "dorsal_key_void_core", 169, 19, 0f, 3.6f, 3.9f, 2f, 2f, 1f, 0f, 0f, 45f, -0.12f);
-            }
-            case "gilded_cuisses" -> {
-                box(root, "right_leg", "thigh_liner", 177, 19, 0f, 3.3f, 0f, 4f, 7f, 4f, 0f, 0f, 0f, 0.21f);
-                box(root, "left_leg", "thigh_liner", 195, 19, 0f, 3.3f, 0f, 4f, 7f, 4f, 0f, 0f, 0f, 0.21f);
-                box(root, "body", "belt", 213, 19, 0f, 11.25f, 0f, 8f, 2f, 4f, 0f, 0f, 0f, 0.42f);
-                box(root, "right_leg", "porcelain_thigh_guard", 239, 19, -1.3f, 3f, -0.5f, 2f, 5f, 4f, 0f, 0f, 8f, 0.1f);
-                box(root, "right_leg", "gilded_hip_wing", 1, 32, -2.3f, 2.2f, -0.5f, 1f, 5f, 3f, -8f, 0f, 16f, 0f);
-                box(root, "left_leg", "porcelain_thigh_guard", 11, 32, 1.3f, 3f, -0.5f, 2f, 5f, 4f, 0f, 0f, -8f, 0.1f);
-                box(root, "left_leg", "gilded_hip_wing", 25, 32, 2.3f, 2.2f, -0.5f, 1f, 5f, 3f, -8f, 0f, -16f, 0f);
-                box(root, "body", "prime_front_drape", 35, 32, 0f, 13f, -2.65f, 4f, 5f, 1f, -4f, 0f, 0f, 0f);
-                box(root, "body", "prime_drape_trim", 47, 32, 0f, 13f, -3.05f, 1f, 5f, 1f, -4f, 0f, 0f, -0.14f);
-            }
-            case "prime_parkour_greaves" -> {
-                box(root, "right_leg", "greave_liner", 53, 32, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "left_leg", "greave_liner", 71, 32, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "right_leg", "golden_knee_wing", 89, 32, 0f, 5.2f, -2.3f, 4f, 3f, 2f, -14f, 0f, 6f, 0f);
-                box(root, "right_leg", "porcelain_shin", 103, 32, 0f, 8.6f, -2f, 4f, 5f, 2f, 4f, 0f, 0f, 0.16f);
-                box(root, "right_leg", "void_shin_vein", 117, 32, 0f, 8.6f, -3.05f, 1f, 4f, 1f, 4f, 0f, 0f, -0.16f);
-                box(root, "right_leg", "gilded_heel_fin", 123, 32, 0f, 9.8f, 2.2f, 2f, 3f, 2f, -18f, 0f, 0f, 0f);
-                box(root, "right_leg", "prime_sabaton", 133, 32, 0f, 11.45f, -0.6f, 4f, 2f, 5f, 0f, 0f, 0f, 0.24f);
-                box(root, "left_leg", "golden_knee_wing", 153, 32, 0f, 5.2f, -2.3f, 4f, 3f, 2f, -14f, 0f, -6f, 0f);
-                box(root, "left_leg", "porcelain_shin", 167, 32, 0f, 8.6f, -2f, 4f, 5f, 2f, 4f, 0f, 0f, 0.16f);
-                box(root, "left_leg", "void_shin_vein", 181, 32, 0f, 8.6f, -3.05f, 1f, 4f, 1f, 4f, 0f, 0f, -0.16f);
-                box(root, "left_leg", "gilded_heel_fin", 187, 32, 0f, 9.8f, 2.2f, 2f, 3f, 2f, -18f, 0f, 0f, 0f);
-                box(root, "left_leg", "prime_sabaton", 197, 32, 0f, 11.45f, -0.6f, 4f, 2f, 5f, 0f, 0f, 0f, 0.24f);
             }
             case "cosmoclast_helm" -> {
                 box(root, "head", "enclosed_shell", 1, 1, 0f, -4f, 0f, 8f, 8f, 8f, 0f, 0f, 0f, 0.34f);
@@ -1114,26 +919,6 @@ final class ArmorGeometry {
                 box(root, "left_leg", "jet_intake_cowl", 205, 1, 2.45f, 5.4f, 0.9f, 2f, 2f, 3f, 14f, 0f, -10f, 0.06f);
                 box(root, "left_leg", "aero_stabilizer_wing", 217, 1, 3.4f, 7.6f, 1.8f, 1f, 4f, 3f, -12f, 0f, -24f, 0f);
                 box(root, "left_leg", "vernier_exhaust_glow", 227, 1, 2.35f, 10.5f, 1.7f, 2f, 1f, 2f, 14f, 0f, -10f, -0.12f);
-            }
-            case "gauss_redline_plating" -> {
-                box(root, "right_leg", "greave_liner", 1, 1, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "left_leg", "greave_liner", 19, 1, 0f, 8.8f, 0f, 4f, 6f, 4f, 0f, 0f, 0f, 0.24f);
-                box(root, "right_leg", "aero_chrome_knee", 37, 1, 0f, 5f, -2.4f, 3f, 4f, 2f, -18f, 0f, 0f, 0.08f);
-                box(root, "right_leg", "gold_knee_crest", 49, 1, 0f, 4.6f, -3.1f, 1f, 3f, 1f, -18f, 0f, 0f, -0.1f);
-                box(root, "right_leg", "chrome_turbine_shin", 55, 1, 0f, 8.6f, -2f, 4f, 5f, 2f, 6f, 0f, 0f, 0.16f);
-                box(root, "right_leg", "shin_cyan_conduit", 69, 1, 0f, 8.6f, -3.05f, 1f, 4f, 1f, 6f, 0f, 0f, -0.14f);
-                box(root, "right_leg", "runner_blade_sole", 75, 1, 0f, 11.5f, -0.8f, 4f, 2f, 5f, 0f, 0f, 0f, 0.2f);
-                box(root, "right_leg", "redline_fin_housing", 95, 1, -2.1f, 7.4f, 0.4f, 2f, 5f, 3f, 0f, 0f, 8f, 0f);
-                box(root, "right_leg", "open_cyan_fin_upper", 107, 1, -3.3f, 6.2f, 0.6f, 1f, 3f, 3f, -16f, 0f, 34f, -0.08f);
-                box(root, "right_leg", "open_cyan_fin_lower", 117, 1, -3.2f, 8.6f, 0.8f, 1f, 3f, 3f, -22f, 0f, 28f, -0.08f);
-                box(root, "left_leg", "aero_chrome_knee", 127, 1, 0f, 5f, -2.4f, 3f, 4f, 2f, -18f, 0f, 0f, 0.08f);
-                box(root, "left_leg", "gold_knee_crest", 139, 1, 0f, 4.6f, -3.1f, 1f, 3f, 1f, -18f, 0f, 0f, -0.1f);
-                box(root, "left_leg", "chrome_turbine_shin", 145, 1, 0f, 8.6f, -2f, 4f, 5f, 2f, 6f, 0f, 0f, 0.16f);
-                box(root, "left_leg", "shin_cyan_conduit", 159, 1, 0f, 8.6f, -3.05f, 1f, 4f, 1f, 6f, 0f, 0f, -0.14f);
-                box(root, "left_leg", "runner_blade_sole", 165, 1, 0f, 11.5f, -0.8f, 4f, 2f, 5f, 0f, 0f, 0f, 0.2f);
-                box(root, "left_leg", "redline_fin_housing", 185, 1, 2.1f, 7.4f, 0.4f, 2f, 5f, 3f, 0f, 0f, -8f, 0f);
-                box(root, "left_leg", "open_cyan_fin_upper", 197, 1, 3.3f, 6.2f, 0.6f, 1f, 3f, 3f, -16f, 0f, -34f, -0.08f);
-                box(root, "left_leg", "open_cyan_fin_lower", 207, 1, 3.2f, 8.6f, 0.8f, 1f, 3f, 3f, -22f, 0f, -28f, -0.08f);
             }
             default -> throw new IllegalArgumentException("Unregistered wearable " + id);
         }

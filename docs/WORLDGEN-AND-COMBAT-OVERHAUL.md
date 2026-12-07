@@ -72,7 +72,6 @@ All duplicate legacy faction materials (`plundered_ether_alloy`, `scorch_ether_c
 | Taken | Inversion Knot | `destiny2mc:inversion_knot` |
 | Scorn | Dark-Ether Bellows | `destiny2mc:dark_ether_bellows` |
 | Dread | Resonant Tine | `destiny2mc:resonant_tine` |
-| Corpus | Corpus Fieldron Cell | `destiny2mc:fieldron_cell` |
 
 Every chest and barrel across all **33 `.nbt` structures** (**84 loot containers total, 0 empty containers**) rolls from these single-material loot tables:
 - `destiny2mc:chests/fallen_cache`: `ether_induction_coil` (`2–5`), `special_ammo`, `primary_mod_pack`, `conquest_token`, `summon_taniks` / `summon_sepiks_prime`, salvage ingots.
@@ -122,7 +121,6 @@ Every chest and barrel across all **33 `.nbt` structures** (**84 loot containers
 ### Regeneration & Shield Tuning
 - **`FallenMobEntity` Shields** (shared by Fallen, Hive, and Vex bosses): Boss shield recharge delay increased from `5s` (`100t`) to **`9s` (`180t`)**, and boss recharge rate reduced by **69%** (`0.45/tick` [`9.0/s`] -> `0.14/tick` [`2.8/s`]).
 - **`FrontierMob` Leash & Support Heals**: Out-of-combat leash heal delayed from `10s` to **`20s` (`400t`)** and cut from `6.0 HP/s` to **`1.0 HP/s` (`0.05/t`)**; bosses are now excluded from Servitor `tether` and Scorn `totem` heals (`tether`: `1.5 -> 0.6 HP`, `totem`: `2.5 -> 1.0 HP`).
-- **`CorpusCombat` Proto-Shields**: `corpus_bursa` reduced from `165 HP + 140 Shield` (`305` effective) to **`110 HP + 58 Shield`** (`168` effective); shield delay raised `4s -> 7s` (`140t`), regen rate cut by **55%**, and `corpus_osprey` shield pulse no longer recharges boss shields.
 - **`CombatMobEntity` & `LucentKnightEntity`**: Hive Knight wall-shield regen cut from `10.0 HP` (`0.25/t × 40t`) to **`3.2 HP`** (`0.08/t`); Vex Hobgoblin solar stasis heal cut from `9.1 HP` to **`3.6 HP`**; Lucent Knight `100->78 HP` & shield `24->12`.
 
 ---
@@ -130,7 +128,6 @@ Every chest and barrel across all **33 `.nbt` structures** (**84 loot containers
 ## 6. Cross-Faction & Minecraft Mob Combat AI
 
 ### 8-Faction Allegiance & Targeting Matrix (`FactionEnemies` + `FactionCombatEvents`)
-All eight mod enemy factions (`fallen`, `hive`, `vex`, `cabal`, `taken`, `scorn`, `dread`, `corpus`) now resolve unified faction identity and target selection:
 1. **Priority 1 (`HurtByTargetGoal`)**: Retaliates against any non-allied attacker (while ignoring accidental hits from same-faction squadmates via `isAlliedTo`).
 2. **Priority 2**: Targets `Player`s.
 3. **Priority 3**: Actively hunts rival Ageless Arsenals factions (`FactionEnemies.areRivalFactions` — e.g., Fallen vs Hive, Vex vs Cabal, Scorn vs Fallen).

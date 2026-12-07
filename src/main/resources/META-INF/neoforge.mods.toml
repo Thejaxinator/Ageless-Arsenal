@@ -4,11 +4,11 @@ license="Non-Commercial Fan Mod (All Rights Reserved)"
 
 [[mods]]
 modId="destiny2mc"
-version="8.0"
+version="10.0"
 displayName="Ageless Arsenal"
 logoFile="ageless_arsenal_8_0.png"
 authors="Thejaxinator"
-description='''Ageless Arsenal 8.0: Master 148 Destiny & Warframe weapons and 60 wearable armor pieces across 12 sets and 12 Exotics. Features Unified Rank 0-30 Weapon XP & Polarization, Rank 0-20 Armor XP & 3+1 Set Synergies, 4-Currency Wallet, 4-Slot Prismatic x Helminth Energy Binder, Void-Bound 2-Way Siphon & 4-Status Primer/Detonator Combat, SIVA Splice Arsenal, Weapon Fouling & Acoustic Aggro, Cryptarch Volatile Engram Rituals, and 8-Faction Strongholds.'''
+description='''Ageless Arsenal 10.0: Destiny & Marathon Arsenal Overhaul for NeoForge 1.21.1. Features Destiny & Tau Ceti IV Marathon Weapons, Authentic D1/D2 Subclass 3.0 Architecture (Solar, Arc, Void, Stasis, Strand & Prismatic Transcendence), Wearable Raid & Exotic Armor Sets, SIVA Splice Arsenal, Cryptarch Volatile Engram Rituals, and 7-Faction Strongholds.'''
 
 [[dependencies.destiny2mc]]
 modId="neoforge"
@@ -49,5 +49,3 @@ config="ageless.career.mixins.json"
 [[mixins]]
 config="ageless.world.mixins.json"
 
-[[mixins]]
-config="ageless.parkour.mixins.json"

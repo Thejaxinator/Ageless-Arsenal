@@ -10,7 +10,7 @@ import java.util.EnumMap;
 public record CleanroomGunProfile(
         ResourceLocation weaponId,
         int archetypeCode,
-        boolean tennoWeapon,
+        boolean secondaryFrame,
         boolean dualWield,
         FireMechanism fireMechanism,
         BoltMechanism bolt,

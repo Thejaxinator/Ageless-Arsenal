@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:gunsmith",
+  "result": "destiny2mc:v00_zeus_rg",
+  "costs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 12
+    },
+    {
+      "item": "destiny2mc:foundry_calibration_data",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:conduit_lens",
+      "count": 6
+    }
+  ]
+}

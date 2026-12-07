@@ -10,9 +10,9 @@ import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Renders ability icons across EnergyBinderScreen, WarframeBinderScreen, BinderInventory Drawer,
- * and all 6 AbilityHudStyles, switching dynamically between Official HD Bungie icons (64x64)
- * and PixelForge 16x16 Pixel Art icons via HudConfig.pixelArtIcons!
+ * Renders Subclass 3.0 ability, Aspect, and Fragment icons across SubclassSelectorScreen
+ * and the Destiny 2 / Minecraft HUD themes, switching between Official HD (64x64)
+ * and PixelForge (16x16) via HudConfig.pixelArtIcons.
  */
 public final class AbilityGlyph {
     private static final String DIRECTORY = "binder/ability/";
@@ -40,7 +40,6 @@ public final class AbilityGlyph {
             return;
         }
 
-        // Fallback to GUI sprite atlas for custom resource-pack or unknown IDs
         ResourceLocation name = abilityId == null || abilityId.isEmpty()
                 ? EMPTY : names.computeIfAbsent(abilityId, id -> {
             var path = ResourceLocation.tryBuild("destiny2mc", DIRECTORY + id);

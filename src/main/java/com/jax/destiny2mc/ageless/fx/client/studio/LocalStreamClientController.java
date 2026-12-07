@@ -8,7 +8,6 @@ import com.jax.destiny2mc.ageless.fx.client.FxRenderTypes;
 import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.mojang.blaze3d.systems.RenderSystem;
 import java.util.Optional;
@@ -80,9 +79,8 @@ public final class LocalStreamClientController {
             EffectProfile profile = GunFxArchetype.resolveWeaponProfile(held, EffectProfile.KINETIC);
             double range = resolveRange(held);
             RayHit hit = traceStream(mc, player, held, partial, camPos, range);
-            boolean kuvaChain = weaponId != null && "kuva_nukor".equals(weaponId.getPath());
             SPINE.step("gun:" + (weaponId != null ? weaponId : archetype.key()), hit.muzzleWorld, hit.hitWorld, spec, nowSec);
-            SPINE.drawCurvedStream(batcher, camPos, profile, spec, nowSec, kuvaChain, player, hit.victim);
+            SPINE.drawCurvedStream(batcher, camPos, profile, spec, nowSec, false, player, hit.victim);
             FxRenderTypes.flushAll(buffers);
         } finally {
             mvStack.popMatrix();
@@ -106,9 +104,6 @@ public final class LocalStreamClientController {
             return false;
         }
         long now = player.level().getGameTime();
-        if (held.getItem() instanceof TennoGunItem) {
-            return TennoGunItem.reloadUntil(held) <= now && TennoGunItem.magazine(player, held) > 0;
-        }
         if (held.getItem() instanceof DestinyGunItem d2 && d2.spec != null) {
             return GunDataHelper.getLong(held, "d2_rel_end") <= now && GunDataHelper.getMag(held, d2.spec) > 0;
         }
@@ -116,9 +111,6 @@ public final class LocalStreamClientController {
     }
 
     private static double resolveRange(ItemStack held) {
-        if (held.getItem() instanceof TennoGunItem tenno && tenno.profile() != null) {
-            return tenno.profile().range();
-        }
         if (held.getItem() instanceof DestinyGunItem d2 && d2.spec != null) {
             return d2.spec.range;
         }

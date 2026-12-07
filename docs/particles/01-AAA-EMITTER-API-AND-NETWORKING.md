@@ -6,7 +6,6 @@
 
 - `ParticleEmitterInfo.create(effek)` — Creates an anonymous one-shot emitter (`ONESHOTS` ring buffer).
 - `ParticleEmitterInfo.create(effek, emitterName)` — Creates or updates a **Named Emitter** (`NAMED` map) that refreshes smoothly in place without restarting animation phase.
-- `.profile(EffectProfile)` — Selects any of the 18 paracausal, faction, or Warframe combined elemental ramps (`KINETIC`, `SOLAR`, `ARC`, `VOID`, `STASIS`, `STRAND`, `TAKEN`, `SOULFIRE`, `RESONANCE`, `ETHER`, `DARK_ETHER`, `NANITE`, `VIRAL`, `CORROSIVE`, `RADIATION`, `MAGNETIC`, `BLAST`, `GAS`).
 - `.space(EmitterSpace)` — Targets `WORLD`, `FIRST_PERSON_MAINHAND`, or `FIRST_PERSON_OFFHAND`.
 - `.position(Vec3)` & `.endpoint(Vec3)` — Encodes `endpoint` over the wire as `(float dx, float dy, float dz)` relative to `start` (clamped to `512` blocks) so sub-block beam accuracy holds even near the world border.
 - `.bindOnEntity(Entity)` / `.entitySpaceRelativePosition(rx, ry, rz)` / `.useEntityHeadSpace(true)` — Tracks live interpolated entity body or view-head coordinates each render frame via a weak entity reference.

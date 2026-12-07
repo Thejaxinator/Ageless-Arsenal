@@ -23,7 +23,6 @@ Every magazine reload separates into two deterministic windows:
 | :--- | :--- | :--- |
 | `OPEN_BOLT` | Fusion Rifles, Trace/Microwave/Flame Beams, Rocket Launchers, Combat Bows, High-Cap LMGs (`mag >= 55`), Capacitor weapons | Feeds directly from battery/magazine |
 | `CLOSED_BOLT` | **All Destiny Snipers** (`izanagis_burden`, `whisper_of_the_worm`, `cloudstrike`, `darci`, `praedyths_revenge`, `wire_rifle`), Auto/Pulse/Scout Rifles, Hand Cannons, SMGs, Sidearms, Shotguns | Fires semi-automatically at RPM cadence while remaining smoothly in scope (`exitAdsOnBolt = false`); tracks chambered round for tactical vs. empty reloads |
-| `MANUAL_ACTION` | Optional clean-room primitive (unused by default Destiny/Tenno snipers) | Supports explicit `boltFeedMs -> boltActionMs` re-chambering if assigned |
 
 ## 4. Izanagi's Burden — Hold `[R]` Honed Edge (`tryLoadIzanagiHonedEdge`)
 

@@ -25,4 +25,3 @@ Ageless Arsenals pairs **Minecraft-styled `GL_NEAREST` pixel-art flipbook, ribbo
 | `resonance` | Pyramid amber-bronze beams, hex/tri-segmented telegraph rings, and geometric splinters |
 | `ether` / `dark_ether` | Eliksni ether-cyan and Scorn corrupted violet-ether arcs and warp columns |
 | `nanite` | Crimson-black SIVA core orbited by rotating red diamond `flipbook_shard` swarms |
-| `viral` / `corrosive` / `radiation` / `magnetic` / `blast` / `gas` | Dedicated Warframe combined-elemental 3-tone ramps |

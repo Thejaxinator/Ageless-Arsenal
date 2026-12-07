@@ -2,6 +2,7 @@ package com.jax.destiny2mc.item;
 
 import com.jax.destiny2mc.cleanroom.optic.OpticMountSlot;
 import com.jax.destiny2mc.cleanroom.state.CleanroomServerEngine;
+import com.jax.destiny2mc.marathon.MarathonWeapons;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
 import com.jax.destiny2mc.weapon.WeaponSpec;
@@ -13,7 +14,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,7 +22,7 @@ public class DestinyGunItem extends Item implements OpticMountSlot {
     public final WeaponSpec spec;
 
     public DestinyGunItem(WeaponSpec weaponSpec) {
-        super(new Item.Properties().stacksTo(1).rarity(weaponSpec.isExotic ? Rarity.EPIC : Rarity.RARE));
+        super(MarathonWeapons.buildItemProperties(weaponSpec));
         this.spec = weaponSpec;
     }
 
@@ -44,8 +44,7 @@ public class DestinyGunItem extends Item implements OpticMountSlot {
     @Override
     public void inventoryTick(ItemStack itemStack, Level level, Entity entity, int slot, boolean selected) {
         if (!level.isClientSide) {
-            WeaponPerkRegistry.ensureDualRollInitialized(itemStack, this.spec, level.getRandom());
-            WeaponPerkRegistry.onWeaponInventoryTick(itemStack, this.spec, level, entity, selected);
+            WeaponPerkRegistry.ensureDualRollInitialized(itemStack, this.spec, level.random);
             CleanroomServerEngine.tickInventoryStack(itemStack, level, entity, selected);
         }
     }
@@ -53,11 +52,14 @@ public class DestinyGunItem extends Item implements OpticMountSlot {
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void appendHoverText(ItemStack itemStack, Item.TooltipContext tooltipContext, List list, TooltipFlag tooltipFlag) {
-        list.add(Component.literal(this.spec.frameLabel).withStyle(this.spec.isExotic ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE));
+        list.add(Component.literal(this.spec.frameLabel).withStyle(MarathonWeapons.rarityColor(this.spec)));
         GearProgressionEngine.appendWeaponProgressionTooltip(itemStack, list);
         list.add(Component.literal(this.spec.perkTitle).withStyle(ChatFormatting.AQUA));
         list.add(Component.literal(this.spec.perkDesc).withStyle(ChatFormatting.GRAY));
         WeaponPerkRegistry.appendPerkTooltips(itemStack, this.spec, list);
-        list.add(Component.literal("[LMB] Fire  [RMB] ADS  [R] Reload  •  Inspect in Inventory").withStyle(ChatFormatting.DARK_GRAY));
+        String controls = MarathonWeapons.HOLD_R_IDS.contains(this.spec.id)
+                ? "[LMB] Fire  [RMB] ADS  [R] Reload  [Hold R] Alt-Mode  [O] HUD"
+                : "[LMB] Fire  [RMB] ADS  [R] Reload  [O] HUD Settings";
+        list.add(Component.literal(controls).withStyle(ChatFormatting.DARK_GRAY));
     }
 }

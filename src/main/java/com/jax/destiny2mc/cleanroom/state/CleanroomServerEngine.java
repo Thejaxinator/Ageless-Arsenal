@@ -17,8 +17,6 @@ import com.jax.destiny2mc.cleanroom.spec.FeedMechanism;
 import com.jax.destiny2mc.cleanroom.spec.FireMechanism;
 import com.jax.destiny2mc.frontier.FrontierAmmo;
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.parkour.ParkourData;
-import com.jax.destiny2mc.tenno.parkour.ParkourState;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
@@ -153,9 +151,7 @@ public final class CleanroomServerEngine {
             st.aiming = false;
             return;
         }
-        ParkourState ps = ParkourData.stateOf(player);
-        if (wantAim && (ps == ParkourState.ROLL || ps == ParkourState.MANTLE
-                || (profile.exitAdsOnReload() && st.reloadPhase.isReloading())
+        if (wantAim && ((profile.exitAdsOnReload() && st.reloadPhase.isReloading())
                 || (profile.exitAdsOnBolt() && st.bolting))) {
             st.aiming = false;
             return;
@@ -368,18 +364,7 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        ParkourState ps = ParkourData.stateOf(player);
-        // MK1-Strun shell-by-shell interruptible reload: firing mid-reload cancels reload and fires loaded shells!
-        if ("mk1_strun".equals(profile.weaponId().getPath()) && st.reloadPhase.isReloading()) {
-            GunStateComponent curGs = GunStateAccess.getOrInit(held, player);
-            if (curGs.magazineAmmo() > 0) {
-                st.reloadPhase = ReloadPhase.IDLE;
-                st.reloadStartedMs = -1L;
-                GunStateAccess.updateHeld(player, held, prev -> prev.withReloadWindow(0L, 0));
-            }
-        }
-        if (ps == ParkourState.ROLL || ps == ParkourState.MANTLE
-                || st.reloadPhase.isReloading() || st.bolting
+        if (st.reloadPhase.isReloading() || st.bolting
                 || remainingDrawMs(st) > 0L || st.sprintLockSeconds > 0.01f) {
             return;
         }
@@ -418,10 +403,7 @@ public final class CleanroomServerEngine {
             return;
         }
 
-        if (!com.jax.destiny2mc.progression.FoulingAndAcoustics.checkAndDegradeOnShot(player, held)) {
-            broadcastGunCue(player, CleanroomPayloads.CUE_DRY_FIRE, profile.weaponId(), 0.85f, 0.75f, CleanroomConfig.FOLEY_SOUND_DISTANCE);
-            return;
-        }
+        com.jax.destiny2mc.progression.MunitionsAndAcoustics.broadcastAcoustics(player, held);
         int honedStacks = (held.getItem() instanceof DestinyGunItem dg && dg.spec.perkId == 5)
                 ? gs.altModeFlag() : 0;
         boolean izanagiCat = honedStacks >= 4
@@ -524,15 +506,14 @@ public final class CleanroomServerEngine {
                 ? Math.min(1.0f, st.aimProgress + dtAim)
                 : Math.max(0.0f, st.aimProgress - dtAim * 1.12f);
 
-        ParkourState ps = ParkourData.stateOf(player);
-        if ((st.aiming || st.reloadPhase.isFeeding()) && player.onGround() && ps == ParkourState.NONE) {
+        if ((st.aiming || st.reloadPhase.isFeeding()) && player.onGround()) {
             player.setSprinting(false);
         }
 
         float dtSprint = Math.max(0L, nowMs - st.sprintUpdatedMs) / 1000.0f;
         st.sprintUpdatedMs = nowMs;
-        // Exempt airborne movement and active Parkour 2.0 combat states from sprint-to-fire lockouts
-        if (!player.onGround() || ps != ParkourState.NONE || player.isCrouching() || player.getPose() == Pose.SWIMMING) {
+        // Exempt airborne, crouching, and sliding states from ground sprint-to-fire lockouts
+        if (!player.onGround() || player.isCrouching() || player.getPose() == Pose.SWIMMING) {
             st.sprintLockSeconds = 0.0f;
         } else if (player.isSprinting()) {
             st.sprintLockSeconds = Math.min(profile.sprintRecoverySeconds(), st.sprintLockSeconds + dtSprint);

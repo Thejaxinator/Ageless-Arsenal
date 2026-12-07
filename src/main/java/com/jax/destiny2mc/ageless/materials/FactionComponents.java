@@ -22,7 +22,7 @@ import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.registries.RegisterEvent;
 
 /**
- * Single canonical material per enemy race across all 8 factions in Ageless Arsenals.
+ * Single canonical material per enemy race across all 7 Destiny factions in Ageless Arsenals.
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
 public final class FactionComponents {
@@ -42,8 +42,7 @@ public final class FactionComponents {
         new Salvage("cabal", "breech_seal"),
         new Salvage("taken", "inversion_knot"),
         new Salvage("scorn", "dark_ether_bellows"),
-        new Salvage("dread", "resonant_tine"),
-        new Salvage("corpus", "fieldron_cell")
+        new Salvage("dread", "resonant_tine")
     );
 
     public static ResourceLocation key(String path) {
@@ -60,7 +59,6 @@ public final class FactionComponents {
             case "taken" -> "inversion_knot";
             case "scorn" -> "dark_ether_bellows";
             case "dread" -> "resonant_tine";
-            case "corpus" -> "fieldron_cell";
             default -> "ether_induction_coil";
         };
     }

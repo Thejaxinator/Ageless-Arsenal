@@ -316,7 +316,7 @@ public final class ExoticRitualAndLoadoutEngine {
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "ui.toast.challenge_complete", 1.0f, 1.3f);
         player.displayClientMessage(Component.literal(
-                ritualName + " Complete: Exotic Engram Stabilized. Bring to Cryptarch Decoder or Energy Binder.")
+                ritualName + " Complete: Exotic Engram Stabilized. Bring to Cryptarch Decoder.")
                 .withStyle(ChatFormatting.GOLD), true);
     }
 

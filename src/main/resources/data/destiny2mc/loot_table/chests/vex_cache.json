@@ -85,21 +85,6 @@
         },
         {
           "type": "minecraft:item",
-          "name": "destiny2mc:maintenance_kit",
-          "weight": 3,
-          "functions": [
-            {
-              "function": "minecraft:set_count",
-              "count": {
-                "type": "minecraft:uniform",
-                "min": 1,
-                "max": 2
-              }
-            }
-          ]
-        },
-        {
-          "type": "minecraft:item",
           "name": "minecraft:quartz",
           "weight": 4,
           "functions": [
@@ -186,11 +171,6 @@
         {
           "type": "minecraft:empty",
           "weight": 8
-        },
-        {
-          "type": "minecraft:item",
-          "name": "destiny2mc:secondary_mod_pack",
-          "weight": 2
         },
         {
           "type": "minecraft:item",

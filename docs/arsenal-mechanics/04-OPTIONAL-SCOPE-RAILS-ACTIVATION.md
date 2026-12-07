@@ -21,4 +21,3 @@ git checkout -b experimental/scope-rails experimental/arsenal-mechanics
    );
    ItemStack updated = OpticMountSlot.copyWithOptic(gunStack, holoSight);
    ```
-3. **Zero Engine Changes Required:** `FirstPersonGunRenderer` and `CleanroomClientController.applyCleanroomViewportFov` already read `OpticMountSlot.resolve(stack)` when `isOpticMountEnabled()` is `true`, automatically applying the scope's eye-box translation and Dual-Pass tangent zoom while preserving Destiny 6-socket perks and Warframe `WeaponMod` cards untouched.

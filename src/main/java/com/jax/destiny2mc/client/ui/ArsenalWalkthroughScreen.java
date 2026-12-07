@@ -1,7 +1,7 @@
 package com.jax.destiny2mc.client.ui;
 
 import com.jax.destiny2mc.ModRegistries;
-import com.jax.destiny2mc.binder.BinderClientState;
+import com.jax.destiny2mc.binder.client.BinderProgressView;
 import com.jax.destiny2mc.binder.client.AbilityGlyph;
 import com.jax.destiny2mc.client.HudConfig;
 import com.jax.destiny2mc.client.HudSettingsScreen;
@@ -34,8 +34,8 @@ public final class ArsenalWalkthroughScreen extends Screen {
             "1. Tier & Engram Ladder",
             "2. Perk Node Leveling",
             "3. Foundry & Column Reroll",
-            "4. Subclass & Set A-D Swap",
-            "5. Bounties & Bore Care",
+            "4. Subclass 3.0 & Prismatic",
+            "5. Bounties & Munitions",
             "6. Faction Regions & Salvage"
     };
 
@@ -143,7 +143,7 @@ public final class ArsenalWalkthroughScreen extends Screen {
         int mc = player != null ? PlayerWallet.modComponents(player) : 0;
         int shards = player != null ? PlayerWallet.legendaryShards(player) : 0;
         int cores = player != null ? PlayerWallet.enhancementCores(player) : 0;
-        int career = BinderClientState.snapshot().careerLevel();
+        int career = BinderProgressView.read() != null ? BinderProgressView.read().level() : 1;
         drawScaledText(g, "• Glimmer: " + glim + "   • Mod Comp: " + mc, 30, 276, 0.70f, 0xFFD7E1EB);
         drawScaledText(g, "• Shards: " + shards + "    • Cores: " + cores, 30, 289, 0.70f, 0xFFD7E1EB);
         drawScaledText(g, "• Paracausal Level: " + career, 30, 302, 0.70f, D1_EXOTIC_GOLD);
@@ -505,8 +505,8 @@ public final class ArsenalWalkthroughScreen extends Screen {
         int eIdx = ((int) (tSec / 2.4)) % elems.length;
         int eCol = elemCols[eIdx];
 
-        drawSubStageShell(g, lx, sy, sw, sh, "126 ABILITIES & TIERS I-V", elems[eIdx].toUpperCase(), eCol, eCol & 0x00FFFFFF, tSec);
-        drawSubStageShell(g, rx, sy, sw, sh, "RANK I-III & SET A-D SWAP", "[G] FIELD SWAP", D1_UPGRADE_GREEN, 0x244838, tSec);
+        drawSubStageShell(g, lx, sy, sw, sh, "SUBCLASS 3.0 & PRISMATIC", elems[eIdx].toUpperCase(), eCol, eCol & 0x00FFFFFF, tSec);
+        drawSubStageShell(g, rx, sy, sw, sh, "ASPECTS, FACETS & SET A-D", "[G] FIELD SWAP", D1_UPGRADE_GREEN, 0x244838, tSec);
 
         int dcx = lx + sw / 2;
         int dcy = sy + 88;
@@ -534,26 +534,26 @@ public final class ArsenalWalkthroughScreen extends Screen {
 
         g.fill(lx + 12, sy + 240, lx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, lx + 12, sy + 240, sw - 24, 110, 0x38FFFFFF);
-        drawScaledText(g, "PARACAUSAL LEVEL & ABILITY TIERS", lx + 18, sy + 248, 0.70f, eCol);
+        drawScaledText(g, "6 SUBCLASSES & PRISMATIC TRANSCENDENCE", lx + 18, sy + 248, 0.70f, eCol);
         String[] tLines = {
-                "• Tier I (Lvl 1)  • Tier II (Lvl 8)  • Tier III (Lvl 16)",
-                "• Tier IV (Lvl 26) • Tier V Supers & Ultimates (Lvl 36)",
-                "• Spans 86 Paracausal Light & Darkness abilities plus",
-                "  40 Void-Bound Tenno powers."
+                "• Solar, Arc, Void (Light) • Stasis, Strand (Darkness)",
+                "• Prismatic Synthesis: Dual Light & Darkness meters + [B]!",
+                "• Open Subclass 3.0 via the Inventory 45° Subclass Diamond.",
+                "• All Supers, Jumps, Melees, Grenades, Aspects & Fragments."
         };
         for (int i = 0; i < tLines.length; i++) {
             drawScaledText(g, tLines[i], lx + 18, sy + 265 + i * 19, 0.64f, 0xFFD8E2EC);
         }
 
         int simRank = 1 + (((int) (tSec / 2.0)) % 3);
-        drawScaledText(g, "UPGRADE PREVIEW:  RANK " + ("I".repeat(simRank)) + " / III", rx + 16, sy + 48, 0.78f,
+        drawScaledText(g, "FRAGMENT SLOTS & STAT DELTAS (" + (3 + simRank) + " SLOTS)", rx + 16, sy + 48, 0.78f,
                 simRank == 3 ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
-        int cdBase = 48, cdTarget = 48 + (simRank - 1) * 22;
-        int potBase = 52, potTarget = 52 + (simRank - 1) * 20;
-        drawSimDeltaBar(g, rx + 16, sy + 68, sw - 32, "Cooldown Rate", cdBase, cdTarget,
-                simRank == 1 ? "Base CD" : (simRank == 2 ? "-12% CD" : "-24% CD ★"));
-        drawSimDeltaBar(g, rx + 16, sy + 96, sw - 32, "Light Potency", potBase, potTarget,
-                simRank == 1 ? "+0% Dmg" : (simRank == 2 ? "+18% Dmg" : "+35% Dmg ★"));
+        int cdBase = 50, cdTarget = 50 + (simRank - 1) * 18;
+        int potBase = 50, potTarget = 50 + (simRank - 1) * 16;
+        drawSimDeltaBar(g, rx + 16, sy + 68, sw - 32, "Discipline / Strength", cdBase, cdTarget,
+                simRank == 1 ? "+10 Stat" : (simRank == 2 ? "+20 Stat" : "+30 Stat"));
+        drawSimDeltaBar(g, rx + 16, sy + 96, sw - 32, "Resilience / Recovery", potBase, potTarget,
+                simRank == 1 ? "+10 Stat" : (simRank == 2 ? "+20 Stat" : "+30 Stat"));
 
         int activeSet = ((int) (tSec / 1.8)) % 4;
         drawScaledText(g, "ON-THE-FLY LOADOUT SETS  ([G] IN COMBAT)", rx + 16, sy + 138, 0.70f, TEXT_BRIGHT);
@@ -571,14 +571,14 @@ public final class ArsenalWalkthroughScreen extends Screen {
         drawSharpOutline(g, rx + 12, sy + 196, sw - 24, 154, 0x38FFFFFF);
         drawScaledText(g, "LOADOUT SETS & COOLDOWN INTEGRITY", rx + 18, sy + 204, 0.70f, D1_UPGRADE_GREEN);
         String[] sLines = {
-                "• Save 4 complete (4 Active [Z/X/C/V] + 2 Passive) builds",
-                "  inside the Energy Binder or Void-Bound Binder.",
-                "• Press [G] mid-fight (or click [A][B][C][D] in your",
-                "  Paracausal Side Menu) to swap loadouts at any time.",
-                "• Cooldowns track per Ability ID, so swapping sets",
-                "  preserves active ability timers.",
-                "• Press [V] to switch between High-Detail (64x)",
-                "  and Pixel (16x) icon sets."
+                "• Equip 2 Aspects (unlocking 4-6 Fragment / Facet sockets)",
+                "  inside the 800x450 Subclass 3.0 Selector Screen.",
+                "• Save 4 Subclass Loadout Presets [A][B][C][D] and",
+                "  cycle presets in combat with [G].",
+                "• Changing Subclasses drains Super/Transcendence energy;",
+                "  swapping individual abilities resets only that slot.",
+                "• Hold [X] (9t) or Sprint/Slide + [C] triggers Aspect",
+                "  alternate Grenade and Melee overrides."
         };
         for (int i = 0; i < sLines.length; i++) {
             drawScaledText(g, sLines[i], rx + 18, sy + 220 + i * 15, 0.63f, 0xFFD8E2EC);
@@ -588,7 +588,7 @@ public final class ArsenalWalkthroughScreen extends Screen {
     private void renderChapter4BountiesAndMaintenance(GuiGraphics g, double tSec) {
         int lx = 246, rx = 516, sy = 50, sw = 262, sh = 362;
         drawSubStageShell(g, lx, sy, sw, sh, "OVERWORLD BOUNTY CLOCK", "20m / 2h 20m", D1_EXOTIC_GOLD, 0x4E3E1C, tSec);
-        drawSubStageShell(g, rx, sy, sw, sh, "BORE CARE & JAM RACKING", "FIELD CARE", D1_UPGRADE_GREEN, 0x224636, tSec);
+        drawSubStageShell(g, rx, sy, sw, sh, "3-TIER AMMO & UNBREAKABLE", "FIELD ECONOMY", D1_UPGRADE_GREEN, 0x224636, tSec);
 
         int ccx = lx + sw / 2;
         int ccy = sy + 104;
@@ -621,38 +621,29 @@ public final class ArsenalWalkthroughScreen extends Screen {
             drawScaledText(g, bLines[i], lx + 18, sy + 189 + i * 17, 0.63f, 0xFFD8E2EC);
         }
 
-        double mPhase = (tSec % 6.0) / 6.0;
-        boolean jammed = mPhase >= 0.52 && mPhase < 0.76;
-        boolean cleaned = mPhase >= 0.76;
-        float cleanVal = cleaned ? Mth.lerp((float) ((mPhase - 0.76) / 0.24), 0.22f, 1.0f)
-                : (jammed ? 0.14f : Mth.lerp((float) (mPhase / 0.52), 1.0f, 0.14f));
-        int barCol = jammed ? D1_STAT_LOSS : (cleanVal >= 0.70f ? D1_UPGRADE_GREEN : D1_EXOTIC_GOLD);
-
+        float pulseFrac = 0.65f + 0.35f * (float) (0.5 + 0.5 * Math.sin(tSec * 2.4));
         g.fill(rx + 16, sy + 52, rx + sw - 16, sy + 148, 0xCC101822);
-        drawSharpOutline(g, rx + 16, sy + 52, sw - 32, 96, jammed ? D1_STAT_LOSS : 0x45FFFFFF);
-        renderModItem(g, "maintenance_kit", rx + 26, sy + 62);
-        String cleanTitle = jammed ? "⚠ BORE JAMMED: DOUBLE-TAP [R]"
-                : (cleaned ? "✓ RACKED & KIT SERVICED (" + Math.round(cleanVal * 100) + "%)"
-                : ("FIRING WEAR: BORE CLEANLINESS " + Math.round(cleanVal * 100) + "%"));
-        drawScaledText(g, cleanTitle, rx + 48, sy + 66, 0.70f, barCol);
-
-        g.fill(rx + 26, sy + 92, rx + sw - 26, sy + 104, RULE_SOFT);
-        g.fill(rx + 26, sy + 92, rx + 26 + Math.round((sw - 52) * cleanVal), sy + 104, barCol);
-        drawCenteredScaled(g, jammed ? "[R] + [R]  RACK SLIDE TO CLEAR JAM" : "BORE CLEANLINESS TRACKED IN EXAMINE",
-                rx + sw / 2, sy + 120, 0.68f, jammed ? 0xFFFFB0AC : TEXT_SUB);
+        drawSharpOutline(g, rx + 16, sy + 52, sw - 32, 96, 0x45FFFFFF);
+        renderModItem(g, "primary_ammo", rx + 26, sy + 62);
+        renderModItem(g, "special_ammo", rx + 52, sy + 62);
+        renderModItem(g, "heavy_ammo", rx + 78, sy + 62);
+        drawScaledText(g, "PRIMARY (WHITE) • SPECIAL (GREEN) • HEAVY", rx + 106, sy + 68, 0.62f, D1_UPGRADE_GREEN);
+        g.fill(rx + 26, sy + 94, rx + sw - 26, sy + 106, RULE_SOFT);
+        g.fill(rx + 26, sy + 94, rx + 26 + Math.round((sw - 52) * pulseFrac), sy + 106, D1_UPGRADE_GREEN);
+        drawCenteredScaled(g, "UNBREAKABLE ARSENAL  •  ZERO FOULING OR DECAY", rx + sw / 2, sy + 122, 0.66f, TEXT_BRIGHT);
 
         g.fill(rx + 12, sy + 164, rx + sw - 12, sy + 350, 0xCC0F161E);
         drawSharpOutline(g, rx + 12, sy + 164, sw - 24, 186, 0x38FFFFFF);
-        drawScaledText(g, "FIELD MAINTENANCE & MUNITIONS", rx + 18, sy + 172, 0.70f, D1_UPGRADE_GREEN);
+        drawScaledText(g, "MUNITIONS, ORBS & UNBREAKABLE GEAR", rx + 18, sy + 172, 0.70f, D1_UPGRADE_GREEN);
         String[] mLines = {
-                "• Weapon XP, Node progress, and Currencies appear inside",
-                "  Weapon Examine (Inventory Side Menu) and Workstations.",
-                "• Sustained firing gradually fouls Bore Cleanliness.",
-                "• Below 25% cleanliness, shots risk triggering a Bore Jam.",
-                "• Double-tap [R] Reload in combat to rack the slide clear.",
-                "• Channel a Field Maintenance Kit (3.0s, 4 uses, 350G at",
-                "  Quartermaster) to restore +50% Cleanliness.",
-                "• Primary Ammo Bricks top up Primary weapon magazines."
+                "• Every Destiny & Marathon weapon and armor piece carries",
+                "  Unbreakable integrity: zero durability drain or jams.",
+                "• Primary weapons carry infinite reserve (∞); Special",
+                "  (green) and Heavy (purple) bricks replenish reserves.",
+                "• The Combat HUD automatically hides the ammo readout",
+                "  whenever no firearm is equipped in your main hand.",
+                "• Orbs of Power grant +15% Super energy; Kinetic &",
+                "  Marathon ballistic weapons charge BOTH Prismatic bars."
         };
         for (int i = 0; i < mLines.length; i++) {
             drawScaledText(g, mLines[i], rx + 18, sy + 189 + i * 19, 0.63f, 0xFFD8E2EC);
@@ -722,7 +713,7 @@ public final class ArsenalWalkthroughScreen extends Screen {
                 "  and Cabal Bastions throughout Frontier regions.",
                 "• Stronghold chests award Faction Salvage, Encrypted",
                 "  Engrams, Munitions, and Foundry Calibration Data.",
-                "• Salvage fuels 8-Faction Armory Focusing, Single-Column",
+                "• Salvage fuels 7-Faction Armory Focusing, Single-Column",
                 "  Perk Rerolling, and Armor Rank 0-20 upgrades.",
                 "• 12 Armor Sets (2pc & 3pc Raid bonuses) + 12 Exotic",
                 "  Armor pieces complete your endgame Guardian build."

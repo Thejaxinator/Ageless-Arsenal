@@ -11,7 +11,6 @@ Ageless Arsenals consolidates faction materials down to strictly **one canonical
 | Taken | Inversion Knot | `inversion_knot` | Taken Shrapnel Launcher |
 | Scorn | Dark-Ether Bellows | `dark_ether_bellows` | Scorn Crossbow |
 | Dread | Resonant Tine | `resonant_tine` | Subjugator Glaive |
-| Corpus | Corpus Fieldron Cell | `fieldron_cell` | Proto-Shield Mk II & Field Caches |
 
 ## Earning and spending parts
 
@@ -19,7 +18,6 @@ A tagged enemy credited to a recent player hit gives one component. An eligible 
 
 At either Gunsmith, choose **Destiny → Crafting**. Scroll to the selected weapon to see exactly which three stacks it uses. The seven faction weapons each require four of their faction's part. The six new exotic blueprints each require eight parts. The five new legendary blueprints each require five parts. The two additional ingredients differ by weapon.
 
-Under **Destiny → Perks**, select an owned gun, a socket and a new roll. The 18 new weapons have four barrel, four magazine, four first-trait, four second-trait, five masterwork and five mod options. A change costs **1 of any Faction Salvage** (`ether_induction_coil`, `conduit_lens`, `runed_marrow`, `breech_seal`, `inversion_knot`, `dark_ether_bellows`, `resonant_tine`, or `fieldron_cell`) and **2 Copper Ingots**. Reapplying the current roll consumes nothing. The server verifies interaction with a real gunsmith in reach, and rechecks the slot, eligible roll and inventory balance at the time of the request.
 
 ## Editing a blueprint
 

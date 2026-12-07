@@ -12,9 +12,9 @@ import com.jax.destiny2mc.frontier.FrontierProjectile;
 import com.jax.destiny2mc.item.DestinyGunItem;
 import com.jax.destiny2mc.progression.ElementalPrimerEngine;
 import com.jax.destiny2mc.progression.ProgressionItems;
-import com.jax.destiny2mc.progression.VoidBoundCombatEngine;
 import com.jax.destiny2mc.status.ActiveStatusEngine;
 import com.jax.destiny2mc.status.StatusType;
+import com.jax.destiny2mc.subclass.SubclassCombatEngine;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
@@ -43,7 +43,7 @@ import static com.jax.destiny2mc.binder.ActiveAbilities.Action;
 
 /**
  * Pure Destiny Subclass targeting, Primer+Detonator execution, StatusType application,
- * and combat resolution for Energy Binder Slot 1-4 abilities.
+ * and combat resolution for Subclass 3.0 abilities.
  * Preserves exact cue/cast/cone method signatures for BinderCombatFxMixin.
  */
 final class AbilityCombat {
@@ -86,14 +86,28 @@ final class AbilityCombat {
         data.putUUID("aa_binder_last_owner", p.getUUID());
         data.putLong("aa_binder_last_tick", now);
 
-        ElementalPrimerEngine.tryDetonatePrimedTarget(p, e, data.getString("aa_last_cast_id"), element);
+        String lastCat = p.getPersistentData().getString("aa_last_cast_cat");
+        if ("grenade".equals(lastCat)) {
+            if ("void".equals(element) && (SubclassCombatEngine.hasAspectOrFragment(p, "echo_of_undermining")
+                    || SubclassCombatEngine.hasAspectOrFragment(p, "facet_of_dominance")
+                    || SubclassCombatEngine.hasAspectOrFragment(p, "chaos_accelerant"))) {
+                ActiveStatusEngine.apply(p, e, StatusType.WEAKEN, 1, 120);
+            }
+            if ("arc".equals(element) && (SubclassCombatEngine.hasAspectOrFragment(p, "spark_of_shock")
+                    || SubclassCombatEngine.hasAspectOrFragment(p, "facet_of_dominance")
+                    || SubclassCombatEngine.hasAspectOrFragment(p, "touch_of_thunder"))) {
+                ActiveStatusEngine.apply(p, e, StatusType.JOLT, 1, 120);
+            }
+        }
+
+        ElementalPrimerEngine.tryDetonatePrimedTarget(p, e, p.getPersistentData().getString("aa_last_cast_id"), element);
 
         boolean wasAlive = e.isAlive();
         e.invulnerableTime = 0;
         e.hurt(p.damageSources().playerAttack(p), finalDmg);
         com.jax.destiny2mc.vendor.VendorBountyState.recordCombatEvent(p, p.getMainHandItem(), e, false, wasAlive && !e.isAlive(), true);
 
-        if (wasAlive && !e.isAlive() && "grenade".equals(p.getPersistentData().getString("aa_last_cast_cat"))
+        if (wasAlive && !e.isAlive() && "grenade".equals(lastCat)
                 && ArmorEffects.isWearingAwakenedExotic(p, ArmorPiece.THE_ARMAMENTARIUM)) {
             p.serverLevel().addFreshEntity(new ItemEntity(p.serverLevel(), e.getX(), e.getY() + 0.3, e.getZ(),
                     new ItemStack(ProgressionItems.item(ProgressionItems.ENERGY_ORB), 1)));
@@ -159,7 +173,7 @@ final class AbilityCombat {
         p.getPersistentData().putString("aa_last_cast_id", a.definition.id());
         p.getPersistentData().putLong("aa_slice_until", now + 160L);
 
-        if (BinderState.hasPassive(p, "into_the_fray") && ("strand".equals(a.element()) || "class".equals(cat))) {
+        if (SubclassCombatEngine.hasAspectOrFragment(p, "into_the_fray") && ("strand".equals(a.element()) || "class".equals(cat))) {
             ActiveStatusEngine.apply(p, p, StatusType.WOVEN_MAIL, 1, 140);
         }
 
@@ -177,7 +191,8 @@ final class AbilityCombat {
                  PULSE_GRENADE, FLASHBANG, LUMINOUS_MOTH_CAGE, VORTEX_GRENADE, SCATTER_GRENADE,
                  SUPPRESSOR_GRENADE, DUSKFIELD_GRENADE, COLDSNAP_GRENADE, GLACIER_GRENADE,
                  SHACKLE_GRENADE, THREADLING_GRENADE, WHIRLING_MAELSTROM,
-                 FREEZING_SINGULARITY, HAILFIRE_SPIKE, NOVA_BOMB_CATACLYSM, SILENCE_AND_SQUALL ->
+                 FREEZING_SINGULARITY, HAILFIRE_SPIKE, ELECTRIFIED_SNARE,
+                 NOVA_BOMB_CATACLYSM, SILENCE_AND_SQUALL ->
                     AbilityWorld.throwShot(p, a, start, aim, true);
 
             case STRAND_GRAPPLE -> {
@@ -202,7 +217,6 @@ final class AbilityCombat {
             case CONSECRATION_SLAM -> {
                 move(p, aim.multiply(1, 0, 1).normalize().scale(0.85).add(0, 0.42, 0));
                 p.fallDistance = 0.0f;
-                // Wave 1: heavy Scorch wave without premature Ignition so the follow-up slam Ignites them
                 Vec3 side = aim.cross(new Vec3(0, 1, 0)).normalize();
                 for (int i = -1; i <= 1; i++) {
                     Vec3 end = start.add(aim.add(side.scale(0.22 * i)).normalize().scale(5.5));
@@ -302,7 +316,7 @@ final class AbilityCombat {
                         ActiveStatusEngine.apply(p, e, StatusType.JOLT, 1, 90);
                     }
                 } else if (!near(p, start, 7.5).isEmpty()) {
-                    BinderState.refreshMelee(p);
+                    SubclassCombatEngine.refreshMelee(p);
                 }
             }
             case PHOENIX_DIVE -> {
@@ -356,7 +370,7 @@ final class AbilityCombat {
                 AbilityWorld.field(p, a, end, forward, a == Action.TOWERING_BARRICADE ? 160 : 140);
             }
 
-            // --- Slot 4: Pinnacle Supers (32 Motes, 240s CD, 100% Super Energy) ---
+            // --- Supers ---
             case GOLDEN_GUN -> {
                 boolean nighthawk = ArmorEffects.isWearingExotic(p, ArmorPiece.CELESTIAL_NIGHTHAWK);
                 float baseShot = nighthawk ? 120.0f : 34.0f;
@@ -372,12 +386,10 @@ final class AbilityCombat {
                     cue(p, "solar", Kind.TRACE, start, end, 2.0f);
                     burst(p, "solar", end, 2.6f);
                 } else {
-                    // Fire ALL shots (even against a single boss!) so 3-shot Golden Gun never drops 2 shots
                     for (int i = 0; i < shots; i++) {
                         LivingEntity v = candidates.get(i % candidates.size());
                         if (!v.isAlive()) {
-                            LivingEntity fallback = candidates.stream().filter(LivingEntity::isAlive).findFirst().orElse(v);
-                            v = fallback;
+                            v = candidates.stream().filter(LivingEntity::isAlive).findFirst().orElse(v);
                         }
                         cue(p, "solar", Kind.TRACE, start, center(v), 2.0f);
                         hit(p, v, "solar", baseShot);
@@ -388,7 +400,7 @@ final class AbilityCombat {
                         }
                         if (nighthawk && !v.isAlive() && ArmorEffects.isWearingAwakenedExotic(p, ArmorPiece.CELESTIAL_NIGHTHAWK)) {
                             ServerBallisticsEngine.triggerAoE(p.serverLevel(), p, v.getX(), v.getY(), v.getZ(), 5.0, 22.0f, 1);
-                            BinderState.addSuperEnergy(p, 330);
+                            SubclassCombatEngine.addSuperEnergy(p, 330);
                         }
                     }
                 }
@@ -490,7 +502,6 @@ final class AbilityCombat {
             if (center(e).subtract(at).normalize().dot(aim) < .55) continue;
             hit(p, e, el, a == Action.THUNDERCLAP ? 15.0f : after ? 10.0f : 9.5f);
             if (el.equals("solar")) {
-                // Incinerator Snap & Prism Cleave aftershock trigger genuine Solar Ignition!
                 ActiveStatusEngine.apply(p, e, StatusType.SCORCH, 60, 120);
                 if (e.isAlive()) {
                     ActiveStatusEngine.triggerIgnition(p, e, now);

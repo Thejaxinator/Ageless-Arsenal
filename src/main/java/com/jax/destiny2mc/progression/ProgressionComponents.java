@@ -17,10 +17,9 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 /**
- * Typed NeoForge 1.21.1 DataComponentType registrations for Destiny D1 Node-by-Node Leveling,
- * Variable 1-4 Per-Column Randomized Perks, Warframe Rank 0-30 Mod Capacity, Item Lock protection,
- * Polarization, PolarityMask, PinnedNodes, GildedMasterworkStat, CatalystState,
- * DurabilityState (Fouling), Armor Rank 0-20, Volatile Exotic Engram Rituals, and Telemetry Cores.
+ * Typed NeoForge 1.21.1 DataComponentType registrations for Destiny D1/D2 Node-by-Node Leveling,
+ * Variable 1-4 Per-Column Randomized Perks, Item Lock protection, Polarization, PinnedNodes,
+ * GildedMasterworkStat, CatalystState, Armor Rank 0-20, Volatile Exotic Engram Rituals, and Telemetry Cores.
  * All mutations operate via stack.copy() before applying component patches.
  */
 public final class ProgressionComponents {
@@ -28,30 +27,6 @@ public final class ProgressionComponents {
 
     public static final DeferredRegister.DataComponents DATA_COMPONENTS =
             DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, MOD_ID);
-
-    public enum SlotPolarity {
-        NONE(0, "None"),
-        VAZARIN(1, "Vazarin"),
-        MADURAI(2, "Madurai"),
-        NARAMON(3, "Naramon");
-
-        public final int code;
-        public final String label;
-
-        SlotPolarity(int code, String label) {
-            this.code = code;
-            this.label = label;
-        }
-
-        public static SlotPolarity byCode(int code) {
-            return switch (code & 3) {
-                case 1 -> VAZARIN;
-                case 2 -> MADURAI;
-                case 3 -> NARAMON;
-                default -> NONE;
-            };
-        }
-    }
 
     public record CatalystData(boolean installed, boolean unlocked, int masteryKills) {
         public static final CatalystData NONE = new CatalystData(false, false, 0);
@@ -110,7 +85,6 @@ public final class ProgressionComponents {
      * - Lower tiers (Common/Uncommon/Rare) roll `1-2` distinct perks per column.
      * - Legendary, SIVA & Exotic tiers roll `2-4` distinct perks per column.
      * - `selectedRowsPacked` packs 3 bits per column (`(selectedRowsPacked >>> (slot * 3)) & 7`) for row `0..3`.
-     * - Seamlessly migrates any legacy `up`/`down` saves on load.
      */
     public record WeaponPerkRollData(List<List<Integer>> columns, int selectedRowsPacked) {
         public WeaponPerkRollData {
@@ -213,7 +187,7 @@ public final class ProgressionComponents {
         }
     }
 
-    // --- Weapon Progression & Maintenance DataComponents ---
+    // --- Weapon Progression DataComponents ---
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> WEAPON_RANK =
             DATA_COMPONENTS.registerComponentType("weapon_rank", b -> b
                     .persistent(Codec.INT)
@@ -226,11 +200,6 @@ public final class ProgressionComponents {
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> POLARIZATION_COUNT =
             DATA_COMPONENTS.registerComponentType("polarization_count", b -> b
-                    .persistent(Codec.INT)
-                    .networkSynchronized(ByteBufCodecs.VAR_INT));
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> POLARITY_MASK =
-            DATA_COMPONENTS.registerComponentType("polarity_mask", b -> b
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT));
 
@@ -248,16 +217,6 @@ public final class ProgressionComponents {
             DATA_COMPONENTS.registerComponentType("catalyst_state", b -> b
                     .persistent(CatalystData.CODEC)
                     .networkSynchronized(CatalystData.STREAM_CODEC));
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Float>> DURABILITY_STATE =
-            DATA_COMPONENTS.registerComponentType("durability_state", b -> b
-                    .persistent(Codec.FLOAT)
-                    .networkSynchronized(ByteBufCodecs.FLOAT));
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> JAMMED_STATE =
-            DATA_COMPONENTS.registerComponentType("jammed_state", b -> b
-                    .persistent(Codec.BOOL)
-                    .networkSynchronized(ByteBufCodecs.BOOL));
 
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> EXOTIC_AWAKENED =
             DATA_COMPONENTS.registerComponentType("exotic_awakened", b -> b
@@ -344,23 +303,6 @@ public final class ProgressionComponents {
         return stack == null || stack.isEmpty() ? 0 : Math.max(0, stack.getOrDefault(POLARIZATION_COUNT.get(), 0));
     }
 
-    public static int getPolarityMask(ItemStack stack) {
-        return stack == null || stack.isEmpty() ? 0 : stack.getOrDefault(POLARITY_MASK.get(), 0);
-    }
-
-    public static SlotPolarity getSlotPolarity(ItemStack stack, int slotIndex) {
-        if (slotIndex < 0 || slotIndex >= 8) return SlotPolarity.NONE;
-        int mask = getPolarityMask(stack);
-        return SlotPolarity.byCode((mask >>> (slotIndex * 2)) & 3);
-    }
-
-    public static int setSlotPolarityInMask(int mask, int slotIndex, SlotPolarity polarity) {
-        if (slotIndex < 0 || slotIndex >= 8) return mask;
-        int shift = slotIndex * 2;
-        int cleared = mask & ~(3 << shift);
-        return cleared | ((polarity.code & 3) << shift);
-    }
-
     public static List<String> getPinnedNodes(ItemStack stack) {
         return stack == null || stack.isEmpty() ? List.of() : stack.getOrDefault(PINNED_NODES.get(), List.of());
     }
@@ -371,14 +313,6 @@ public final class ProgressionComponents {
 
     public static CatalystData getCatalyst(ItemStack stack) {
         return stack == null || stack.isEmpty() ? CatalystData.NONE : stack.getOrDefault(CATALYST_STATE.get(), CatalystData.NONE);
-    }
-
-    public static float getDurabilityState(ItemStack stack) {
-        return stack == null || stack.isEmpty() ? 1.0f : Math.clamp(stack.getOrDefault(DURABILITY_STATE.get(), 1.0f), 0.0f, 1.0f);
-    }
-
-    public static boolean isJammed(ItemStack stack) {
-        return stack != null && !stack.isEmpty() && Boolean.TRUE.equals(stack.get(JAMMED_STATE.get()));
     }
 
     public static boolean isExoticAwakened(ItemStack stack) {

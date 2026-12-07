@@ -6,6 +6,7 @@ import com.jax.destiny2mc.client.ClientScreenHelper;
 import com.jax.destiny2mc.client.HudConfig;
 import com.jax.destiny2mc.gunsmith.GunsmithRecipes;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.marathon.MarathonWeapons;
 import com.jax.destiny2mc.network.GunsmithPerkSwapPayload;
 import com.jax.destiny2mc.progression.FoundryEngine;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
@@ -14,8 +15,6 @@ import com.jax.destiny2mc.progression.ProgressionComponents;
 import com.jax.destiny2mc.progression.ProgressionItems;
 import com.jax.destiny2mc.progression.ProgressionPayloads;
 import com.jax.destiny2mc.progression.WeaponTierClassifier;
-import com.jax.destiny2mc.tenno.client.TennoFoundryPage;
-import com.jax.destiny2mc.tenno.client.TennoModPage;
 import com.jax.destiny2mc.vendor.client.VanguardVendorPage;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
 import com.jax.destiny2mc.weapon.WeaponSpec;
@@ -35,7 +34,8 @@ import static com.jax.destiny2mc.client.ui.GunsmithNavigation.*;
 
 /**
  * Station-isolated Workstation Controller:
- * - Armory Foundry Block (vendorOnly = false): strictly Foundry (Engram Crafting & Single-Column Reroll) + Tenno (Blueprints & 8-Slot Weapon Mods).
+ * - Armory Foundry Block (vendorOnly = false): Destiny (Engram Crafting & Single-Column Reroll)
+ *   + Marathon (Tau Ceti IV Runner Fabricator & Chips/Mods).
  * - Vanguard Bounty Board Block (vendorOnly = true): strictly Vanguard Quartermaster & Bounty Board.
  */
 public class GunsmithScreen extends Screen {
@@ -43,8 +43,6 @@ public class GunsmithScreen extends Screen {
     private int franchise = DESTINY;
     private final int[] tools = {FIRST_TOOL, FIRST_TOOL, FIRST_TOOL};
     private int selected, scroll, socket, chosen = -1, cooldown;
-    private final TennoFoundryPage foundry = new TennoFoundryPage();
-    private final TennoModPage mods = new TennoModPage();
     private final VanguardVendorPage vendor = new VanguardVendorPage();
     private String status = "";
 
@@ -55,7 +53,7 @@ public class GunsmithScreen extends Screen {
     public GunsmithScreen(int initialFranchise) {
         super(Component.literal(initialFranchise == VENDOR ? "Vanguard Terminal" : "Armory Foundry"));
         this.vendorOnly = (initialFranchise == VENDOR);
-        this.franchise = this.vendorOnly ? VENDOR : Math.clamp(initialFranchise, DESTINY, WARFRAME);
+        this.franchise = this.vendorOnly ? VENDOR : Math.clamp(initialFranchise, DESTINY, MARATHON);
     }
 
     public boolean isVendorOnly() { return vendorOnly; }
@@ -63,23 +61,25 @@ public class GunsmithScreen extends Screen {
     public int activeTool() { return tools[franchise]; }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void tick() { if (cooldown > 0) cooldown--; }
-    @Override public void removed() { mods.close(); super.removed(); }
     private float scale() { return Math.min(width / 800f, height / 450f); }
     private double mx(double x) { return (x - (width - 800 * scale()) / 2) / scale(); }
     private double my(double y) { return (y - (height - 450 * scale()) / 2) / scale(); }
-    private boolean onMods() { return franchise == WARFRAME && activeTool() == SECOND_TOOL; }
+    private boolean matchesActiveFranchise(WeaponSpec spec) {
+        return franchise == MARATHON ? MarathonWeapons.isMarathon(spec) : !MarathonWeapons.isMarathon(spec);
+    }
 
     private void navigate(int nextFranchise, int nextTool) {
         if (vendorOnly) return;
-        nextFranchise = Math.clamp(nextFranchise, DESTINY, WARFRAME);
+        nextFranchise = Math.clamp(nextFranchise, DESTINY, MARATHON);
         nextTool = Math.clamp(nextTool, 0, 1);
         if (nextFranchise == franchise && nextTool == activeTool()) return;
-        if (nextFranchise == DESTINY && nextTool != tools[DESTINY]) {
-            selected = 0; scroll = 0; socket = 0; chosen = -1; status = "";
-        }
+        selected = 0;
+        scroll = 0;
+        socket = 0;
+        chosen = -1;
+        status = "";
         franchise = nextFranchise;
         tools[franchise] = nextTool;
-        if (onMods()) mods.enter();
         if (minecraft != null) {
             minecraft.getNarrator().sayNow(Component.literal(location(franchise, activeTool())));
         }
@@ -94,21 +94,25 @@ public class GunsmithScreen extends Screen {
     private GunsmithLayout.State snapshot() {
         Player player = minecraft.player;
         boolean crafting = activeTool() == FIRST_TOOL;
+        boolean marathon = franchise == MARATHON;
         List<GunsmithLayout.Row> rows = new ArrayList<>();
         if (player != null && crafting) {
-            for (FoundryEngine.FoundryProgram prog : FoundryEngine.programs()) {
-                rows.add(new GunsmithLayout.Row(2000 + prog.id(), prog.title(), prog.subtitle()));
+            if (!marathon) {
+                for (FoundryEngine.FoundryProgram prog : FoundryEngine.programs()) {
+                    rows.add(new GunsmithLayout.Row(2000 + prog.id(), prog.title(), prog.subtitle()));
+                }
             }
             for (WeaponSpec gun : WeaponSpec.ALL) {
-                if (GunsmithRecipes.visible(player, gun)) {
-                    String tag = gun.isExotic ? "Exotic Collection Re-Pull" : "Starter / Uncommon Frame";
+                if (matchesActiveFranchise(gun) && GunsmithRecipes.visible(player, gun)) {
+                    String tag = marathon ? gun.frameLabel
+                            : (gun.isExotic ? "Exotic Collection Re-Pull" : "Starter / Uncommon Frame");
                     rows.add(new GunsmithLayout.Row(GunsmithRecipes.recipeForWeapon(gun), gun.displayName, tag));
                 }
             }
         } else if (player != null) {
             for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
                 ItemStack stack = player.getInventory().getItem(i);
-                if (stack.getItem() instanceof DestinyGunItem gun) {
+                if (stack.getItem() instanceof DestinyGunItem gun && matchesActiveFranchise(gun.spec)) {
                     boolean locked = ProgressionComponents.isItemLocked(stack);
                     int nodes = ProgressionComponents.getWeaponRank(stack);
                     int maxN = WeaponPerkRegistry.getTotalUnlockableNodes(stack, gun.spec);
@@ -123,6 +127,8 @@ public class GunsmithScreen extends Screen {
         scroll = Mth.clamp(scroll, 0, Math.max(0, rows.size() - 12));
         int id = rows.isEmpty() ? -1 : rows.get(selected).id();
         ItemStack stack = item(id);
+        WeaponSpec specForTitles = stack.getItem() instanceof DestinyGunItem g ? g.spec : null;
+        String[] socketTitles = MarathonWeapons.socketTitlesFor(specForTitles);
         List<GunsmithLayout.Cost> costs = new ArrayList<>();
         List<GunsmithLayout.Row> options = new ArrayList<>();
         String title = "NO WEAPON SELECTED";
@@ -131,7 +137,9 @@ public class GunsmithScreen extends Screen {
         String[] sockets = new String[0];
         int[] socketPerkIds = new int[0];
         boolean colPinned = false;
-        String description = "Select an owned weapon to Reroll any Perk Column (1-2 lower / 2-4 Legendary+ perks), Pin sockets, or Polarize.";
+        String description = marathon
+                ? "Select an owned Tau Ceti Runner firearm to calibrate chips, reroll columns, or pin sockets."
+                : "Select an owned weapon to Reroll any Perk Column (1-2 lower / 2-4 Legendary+ perks), Pin sockets, or Polarize.";
         boolean canApply = false;
 
         if (crafting && id >= 2000 && player != null) {
@@ -144,19 +152,21 @@ public class GunsmithScreen extends Screen {
         } else if (crafting && stack.getItem() instanceof DestinyGunItem weapon) {
             WeaponSpec gun = weapon.spec;
             title = gun.displayName;
-            subtitle = gun.frameLabel + (gun.isExotic ? " • Exotic Collection" : " • Starter/Uncommon");
+            subtitle = gun.frameLabel + (gun.isExotic ? " • Exotic Collection" : (marathon ? " • Tau Ceti IV" : " • Starter/Uncommon"));
             intrinsic = gun.perkTitle + ": " + gun.perkDesc;
-            if (gun.isExotic) {
+            if (gun.isExotic && !marathon && player != null) {
                 costs.add(new GunsmithLayout.Cost("Glimmer", PlayerWallet.glimmer(player), 1500));
                 costs.add(new GunsmithLayout.Cost("Legendary Shards", PlayerWallet.legendaryShards(player), 10));
             }
-            for (var cost : GunsmithRecipes.costs(player, id)) {
-                if (cost.item() != null && cost.count() > 0) {
-                    costs.add(new GunsmithLayout.Cost(cost.item().getDescription().getString(),
-                            GunsmithRecipes.countInInventory(player, cost.item()), cost.count()));
+            if (player != null) {
+                for (var cost : GunsmithRecipes.costs(player, id)) {
+                    if (cost.item() != null && cost.count() > 0) {
+                        costs.add(new GunsmithLayout.Cost(cost.item().getDescription().getString(),
+                                GunsmithRecipes.countInInventory(player, cost.item()), cost.count()));
+                    }
                 }
+                canApply = GunsmithRecipes.canCraft(player, id) && cooldown == 0;
             }
-            canApply = GunsmithRecipes.canCraft(player, id) && cooldown == 0;
         } else if (!crafting && stack.getItem() instanceof DestinyGunItem weapon) {
             WeaponSpec gun = weapon.spec;
             int nodes = ProgressionComponents.getWeaponRank(stack);
@@ -172,7 +182,7 @@ public class GunsmithScreen extends Screen {
                 boolean pin = WeaponPerkRegistry.isSlotPinned(stack, i);
                 int activeChoice = roll.activeChoice(i);
                 socketPerkIds[i] = activeChoice;
-                sockets[i] = (pin ? "★ " : "") + WeaponPerkRegistry.getPerkName(activeChoice)
+                sockets[i] = (pin ? "★ " : "") + WeaponPerkRegistry.getPerkName(gun, activeChoice)
                         + " (" + roll.columnSize(i) + ")";
             }
             colPinned = WeaponPerkRegistry.isSlotPinned(stack, socket);
@@ -183,7 +193,7 @@ public class GunsmithScreen extends Screen {
                 boolean unl = (player != null && player.isCreative()) || WeaponPerkRegistry.isNodeUnlocked(stack, gun, socket, rIdx);
                 int reqN = WeaponPerkRegistry.requiredNodeNumber(stack, gun, socket, rIdx);
                 String tag = unl ? ("[R" + (rIdx + 1) + "] ") : ("[N" + reqN + "] ");
-                options.add(new GunsmithLayout.Row(pid, tag + WeaponPerkRegistry.getPerkName(pid), unl ? "UNLOCKED" : "LOCKED"));
+                options.add(new GunsmithLayout.Row(pid, tag + WeaponPerkRegistry.getPerkName(gun, pid), unl ? "UNLOCKED" : "LOCKED"));
             }
             if (!colList.contains(chosen)) chosen = active;
             description = WeaponPerkRegistry.getPerkDesc(chosen);
@@ -192,7 +202,7 @@ public class GunsmithScreen extends Screen {
 
         return new GunsmithLayout.State(activeTool(), selected, scroll, rows,
                 title, subtitle, intrinsic, id, costs, canApply,
-                sockets, socketPerkIds, socket, options, chosen, colPinned, description, status);
+                sockets, socketTitles, socketPerkIds, marathon, socket, options, chosen, colPinned, description, status);
     }
 
     private static void buildProgramCosts(Player p, FoundryEngine.FoundryProgram prog, List<GunsmithLayout.Cost> costs) {
@@ -236,11 +246,11 @@ public class GunsmithScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int x, int y, float t) {
-        boolean tenno = !vendorOnly && franchise == WARFRAME;
         boolean vend = vendorOnly;
+        boolean marathon = !vend && franchise == MARATHON;
         double localX = mx(x), localY = my(y);
-        GunsmithLayout.State state = (tenno || vend) ? null : snapshot();
-        g.fillGradient(0, 0, width, height, tenno ? 0xff151f1c : 0xff131e27, tenno ? 0xff0f1715 : 0xff0e171e);
+        GunsmithLayout.State state = vend ? null : snapshot();
+        g.fillGradient(0, 0, width, height, marathon ? 0xff121822 : 0xff131e27, marathon ? 0xff0c1018 : 0xff0e171e);
         float factor = scale();
         g.pose().pushPose();
         g.pose().translate((width - 800 * factor) / 2, (height - 450 * factor) / 2, 0);
@@ -248,17 +258,11 @@ public class GunsmithScreen extends Screen {
         UiCanvas canvas = new GameCanvas(g, font, this::item);
         if (vend) {
             vendor.draw(g, font, minecraft.player, localX, localY);
-        } else if (!tenno) {
-            GunsmithLayout.draw(canvas, state);
-            DestinyUiTextures.drawIconStylePill(g, font, 286, 39, 126, 20,
-                    localX >= 286 && localX < 412 && localY >= 39 && localY < 59);
-        } else if (onMods()) {
-            mods.draw(g, font, minecraft.player);
         } else {
-            foundry.draw(g, font, minecraft.player);
+            GunsmithLayout.draw(canvas, state);
         }
         GunsmithNavigation.draw(canvas, franchise, activeTool(), vendorOnly, localX, localY);
-        if (!tenno && !vend) {
+        if (!vend && !marathon) {
             DestinyUiTextures.drawIconStylePill(g, font, 286, 39, 126, 20,
                     localX >= 286 && localX < 412 && localY >= 39 && localY < 59);
         }
@@ -266,11 +270,10 @@ public class GunsmithScreen extends Screen {
             vendor.drawTooltips(g, font, minecraft.player, localX, localY);
         }
         g.pose().popPose();
-        if (!tenno && !vend && state != null) hoverDestiny(g, state, localX, localY, x, y);
-        else if (tenno && !onMods()) foundry.hover(g, localX, localY, x, y);
+        if (!vend && state != null) hoverWeapon(g, state, localX, localY, x, y);
     }
 
-    private void hoverDestiny(GuiGraphics g, GunsmithLayout.State state, double x, double y, int screenX, int screenY) {
+    private void hoverWeapon(GuiGraphics g, GunsmithLayout.State state, double x, double y, int screenX, int screenY) {
         int row = GunsmithLayout.rowHit(x, y, scroll, state.rows().size());
         boolean model = activeTool() == FIRST_TOOL ? x >= 272 && x < 474 && y >= 137 && y < 339
                 : x >= 297 && x < 452 && y >= 123 && y < 239;
@@ -295,7 +298,6 @@ public class GunsmithScreen extends Screen {
         if (group >= 0) { navigate(group, tools[group]); return true; }
         int tool = toolAt(a, b);
         if (tool >= 0) { navigate(franchise, tool); return true; }
-        if (franchise == WARFRAME) return onMods() ? mods.click(a, b, minecraft.player) : foundry.click(a, b, minecraft.player);
 
         var state = snapshot();
         int row = GunsmithLayout.rowHit(a, b, scroll, state.rows().size());
@@ -303,14 +305,19 @@ public class GunsmithScreen extends Screen {
 
         if (activeTool() == SECOND_TOOL) {
             int slot = GunsmithLayout.socketHit(a, b);
-            if (slot >= 0) { socket = slot; chosen = -1; status = "Selected Column: " + WeaponPerkRegistry.getSlotTitle(socket); return true; }
+            if (slot >= 0) {
+                socket = slot;
+                chosen = -1;
+                status = "Selected Column: " + state.socketTitles()[socket];
+                return true;
+            }
             int option = GunsmithLayout.optionHit(a, b, state.options().size());
             if (option >= 0) {
                 chosen = state.options().get(option).id();
                 if (state.item() >= 1000) {
                     PacketDistributor.sendToServer(new ProgressionPayloads.ProgressionActionPayload(
                             ProgressionPayloads.ACTION_SELECT_PERK_ROW, state.item() - 1000, socket, option, ""));
-                    status = "Equipped Row " + (option + 1) + " in " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
+                    status = "Equipped Row " + (option + 1) + " in " + state.socketTitles()[socket] + ".";
                 }
                 return true;
             }
@@ -321,17 +328,17 @@ public class GunsmithScreen extends Screen {
             if (state.item() >= 1000 && a >= 348 && a < 478 && b >= 391 && b < 416) {
                 socket = Math.floorMod(socket + 1, 6);
                 chosen = -1;
-                status = "Targeted Column: " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
+                status = "Targeted Column: " + state.socketTitles()[socket] + ".";
                 return true;
             }
             if (state.item() >= 1000 && a >= 484 && a < 642 && b >= 391 && b < 416 && cooldown == 0) {
                 if (state.columnPinned()) {
-                    status = "Unpin [" + WeaponPerkRegistry.getSlotTitle(socket) + "] with [F] before rerolling!";
+                    status = "Unpin [" + state.socketTitles()[socket] + "] with [F] before rerolling!";
                     return true;
                 }
                 PacketDistributor.sendToServer(new ProgressionPayloads.ProgressionActionPayload(
                         ProgressionPayloads.ACTION_FOUNDRY_REFACTOR, state.item() - 1000, socket, 0, ""));
-                status = "Rerolled Column [" + WeaponPerkRegistry.getSlotTitle(socket) + "]!";
+                status = "Rerolled Column [" + state.socketTitles()[socket] + "]!";
                 cooldown = 10;
                 return true;
             }
@@ -339,11 +346,11 @@ public class GunsmithScreen extends Screen {
 
         boolean applyBox = activeTool() == FIRST_TOOL ? (a >= 526 && a < 772 && b >= 363 && b < 388)
                 : (a >= 648 && a < 772 && b >= 391 && b < 416);
-        if (applyBox) { applyDestiny(state); return true; }
+        if (applyBox) { applyAction(state); return true; }
         return super.mouseClicked(x, y, button);
     }
 
-    private void applyDestiny(GunsmithLayout.State state) {
+    private void applyAction(GunsmithLayout.State state) {
         if (!state.canApply() && !(activeTool() == SECOND_TOOL && state.item() >= 1000)) return;
         if (activeTool() == FIRST_TOOL) {
             if (state.item() >= 2000) {
@@ -352,11 +359,11 @@ public class GunsmithScreen extends Screen {
                 status = "Foundry Engram operation requested.";
             } else {
                 ClientScreenHelper.sendCraftPacket(state.item());
-                status = "Frame assembly requested.";
+                status = franchise == MARATHON ? "Runner arm fabrication requested." : "Frame assembly requested.";
             }
         } else if (state.item() >= 1000) {
             sendPerkSwapPacket(state.item() - 1000, socket, chosen);
-            status = "Toggled Pin on " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
+            status = "Toggled Pin on " + state.socketTitles()[socket] + ".";
         }
         cooldown = 10;
     }
@@ -365,7 +372,6 @@ public class GunsmithScreen extends Screen {
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
         double a = mx(x), b = my(y);
         if (vendorOnly) return vendor.scroll(a, b, dy);
-        if (franchise == WARFRAME) return onMods() ? mods.scroll(a, b, dy) : foundry.scroll(a, b, dy);
         if (a < 26 || a >= 224 || b < 115 || b >= 402 || dy == 0) return false;
         scroll = Mth.clamp(scroll + (dy > 0 ? -3 : 3), 0, Math.max(0, snapshot().rows().size() - 12));
         return true;
@@ -385,7 +391,7 @@ public class GunsmithScreen extends Screen {
         }
 
         if (key == GLFW.GLFW_KEY_TAB) {
-            int nextGroup = franchise == DESTINY ? WARFRAME : DESTINY;
+            int nextGroup = franchise == DESTINY ? MARATHON : DESTINY;
             navigate(nextGroup, tools[nextGroup]);
             return true;
         }
@@ -394,14 +400,13 @@ public class GunsmithScreen extends Screen {
             status = "Icon Art switched to " + HudConfig.getIconArtStyleName() + ".";
             return true;
         }
-        if (franchise == DESTINY && activeTool() == SECOND_TOOL && key == GLFW.GLFW_KEY_R) {
+        if (activeTool() == SECOND_TOOL && key == GLFW.GLFW_KEY_R) {
             socket = Math.floorMod(socket + 1, 6);
             chosen = -1;
-            status = "Targeted Column: " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
+            status = "Targeted Column: " + snapshot().socketTitles()[socket] + ".";
             return true;
         }
-        if (key == GLFW.GLFW_KEY_LEFT_BRACKET || key == GLFW.GLFW_KEY_RIGHT_BRACKET
-                || (franchise == WARFRAME && key == GLFW.GLFW_KEY_M)) {
+        if (key == GLFW.GLFW_KEY_LEFT_BRACKET || key == GLFW.GLFW_KEY_RIGHT_BRACKET) {
             navigate(franchise, 1 - activeTool());
             return true;
         }
@@ -409,15 +414,14 @@ public class GunsmithScreen extends Screen {
         if (minecraft != null && minecraft.player != null && handleProgressionHotkeys(key, shift)) {
             return true;
         }
-        boolean used = franchise == DESTINY ? destinyKey(key, shift)
-                : onMods() ? mods.key(key, minecraft.player) : foundry.key(key, minecraft.player);
+        boolean used = foundryKey(key, shift);
         return used || super.keyPressed(key, scan, modifiers);
     }
 
     private boolean handleProgressionHotkeys(int key, boolean shift) {
         Player p = minecraft.player;
         int invSlot = -1;
-        if (franchise == DESTINY && activeTool() == SECOND_TOOL) {
+        if (activeTool() == SECOND_TOOL) {
             var st = snapshot();
             if (st.item() >= 1000) invSlot = st.item() - 1000;
         }
@@ -425,9 +429,9 @@ public class GunsmithScreen extends Screen {
         ItemStack target = p.getInventory().getItem(invSlot);
         if (target.isEmpty()) return false;
 
-        if (key == GLFW.GLFW_KEY_F && franchise == DESTINY && activeTool() == SECOND_TOOL && invSlot >= 0) {
+        if (key == GLFW.GLFW_KEY_F && activeTool() == SECOND_TOOL && invSlot >= 0) {
             sendPerkSwapPacket(invSlot, socket, chosen);
-            status = "Toggled Pin on " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
+            status = "Toggled Pin on " + snapshot().socketTitles()[socket] + ".";
             return true;
         }
         if (key == GLFW.GLFW_KEY_L) {
@@ -441,16 +445,11 @@ public class GunsmithScreen extends Screen {
                 String stat = shift ? "STABILITY" : "RANGE";
                 PacketDistributor.sendToServer(new ProgressionPayloads.ProgressionActionPayload(
                         ProgressionPayloads.ACTION_DESTINY_POLARIZE, invSlot, 0, 0, stat));
-                status = "Requested Destiny Polarization.";
+                status = "Requested Weapon Polarization.";
             } else if (GearProgressionEngine.isProgressableArmor(target)) {
                 PacketDistributor.sendToServer(new ProgressionPayloads.ProgressionActionPayload(
                         ProgressionPayloads.ACTION_ARMOR_POLARIZE, invSlot, 0, 0, "cdr_node"));
                 status = "Requested Armor Polarization.";
-            } else {
-                int polCode = shift ? 1 : 2;
-                PacketDistributor.sendToServer(new ProgressionPayloads.ProgressionActionPayload(
-                        ProgressionPayloads.ACTION_WARFRAME_FORMA, invSlot, 0, polCode, ""));
-                status = "Requested Warframe Forma Polarization.";
             }
             return true;
         }
@@ -463,7 +462,7 @@ public class GunsmithScreen extends Screen {
             } else if (shift || ProgressionComponents.isExoticAwakened(target)) {
                 PacketDistributor.sendToServer(new ProgressionPayloads.ProgressionActionPayload(
                         ProgressionPayloads.ACTION_INSTALL_CATALYST, invSlot, 0, 0, ""));
-                status = "Requested Catalyst / Reactor Installation.";
+                status = "Requested Catalyst Installation.";
             } else {
                 PacketDistributor.sendToServer(new ProgressionPayloads.ProgressionActionPayload(
                         ProgressionPayloads.ACTION_EXOTIC_AWAKEN, invSlot, 0, 0, ""));
@@ -480,9 +479,9 @@ public class GunsmithScreen extends Screen {
         return false;
     }
 
-    private boolean destinyKey(int key, boolean shift) {
+    private boolean foundryKey(int key, boolean shift) {
         var state = snapshot();
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { applyDestiny(state); return true; }
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) { applyAction(state); return true; }
         if (activeTool() == SECOND_TOOL && (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT)) {
             socket = Math.floorMod(socket + (key == GLFW.GLFW_KEY_RIGHT ? 1 : -1), 6);
             chosen = -1; status = ""; return true;

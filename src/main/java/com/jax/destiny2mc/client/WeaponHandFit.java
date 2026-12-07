@@ -103,5 +103,21 @@ final class WeaponHandFit {
         new Mounts(new Point(0.00000f, -0.15313f, 0.36562f), new Point(0.00000f, -0.08875f, -0.43594f), new Point(0.00000f, 0.02187f, 0.01406f)), // anarchy
         new Mounts(new Point(0.00000f, -0.15313f, 0.27500f), new Point(0.00000f, -0.07625f, -0.27500f), new Point(0.00000f, -0.16562f, -0.03750f)), // osteo_striga
         new Mounts(new Point(0.00000f, -0.14688f, 0.35521f), new Point(0.00000f, -0.08875f, -0.30677f), new Point(0.00000f, -0.14062f, 0.08073f)), // euphony
+        new Mounts(new Point(0.00000f, -0.16250f, 0.16875f), new Point(0.00000f, -0.19375f, 0.13125f), new Point(0.00000f, -0.30000f, 0.19687f)), // ce_tactical_sidearm
+        new Mounts(new Point(0.00000f, -0.15937f, 0.16875f), new Point(0.00000f, -0.12625f, -0.18281f), new Point(0.00000f, -0.17500f, 0.47813f)), // overrun_ar
+        new Mounts(new Point(0.00000f, -0.17813f, -0.01250f), new Point(0.00000f, -0.15000f, -0.45000f), new Point(0.00000f, -0.18750f, 0.27500f)), // copperhead_rf
+        new Mounts(new Point(0.00000f, -0.15313f, 0.22500f), new Point(0.00000f, -0.06875f, -0.39375f), new Point(0.07500f, -0.00313f, 0.08438f)), // misriah_2442
+        new Mounts(new Point(0.00000f, -0.12500f, 0.11667f), new Point(0.00000f, -0.12500f, -0.23333f), new Point(0.00000f, -0.11250f, 0.45208f)), // m77_assault_rifle
+        new Mounts(new Point(0.00000f, -0.15937f, 0.16042f), new Point(0.00000f, -0.13750f, -0.13125f), new Point(0.00000f, -0.18750f, 0.40833f)), // impact_har
+        new Mounts(new Point(0.00000f, -0.13437f, 0.02500f), new Point(0.00000f, -0.20000f, -0.40000f), new Point(0.00000f, -0.15625f, 0.21250f)), // bully_smg
+        new Mounts(new Point(0.00000f, -0.15000f, 0.15833f), new Point(0.00000f, -0.17500f, -0.03958f), new Point(0.00000f, -0.22500f, 0.16823f)), // magnum_mc
+        new Mounts(new Point(0.00000f, -0.15000f, 0.32500f), new Point(0.00000f, -0.03125f, -0.27500f), new Point(0.00000f, 0.07500f, 0.01250f)), // wstr_combat_shotgun
+        new Mounts(new Point(0.00000f, -0.13437f, 0.33906f), new Point(0.00000f, -0.04500f, -0.35521f), new Point(0.06875f, 0.00937f, 0.12109f)), // repeater_hpr
+        new Mounts(new Point(0.00000f, -0.14688f, 0.38958f), new Point(0.00000f, -0.05750f, -0.40729f), new Point(0.00000f, -0.16250f, 0.10625f)), // longshot
+        new Mounts(new Point(0.00000f, -0.12500f, 0.36667f), new Point(0.02500f, -0.12500f, -0.36667f), new Point(0.00000f, -0.16250f, 0.00000f)), // conquest_lmg
+        new Mounts(new Point(0.00000f, -0.13750f, 0.07552f), new Point(0.00000f, -0.09375f, -0.21146f), new Point(0.00000f, -0.17500f, 0.39271f)), // stryder_m1t
+        new Mounts(new Point(0.00000f, -0.15000f, 0.29219f), new Point(0.00000f, -0.16250f, -0.37812f), new Point(0.00000f, -0.15000f, -0.37812f)), // v00_zeus_rg
+        new Mounts(new Point(0.00000f, -0.15937f, 0.24375f), new Point(0.00000f, -0.07500f, -0.28437f), new Point(0.00000f, 0.05625f, -0.20312f)), // v85_circuit_breaker
+        new Mounts(new Point(0.00000f, -0.15625f, 0.11250f), new Point(0.00000f, -0.10000f, -0.40781f), new Point(0.00000f, -0.07500f, -0.43594f)), // biotoxic_disinjector
     };
 }

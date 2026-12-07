@@ -8,4 +8,3 @@ The Energy Binder shares those ability cards. Hover a catalogue entry, a filled 
 
 The notch is 12 by 22 GUI pixels. The left drawer rail reserves its width so that the open handle stays reachable. If the recipe book takes the remaining margin, the drawer tucks itself away, and the handle can close the book and restore the loadout. Native inventory menus, crafting, drag/drop, creative tabs and recipe search are responsible for their usual item handling. Only the drawer’s own hit area consumes clicks. Its saved preference is independent of the combat display.
 
-Source classes are `com.jax.destiny2mc.binder.client.BinderInventory`, `EnergyBinderScreen` and the shared `GearHoverCard`. The native `DrawerNotchCheck` fixture checks closed/open geometry, keyboard activation, small-window recipe coexistence, creative inventory and real carried-stack crafting behavior.

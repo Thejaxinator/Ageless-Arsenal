@@ -28,7 +28,6 @@ git am bundle-WeaponREVAMP/0002-weapon-revamp-cleanroom-fx-bridge.patch
 
 ## What `0002-weapon-revamp-cleanroom-fx-bridge.patch` Adds on `WeaponREVAMP`
 
-1. **Elemental & Archetype-Accurate Cleanroom Tracers (`CleanroomBulletEntity`)**: Resolves the true `EffectProfile` from `DestinyGunItem.spec` (including Exotic signatures: `NANITE` for Outbreak Perfected, `TAKEN` for Witherhoard/Malfeasance/Whisper of the Worm, `SOULFIRE` for Thorn/Osteo Striga/Necrochasm) and `TennoGunItem.profile()` (`SOLAR` for Ignis, `ARC` for Kuva Nukor/Amprex/Fulmin, `STRAND` for Bubonico, `STASIS` for Glaxion/Aksondol) instead of hardcoded `0` (`KINETIC`).
 2. **Native Cleanroom Continuous Beams**: Routes `FireMechanism.BEAM_CONTINUOUS` shots directly through `VoxelEffects.beam(...)` keyed to the shooter (`destiny2mc:cr_beam_<entityId>`) for smooth 60+ FPS tracking beams.
 3. **Wall-Impact Spark Cues**: Emits compact elemental impact bursts on `CleanroomBulletEntity` block collisions.
 4. **Cleanroom `AdsChannelCurve` Muzzle Anchor (`CleanroomClientController`)**: Registers `CleanroomClientController`'s sub-millisecond `AdsChannelCurve` interpolation directly into `MuzzleAnchorHook.Registry` during `initClient()`.

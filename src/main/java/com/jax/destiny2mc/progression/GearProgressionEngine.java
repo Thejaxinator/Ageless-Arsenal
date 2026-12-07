@@ -8,10 +8,6 @@ import com.jax.destiny2mc.binder.BinderContent;
 import com.jax.destiny2mc.binder.FactionEnemies;
 import com.jax.destiny2mc.gunsmith.GunsmithRecipes;
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
-import com.jax.destiny2mc.tenno.melee.TennoMeleeItem;
-import com.jax.destiny2mc.tenno.mods.WeaponMod;
-import com.jax.destiny2mc.tenno.mods.WeaponMods;
 import com.jax.destiny2mc.vendor.VendorBountyState;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
@@ -39,9 +35,9 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 /**
- * Authoritative Progression Engine for Node-by-Node Destiny Weapon Leveling,
- * Tenno Rank 0-30 Mod Capacity, Armor Rank 0-20, Telemetry, Single-Column Reroll,
- * Polarization, Exotic Awakening, Catalyst Masterwork, and Lock-Safe Dismantling.
+ * Authoritative Progression Engine for Node-by-Node Destiny & Marathon Weapon Leveling,
+ * DestinyMeleeWeaponItem Rank 0-20 Mastery, Armor Rank 0-20, Mote of Light Field Telemetry,
+ * Single-Column Reroll, Polarization, Exotic Awakening, Catalyst Masterwork, and Lock-Safe Dismantling.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class GearProgressionEngine {
@@ -68,10 +64,7 @@ public final class GearProgressionEngine {
     public static boolean isProgressableWeapon(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         Item item = stack.getItem();
-        return item instanceof DestinyGunItem
-                || item instanceof TennoGunItem
-                || item instanceof TennoMeleeItem
-                || item instanceof DestinyMeleeWeaponItem;
+        return item instanceof DestinyGunItem || item instanceof DestinyMeleeWeaponItem;
     }
 
     public static boolean isDestinyNodeWeapon(ItemStack stack) {
@@ -112,7 +105,7 @@ public final class GearProgressionEngine {
     }
 
     public static long weaponXpForRank(int rank) {
-        int r = Math.clamp(rank, 0, 30);
+        int r = Math.clamp(rank, 0, 20);
         if (r <= 0) return 0L;
         return 80L * r + 18L * r * (r - 1);
     }
@@ -122,7 +115,7 @@ public final class GearProgressionEngine {
         if (stack.getItem() instanceof DestinyGunItem dg) {
             return WeaponPerkRegistry.getTotalUnlockableNodes(stack, dg.spec);
         }
-        return WeaponTierClassifier.rarityOfWeapon(stack).maxWeaponRank;
+        return 20;
     }
 
     public static long xpThresholdForStep(ItemStack stack, int step) {
@@ -149,7 +142,7 @@ public final class GearProgressionEngine {
 
     public static int computeWeaponRank(long xp, int maxRank) {
         int r = 0;
-        int cap = Math.clamp(maxRank, 1, 30);
+        int cap = Math.clamp(maxRank, 1, 20);
         while (r < cap && xp >= weaponXpForRank(r + 1)) {
             r++;
         }
@@ -165,63 +158,6 @@ public final class GearProgressionEngine {
         return r;
     }
 
-    public static int effectiveWarframeModCapacity(Player player, ItemStack stack) {
-        ArsenalRarity rarity = WeaponTierClassifier.rarityOfWeapon(stack);
-        int rank = ProgressionComponents.getWeaponRank(stack);
-        int gsRank = (player instanceof ServerPlayer sp)
-                ? PlayerWallet.accountGunsmithRank(sp)
-                : PlayerWallet.clientGunsmithRank();
-        int floor = Math.min(rarity.maxWeaponRank, PlayerWallet.gunsmithCapacityFloor(gsRank));
-        boolean catalyzed = ProgressionComponents.getCatalyst(stack).installed()
-                && (rarity.ordinal() >= ArsenalRarity.RARE.ordinal());
-        int raw = Math.max(rank, floor) * (catalyzed ? 2 : 1);
-        return Math.min(catalyzed ? rarity.catalyzedModCapacity : rarity.baseModCapacity, raw);
-    }
-
-    public static int computeModDrainForSlot(Player player, ItemStack stack, WeaponMod mod, int slotIndex) {
-        int modRank = Math.max(0, com.jax.destiny2mc.tenno.mods.ModCollection.rank(player, mod.id()));
-        int baseDrain = 4 + modRank;
-        ProgressionComponents.SlotPolarity slotPol = ProgressionComponents.getSlotPolarity(stack, slotIndex);
-        if (slotPol == ProgressionComponents.SlotPolarity.NONE) return baseDrain;
-        ProgressionComponents.SlotPolarity cardPol = preferredPolarityForMod(mod);
-        if (slotPol == cardPol) {
-            return (baseDrain + 1) / 2;
-        }
-        return baseDrain;
-    }
-
-    public static ProgressionComponents.SlotPolarity preferredPolarityForMod(WeaponMod mod) {
-        return switch (mod) {
-            case SERRATION, POINT_BLANK, HORNET_STRIKE, PRESSURE_POINT, LETHAL_TORRENT,
-                 SPEED_TRIGGER, SHOTGUN_BARRAGE, FURY, KILLING_BLOW, VIGILANTE_ARMAMENTS,
-                 NANITE_SWARM, SUN_BLAST, GRAVITON_COSMOLOGY, PARACAUSAL_HONED_EDGE,
-                 REPULSOR_FORCE, RELEASE_THE_WOLVES, MEMENTO_CHAMBER, FAN_FIRE_GOVERNOR,
-                 BANSHEES_WAIL_CORE, HOWLING_FLAMES_CORE ->
-                    ProgressionComponents.SlotPolarity.MADURAI;
-            case CRYO_ROUNDS, CHILLING_GRASP, DEEP_FREEZE, NORTH_WIND, PARRY,
-                 MAGAZINE_WARP, AMMO_STOCK, SLIP_MAGAZINE ->
-                    ProgressionComponents.SlotPolarity.VAZARIN;
-            default -> ProgressionComponents.SlotPolarity.NARAMON;
-        };
-    }
-
-    public static int currentTotalModDrain(Player player, ItemStack stack) {
-        List<WeaponMod> installed = WeaponMods.installed(stack);
-        int sum = 0;
-        for (int i = 0; i < installed.size() && i < 8; i++) {
-            sum += computeModDrainForSlot(player, stack, installed.get(i), i);
-        }
-        return sum;
-    }
-
-    public static boolean canFitWarframeMod(Player player, ItemStack stack, WeaponMod candidate) {
-        List<WeaponMod> installed = WeaponMods.installed(stack);
-        if (installed.size() >= 8) return false;
-        int nextSlot = installed.size();
-        int nextDrain = currentTotalModDrain(player, stack) + computeModDrainForSlot(player, stack, candidate, nextSlot);
-        return nextDrain <= effectiveWarframeModCapacity(player, stack);
-    }
-
     public static void awardCombatXp(ServerPlayer player, ItemStack weapon, LivingEntity victim,
                                      boolean precision, boolean killed) {
         if (player == null || player.isSpectator() || victim == null) return;
@@ -230,7 +166,7 @@ public final class GearProgressionEngine {
         boolean boss = faction && FactionEnemies.isBoss(victim);
         boolean elite = faction && !boss && victim.getMaxHealth() >= 45.0f;
         long now = player.level().getGameTime();
-        boolean binderDebuffed = victim.getPersistentData().getLong("aa_binder_last_tick") + 160L >= now
+        boolean abilityDebuffed = victim.getPersistentData().getLong("aa_binder_last_tick") + 160L >= now
                 || ElementalPrimerEngine.countActiveStatuses(victim, now) > 0;
 
         long baseXp = killed
@@ -239,9 +175,9 @@ public final class GearProgressionEngine {
 
         double mult = 1.0;
         if (precision) mult *= 1.5;
-        if (binderDebuffed && killed) {
+        if (abilityDebuffed && killed) {
             mult *= 1.35;
-            VoidBoundCombatEngine.siphonBinderCooldowns(player, 30);
+            DestinyCombatEngine.siphonAbilityCooldowns(player, 30);
         }
         if (PlayerWallet.hasFieldTelemetry(player)) {
             mult *= 2.0;
@@ -314,7 +250,7 @@ public final class GearProgressionEngine {
             return;
         }
 
-        int maxRank = rarity.maxWeaponRank;
+        int maxRank = 20;
         int prevRank = ProgressionComponents.getWeaponRank(weapon);
         long prevXp = ProgressionComponents.getWeaponXp(weapon);
         long capXp = weaponXpForRank(maxRank);
@@ -330,7 +266,7 @@ public final class GearProgressionEngine {
             ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                     "entity.player.levelup", 0.65f, 1.45f);
             player.displayClientMessage(Component.literal(
-                    weapon.getHoverName().getString() + " reached Tenno Rank " + nextRank + "/" + maxRank + ".")
+                    weapon.getHoverName().getString() + " reached Mastery Rank " + nextRank + "/" + maxRank + ".")
                     .withStyle(rarity.color), true);
         }
     }
@@ -592,61 +528,6 @@ public final class GearProgressionEngine {
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
     }
 
-    public static void tryWarframeForma(ServerPlayer player, int slotIndex, int modSlotIndex, int polarityCode) {
-        if (!BenchAccess.permits(player) && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("Requires Armory Foundry Workbench."), true);
-            return;
-        }
-        if (slotIndex < 0 || slotIndex >= player.getInventory().getContainerSize()) return;
-        ItemStack stack = player.getInventory().getItem(slotIndex);
-        if (!(stack.getItem() instanceof TennoGunItem || stack.getItem() instanceof TennoMeleeItem)) return;
-        if (modSlotIndex < 0 || modSlotIndex >= 8) return;
-
-        ArsenalRarity rarity = WeaponTierClassifier.rarityOfWeapon(stack);
-        if (rarity.ordinal() < ArsenalRarity.RARE.ordinal()) {
-            player.displayClientMessage(Component.literal("Common/Uncommon frames cannot accept Forma Polarizations."), true);
-            return;
-        }
-        int curPol = ProgressionComponents.getPolarizationCount(stack);
-        if (rarity == ArsenalRarity.RARE && curPol >= 1) {
-            player.displayClientMessage(Component.literal("Rare Warframe weapons support at most 1 Forma Polarization."), true);
-            return;
-        }
-        if (ProgressionComponents.getWeaponRank(stack) < rarity.maxWeaponRank && !player.isCreative()) {
-            player.displayClientMessage(Component.literal("Must reach Tenno Rank " + rarity.maxWeaponRank + " before applying Forma."), true);
-            return;
-        }
-
-        Item polCore = ProgressionItems.item(ProgressionItems.POLARIZATION_CORE);
-        if (!player.isCreative()) {
-            if (GunsmithRecipes.countInInventory(player, polCore) < 1 || !PlayerWallet.canAfford(player, 1500, 0, 0, 0)) {
-                player.displayClientMessage(Component.literal("Requires 1 Polarization Core (Forma) and 1,500 Glimmer."), true);
-                return;
-            }
-            GunsmithRecipes.consumeFromInventory(player, polCore, 1);
-            PlayerWallet.spend(player, 1500, 0, 0, 0);
-        }
-
-        ProgressionComponents.SlotPolarity pol = ProgressionComponents.SlotPolarity.byCode(polarityCode == 0 ? 2 : polarityCode);
-        int nextMask = ProgressionComponents.setSlotPolarityInMask(
-                ProgressionComponents.getPolarityMask(stack), modSlotIndex, pol);
-
-        ItemStack copy = stack.copy();
-        copy.set(ProgressionComponents.WEAPON_RANK.get(), 0);
-        copy.set(ProgressionComponents.CURRENT_XP.get(), 0L);
-        copy.set(ProgressionComponents.POLARIZATION_COUNT.get(), curPol + 1);
-        copy.set(ProgressionComponents.POLARITY_MASK.get(), nextMask);
-        player.getInventory().setItem(slotIndex, copy);
-        player.getInventory().setChanged();
-        player.containerMenu.broadcastChanges();
-
-        ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
-                "block.amethyst_block.chime", 1.0f, 1.5f);
-        player.displayClientMessage(Component.literal(
-                "Embedded " + pol.label + " Polarity on Slot " + (modSlotIndex + 1) + " (Foundry Floor retained).")
-                .withStyle(ChatFormatting.AQUA), true);
-    }
-
     public static void tryAwakenExotic(ServerPlayer player, int slotIndex) {
         if (slotIndex < 0 || slotIndex >= player.getInventory().getContainerSize()) return;
         ItemStack stack = player.getInventory().getItem(slotIndex);
@@ -762,11 +643,8 @@ public final class GearProgressionEngine {
 
     public static void handleServerAction(ServerPlayer player, ProgressionPayloads.ProgressionActionPayload payload) {
         switch (payload.action()) {
-            case ProgressionPayloads.ACTION_CLEAR_JAM -> FoulingAndAcoustics.handleReloadRackTap(player);
             case ProgressionPayloads.ACTION_DISMANTLE_SLOT -> dismantleItemInSlot(player, payload.inventorySlot());
             case ProgressionPayloads.ACTION_DESTINY_POLARIZE -> tryDestinyPolarize(player, payload.inventorySlot(), payload.nodeOrStat());
-            case ProgressionPayloads.ACTION_WARFRAME_FORMA ->
-                    tryWarframeForma(player, payload.inventorySlot(), payload.paramA(), payload.paramB());
             case ProgressionPayloads.ACTION_EXOTIC_AWAKEN -> tryAwakenExotic(player, payload.inventorySlot());
             case ProgressionPayloads.ACTION_INSTALL_CATALYST -> tryInstallCatalyst(player, payload.inventorySlot());
             case ProgressionPayloads.ACTION_ARMOR_POLARIZE -> tryArmorPolarize(player, payload.inventorySlot(), payload.nodeOrStat());
@@ -795,7 +673,7 @@ public final class GearProgressionEngine {
         if (cat.installed() && cat.unlocked()) return;
         if (!player.isCreative()) {
             if (!PlayerWallet.spend(player, 3000, 4, 0, 1)) {
-                player.displayClientMessage(Component.literal("Catalyst/Reactor requires 3,000 Glimmer, 4 Mod Components & 1 Enhancement Core."), true);
+                player.displayClientMessage(Component.literal("Exotic Catalyst requires 3,000 Glimmer, 4 Mod Components & 1 Enhancement Core."), true);
                 return;
             }
         }
@@ -807,7 +685,7 @@ public final class GearProgressionEngine {
         player.getInventory().setChanged();
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "block.beacon.power_select", 0.9f, 1.4f);
-        player.displayClientMessage(Component.literal("Catalyst / Orokin Reactor Installed.").withStyle(ChatFormatting.GOLD), true);
+        player.displayClientMessage(Component.literal("Exotic Catalyst Installed.").withStyle(ChatFormatting.GOLD), true);
     }
 
     private static void tryArmorPolarize(ServerPlayer player, int slotIndex, String tuningNode) {
@@ -883,14 +761,16 @@ public final class GearProgressionEngine {
         long xp = ProgressionComponents.getWeaponXp(stack);
         long nextXp = rank < maxSteps ? xpThresholdForStep(stack, rank + 1) : xp;
         int pols = ProgressionComponents.getPolarizationCount(stack);
-        float clean = ProgressionComponents.getDurabilityState(stack);
-        boolean jammed = ProgressionComponents.isJammed(stack);
 
         String polText = pols > 0 ? "  ★x" + pols : "";
-        String stepNoun = isDestinyNodeWeapon(stack) ? "Nodes " : "Rank ";
+        String stepNoun = isDestinyNodeWeapon(stack) ? "Nodes " : "Mastery ";
         lines.add(Component.literal(rarity.label + " • " + stepNoun + Math.min(rank, maxSteps) + "/" + maxSteps
                 + (rank < maxSteps ? " (" + xp + "/" + nextXp + " XP)" : " [MASTERED]") + polText)
                 .withStyle(rarity.color));
+
+        if (ProgressionComponents.isItemLocked(stack)) {
+            lines.add(Component.literal("[LOCKED]").withStyle(ChatFormatting.GOLD));
+        }
 
         if (rarity == ArsenalRarity.EXOTIC) {
             WeaponTierClassifier.ExoticAwakeningSpec ex = WeaponTierClassifier.EXOTIC_SPECS.get(WeaponTierClassifier.itemId(stack));
@@ -913,12 +793,6 @@ public final class GearProgressionEngine {
             lines.add(Component.literal("~SIVA Nanite Replication~: Rapid crits/kills deploy 3 armor-sundering nanites.")
                     .withStyle(ChatFormatting.RED));
         }
-
-        int pct = Math.round(clean * 100.0f);
-        ChatFormatting cleanColor = jammed ? ChatFormatting.DARK_RED
-                : (clean >= 0.75f ? ChatFormatting.GREEN : (clean >= 0.25f ? ChatFormatting.YELLOW : ChatFormatting.RED));
-        lines.add(Component.literal(jammed ? "BORE STATUS: JAMMED (Double-tap [R] Reload to Rack)" : ("Bore Cleanliness: " + pct + "%"))
-                .withStyle(cleanColor));
     }
 
     public static void appendArmorProgressionTooltip(ItemStack stack, List<Component> lines) {

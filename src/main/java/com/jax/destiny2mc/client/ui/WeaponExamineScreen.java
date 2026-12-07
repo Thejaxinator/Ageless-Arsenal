@@ -4,6 +4,7 @@ import com.jax.destiny2mc.cleanroom.ammo.AmmoTier;
 import com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver;
 import com.jax.destiny2mc.client.HudConfig;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.marathon.MarathonWeapons;
 import com.jax.destiny2mc.progression.ArsenalRarity;
 import com.jax.destiny2mc.progression.DestinyMeleeWeaponItem;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
@@ -11,13 +12,6 @@ import com.jax.destiny2mc.progression.PlayerWallet;
 import com.jax.destiny2mc.progression.ProgressionComponents;
 import com.jax.destiny2mc.progression.ProgressionPayloads;
 import com.jax.destiny2mc.progression.WeaponTierClassifier;
-import com.jax.destiny2mc.tenno.TennoGunItem;
-import com.jax.destiny2mc.tenno.TennoGunStats;
-import com.jax.destiny2mc.tenno.melee.MeleeModStats;
-import com.jax.destiny2mc.tenno.melee.TennoMeleeItem;
-import com.jax.destiny2mc.tenno.mods.ModCollection;
-import com.jax.destiny2mc.tenno.mods.WeaponMod;
-import com.jax.destiny2mc.tenno.mods.WeaponMods;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import com.mojang.blaze3d.platform.Lighting;
@@ -269,28 +263,19 @@ public final class WeaponExamineScreen extends Screen {
         long nextCeil = curStep < maxSteps ? GearProgressionEngine.xpThresholdForStep(stack, curStep + 1) : prevFloor + 1;
         float stepFrac = curStep >= maxSteps ? 1.0f : Math.clamp((float) (curXp - prevFloor) / Math.max(1L, nextCeil - prevFloor), 0.0f, 1.0f);
         int pols = ProgressionComponents.getPolarizationCount(stack);
-        float clean = ProgressionComponents.getDurabilityState(stack);
-        boolean jammed = ProgressionComponents.isJammed(stack);
 
-        String rankHeader = (destinyNodes ? "PERK NODES " : "TENNO RANK ")
+        String rankHeader = (destinyNodes ? "PERK NODES " : "WEAPON MASTERY ")
                 + curStep + " / " + maxSteps + (pols > 0 ? "   ★x" + pols : "");
         g.drawString(font, rankHeader, 52, 130, curStep >= maxSteps ? D1_EXOTIC_GOLD : TEXT_BRIGHT, false);
         String xpText = curStep >= maxSteps
-                ? (destinyNodes ? "ALL NODES UNLOCKED" : "MAX RANK")
+                ? (destinyNodes ? "ALL NODES UNLOCKED" : "MASTERWORKED")
                 : ((curXp - prevFloor) + " / " + (nextCeil - prevFloor) + " XP");
-        g.drawString(font, xpText, 248 - font.width(xpText), 130, TEXT_SUB, false);
-        g.fill(52, 141, 248, 146, RULE_SOFT);
-        int xpFillW = Math.round(196 * stepFrac);
+        g.drawString(font, xpText, 466 - font.width(xpText), 130, TEXT_SUB, false);
+        g.fill(52, 141, 466, 146, RULE_SOFT);
+        int xpFillW = Math.round(414 * stepFrac);
         if (xpFillW > 0) {
             g.fill(52, 141, 52 + xpFillW, 146, curStep >= maxSteps ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
         }
-
-        int cleanPct = Math.round(clean * 100f);
-        String boreStr = jammed ? "BORE JAMMED [2x R]" : ("Bore Cleanliness " + cleanPct + "%");
-        int boreCol = jammed ? D1_STAT_LOSS : (clean >= 0.75f ? D1_UPGRADE_GREEN : (clean >= 0.25f ? D1_EXOTIC_GOLD : D1_STAT_LOSS));
-        g.drawString(font, boreStr, 466 - font.width(boreStr), 130, boreCol, false);
-        g.fill(266, 141, 466, 146, RULE_SOFT);
-        g.fill(266, 141, 266 + Math.round(200 * clean), 146, boreCol);
 
         buildPerkNodeGrid(player, stack, curStep, stepFrac, curXp - prevFloor, nextCeil - prevFloor);
         PerkNodeHit hoveredNode = null;
@@ -416,44 +401,19 @@ public final class WeaponExamineScreen extends Screen {
             vals[5] = WeaponPerkRegistry.getEffectiveMagSize(st, w);
             return;
         }
-        if (st.getItem() instanceof TennoGunItem tg) {
-            var base = tg.profile();
-            var mod = TennoGunStats.of(player, st);
-            labels[0] = "Rate of Fire";
-            labels[1] = "Impact";
-            labels[2] = "Range";
-            labels[3] = "Multishot";
-            labels[4] = "Reload";
-            labels[5] = "Magazine";
-            vals[0] = Mth.clamp((int) Math.round(45 * mod.rateFactor()), 12, 100);
-            vals[1] = Mth.clamp(Math.round(mod.damage() * 4.5f), 12, 100);
-            vals[2] = Mth.clamp(Math.round(base.range() * 1.3f), 12, 100);
-            vals[3] = Mth.clamp(25 + (int) Math.round(mod.multishot() * 55f), 15, 100);
-            vals[4] = Mth.clamp(105 - Math.round(mod.reloadTicks() * 1.2f), 12, 100);
-            vals[5] = mod.magazine();
-            return;
-        }
         labels[0] = "Swing Speed";
         labels[1] = "Impact";
         labels[2] = "Reach";
         labels[3] = "Guard";
-        labels[4] = "Cleanliness";
-        labels[5] = "Capacity";
+        labels[4] = "Handling";
+        labels[5] = "Energy";
         if (st.getItem() instanceof DestinyMeleeWeaponItem dm) {
             vals[0] = Mth.clamp((int) Math.round(dm.meleeSpec.attackSpeed * 38), 15, 100);
             vals[1] = Mth.clamp((int) Math.round(dm.meleeSpec.baseDamage * 10), 20, 100);
             vals[2] = Mth.clamp((int) Math.round(dm.meleeSpec.reach * 20), 20, 100);
-            vals[3] = 75;
-            vals[4] = Math.round(ProgressionComponents.getDurabilityState(st) * 100);
-            vals[5] = GearProgressionEngine.effectiveWarframeModCapacity(player, st);
-        } else if (st.getItem() instanceof TennoMeleeItem tm) {
-            var ms = MeleeModStats.of(player, st);
-            vals[0] = Mth.clamp((int) Math.round(ms.speed() * 38), 15, 100);
-            vals[1] = Mth.clamp((int) Math.round(ms.damage() * 9), 15, 100);
-            vals[2] = Mth.clamp((int) Math.round(ms.reach() * 20), 15, 100);
-            vals[3] = Mth.clamp(tm.profile().guardAngle() / 2, 20, 100);
-            vals[4] = Math.round(ProgressionComponents.getDurabilityState(st) * 100);
-            vals[5] = GearProgressionEngine.effectiveWarframeModCapacity(player, st);
+            vals[3] = 78;
+            vals[4] = 84;
+            vals[5] = 60;
         }
     }
 
@@ -539,7 +499,7 @@ public final class WeaponExamineScreen extends Screen {
 
                     perkNodes.add(new PerkNodeHit(
                             s + 1, row, cx, cy, radius, iconSz,
-                            WeaponPerkRegistry.getPerkName(perkId).toUpperCase(Locale.ROOT),
+                            WeaponPerkRegistry.getPerkName(spec, perkId).toUpperCase(Locale.ROOT),
                             status,
                             WeaponPerkRegistry.getPerkDesc(perkId),
                             isSelected, unlocked, pinned, prog, depth, s, perkId
@@ -552,9 +512,8 @@ public final class WeaponExamineScreen extends Screen {
         int radius = 18, iconSz = 22, row0Y = 282, row1Y = 332;
         String wid = WeaponTierClassifier.itemId(stack);
         WeaponTierClassifier.ExoticAwakeningSpec ex = WeaponTierClassifier.EXOTIC_SPECS.get(wid);
-        String intrTitle = ex != null ? ex.r0Title() : (stack.getItem() instanceof DestinyMeleeWeaponItem dm ? dm.meleeSpec.traitTitle : "TENNO MOD MATRIX");
-        String intrDesc = ex != null ? ex.r0Summary() : (stack.getItem() instanceof DestinyMeleeWeaponItem dm ? dm.meleeSpec.traitDesc
-                : "Socket up to 8 Mod Cards at the Armory Foundry Mod Bench. Capacity scales with Tenno Rank 0-30 and Foundry Floor.");
+        String intrTitle = ex != null ? ex.r0Title() : (stack.getItem() instanceof DestinyMeleeWeaponItem dm ? dm.meleeSpec.traitTitle : "INTRINSIC EDGE");
+        String intrDesc = ex != null ? ex.r0Summary() : (stack.getItem() instanceof DestinyMeleeWeaponItem dm ? dm.meleeSpec.traitDesc : "Paracausal Heavy Blade forged with unbreakable edge integrity.");
         perkNodes.add(new PerkNodeHit(0, 0, startX, row0Y, radius, iconSz,
                 intrTitle.toUpperCase(Locale.ROOT), "INTRINSIC TRAIT  •  ACTIVE", intrDesc,
                 true, true, false, 0f, ex != null ? 2 : 1, -1, -1));
@@ -563,40 +522,15 @@ public final class WeaponExamineScreen extends Screen {
             int wRank = ProgressionComponents.getWeaponRank(stack);
             perkNodes.add(new PerkNodeHit(0, 1, startX, row1Y, radius, iconSz,
                     ex.r20Title().toUpperCase(Locale.ROOT),
-                    awakened ? "EXOTIC SIGNATURE  •  AWAKENED" : "UNLOCKS AT RANK 20 (FOUNDRY)",
+                    awakened ? "EXOTIC SIGNATURE  •  AWAKENED" : "UNLOCKS AT RANK 20 (GUNSMITH [K])",
                     ex.r20Summary(), awakened, wRank >= 20 || awakened, false, 0f, 2, -2, -1));
-        }
-
-        List<WeaponMod> fitted = WeaponMods.installed(stack);
-        for (int idx = 0; idx < 8; idx++) {
-            int col = 1 + (idx / 2);
-            int row = idx % 2;
-            int cx = startX + col * colStep;
-            int cy = row == 0 ? row0Y : row1Y;
-            WeaponMod mod = idx < fitted.size() ? fitted.get(idx) : null;
-            ProgressionComponents.SlotPolarity pol = ProgressionComponents.getSlotPolarity(stack, idx);
-            if (mod != null) {
-                int mRank = Math.max(0, ModCollection.rank(player, mod.id()));
-                perkNodes.add(new PerkNodeHit(col, row, cx, cy, radius, iconSz,
-                        mod.title().toUpperCase(Locale.ROOT),
-                        "MOD SLOT " + (idx + 1) + "  •  RANK " + mRank + "/" + mod.maxRank()
-                                + (pol != ProgressionComponents.SlotPolarity.NONE ? " [" + pol.label.toUpperCase(Locale.ROOT) + "]" : ""),
-                        mod.effect(mRank) + ": " + mod.description(),
-                        true, true, pol != ProgressionComponents.SlotPolarity.NONE, 0f, 2, -10, 601 + (idx % 4)));
-            } else {
-                perkNodes.add(new PerkNodeHit(col, row, cx, cy, radius, iconSz,
-                        "EMPTY MOD SOCKET " + (idx + 1),
-                        pol != ProgressionComponents.SlotPolarity.NONE
-                                ? ("POLARITY: " + pol.label.toUpperCase(Locale.ROOT) + "  •  CONFIGURE AT FOUNDRY")
-                                : "UNPOLARIZED  •  CONFIGURE AT ARMORY FOUNDRY",
-                        "Visit an Armory Foundry Workbench (Tenno Mods tab) to install, fuse, or polarize mod cards.",
-                        false, false, pol != ProgressionComponents.SlotPolarity.NONE, 0f, 2, -10, 600));
-            }
         }
     }
 
     private void drawPerkNodeGrid(GuiGraphics g, ItemStack stack, PerkNodeHit hovered) {
-        String[] shortSlotHdr = {"BRL", "MAG", "TRT 1", "TRT 2", "MW", "MOD"};
+        String[] shortSlotHdr = (stack.getItem() instanceof DestinyGunItem dg && MarathonWeapons.isMarathon(dg.spec))
+                ? new String[]{"BRL", "MAG", "CHP 1", "CHP 2", "OPT", "CORE"}
+                : new String[]{"BRL", "MAG", "TRT 1", "TRT 2", "MW", "MOD"};
         for (int i = 0; i < perkNodes.size(); i++) {
             PerkNodeHit node = perkNodes.get(i);
             if (node.row() == 0) {
@@ -752,12 +686,6 @@ public final class WeaponExamineScreen extends Screen {
         if (stack.getItem() instanceof DestinyMeleeWeaponItem dm) {
             return dm.meleeSpec.frameLabel.toUpperCase(Locale.ROOT);
         }
-        if (stack.getItem() instanceof TennoGunItem tg) {
-            return (rarity.label + " TENNO " + tg.profile().kind()).toUpperCase(Locale.ROOT);
-        }
-        if (stack.getItem() instanceof TennoMeleeItem tm) {
-            return (rarity.label + " TENNO " + tm.profile().family()).toUpperCase(Locale.ROOT);
-        }
         return rarity.label.toUpperCase(Locale.ROOT);
     }
 
@@ -767,15 +695,13 @@ public final class WeaponExamineScreen extends Screen {
         if (ex != null) return ex.r0Title() + ": " + ex.r0Summary();
         if (stack.getItem() instanceof DestinyGunItem dg) return dg.spec.perkDesc;
         if (stack.getItem() instanceof DestinyMeleeWeaponItem dm) return dm.meleeSpec.traitDesc;
-        if (stack.getItem() instanceof TennoGunItem tg) return tg.profile().note();
-        if (stack.getItem() instanceof TennoMeleeItem tm) return tm.profile().description();
         return "Field-calibrated Ageless Arsenal armament.";
     }
 
     private static String resolveFoundryWatermark(ItemStack stack) {
         String id = WeaponTierClassifier.itemId(stack);
         if (WeaponTierClassifier.isSivaWeapon(stack)) return "SIVA // CLOVIS BRAY";
-        if (stack.getItem() instanceof TennoGunItem || stack.getItem() instanceof TennoMeleeItem) return "OROKIN // TENNO";
+        if (stack.getItem() instanceof DestinyGunItem dg && MarathonWeapons.isMarathon(dg.spec)) return "TRAXUS // TAU CETI";
         if ("the_last_word".equals(id) || "the_first_curse".equals(id) || "first_and_last".equals(id)
                 || "dead_mans_tale".equals(id) || "the_chaperone".equals(id)) return "TEX MECHANICA";
         if ("coldheart".equals(id) || "prometheus_lens".equals(id) || "hung_jury_sr4".equals(id)

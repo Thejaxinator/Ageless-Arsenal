@@ -45,6 +45,9 @@ import com.jax.destiny2mc.network.GunsmithPerkSwapPayload;
 import com.jax.destiny2mc.network.ServerCraftPayloadHandler;
 import com.jax.destiny2mc.network.ServerGunPayloadHandler;
 import com.jax.destiny2mc.network.ServerPerkSwapPayloadHandler;
+import com.jax.destiny2mc.network.SubclassActionPayload;
+import com.jax.destiny2mc.network.SyncSubclassAttachmentPayload;
+import com.jax.destiny2mc.network.UpdateSubclassLoadoutPayload;
 import net.minecraft.world.entity.EntityType;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
@@ -56,10 +59,13 @@ public class ModBusEvents {
     @SubscribeEvent
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static void onRegisterPayloads(RegisterPayloadHandlersEvent registerPayloadHandlersEvent) {
-        PayloadRegistrar payloadRegistrar = registerPayloadHandlersEvent.registrar("3");
+        PayloadRegistrar payloadRegistrar = registerPayloadHandlersEvent.registrar("4");
         payloadRegistrar = payloadRegistrar.playToServer(GunActionPayload.TYPE, GunActionPayload.STREAM_CODEC, (IPayloadHandler) new ServerGunPayloadHandler());
         payloadRegistrar = payloadRegistrar.playToServer(GunsmithCraftPayload.TYPE, GunsmithCraftPayload.STREAM_CODEC, (IPayloadHandler) new ServerCraftPayloadHandler());
         payloadRegistrar = payloadRegistrar.playToServer(GunsmithPerkSwapPayload.TYPE, GunsmithPerkSwapPayload.STREAM_CODEC, (IPayloadHandler) new ServerPerkSwapPayloadHandler());
+        payloadRegistrar = payloadRegistrar.playToServer(UpdateSubclassLoadoutPayload.TYPE, UpdateSubclassLoadoutPayload.STREAM_CODEC, UpdateSubclassLoadoutPayload::handleServer);
+        payloadRegistrar = payloadRegistrar.playToServer(SubclassActionPayload.TYPE, SubclassActionPayload.STREAM_CODEC, SubclassActionPayload::handleServer);
+        payloadRegistrar = payloadRegistrar.playToClient(SyncSubclassAttachmentPayload.TYPE, SyncSubclassAttachmentPayload.STREAM_CODEC, SyncSubclassAttachmentPayload::handleClient);
         payloadRegistrar.playToClient(CombatFeedbackPayload.TYPE, CombatFeedbackPayload.STREAM_CODEC,
                 (IPayloadHandler<CombatFeedbackPayload>) (payload, ctx) -> ctx.enqueueWork(() ->
                         CleanroomClientBridge.client().onLegacyCombatFeedback(

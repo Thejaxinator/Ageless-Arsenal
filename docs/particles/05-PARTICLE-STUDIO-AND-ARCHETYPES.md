@@ -6,6 +6,5 @@
 - **Clean Tactical (`3`, Frost/Stasis Domes)**: Assigned to `ABILITY_SNOW_GLOBE` and `ABILITY_DUSKFIELD_DOME` for crisp 5m faceted ice domes and clear sightlines.
 
 ## 2. Dual-FOV 1P Barrel Alignment & Primary Tracers (`FirstPersonMuzzleTracker`)
-- Extracts exact front-muzzle coordinates across all 99 `armory/<id>/{body,action,load}.json` models, captures `inv(entryBob) * gunPose`, and projects via `tan(worldFov/2) / tan(handFov/2)` with collinear hipfire convergence (`5.8°`/`4.8°` Destiny, `6.0°`/`5.6°`/`4.6°` Tenno) and fractional `birthTicks` zero-latency 1P prediction.
 - Boosts `EffectProfile.KINETIC` (`0x9E5B1B -> 0xFFBE5C -> 0xFFF9E6`) and primary weapon archetypes (`LIGHT_RAPID`, `BURST_PULSE`, `PRECISION_CALIBER`).
 - Disables `ParticleStudioScreen` (`K` keybind, `/agelessfx`, creative tab wand, disk overrides) while retaining `destiny2mc:fx_tuner_wand` for save safety.

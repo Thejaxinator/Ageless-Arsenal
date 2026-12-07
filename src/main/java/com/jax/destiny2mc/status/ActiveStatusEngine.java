@@ -4,14 +4,11 @@ import com.jax.destiny2mc.ageless.fx.EffectProfile;
 import com.jax.destiny2mc.ageless.fx.GunFxArchetype;
 import com.jax.destiny2mc.ageless.fx.VoxelCue;
 import com.jax.destiny2mc.ageless.fx.VoxelEffects;
-import com.jax.destiny2mc.binder.BinderState;
 import com.jax.destiny2mc.binder.FactionEnemies;
-import com.jax.destiny2mc.binder.WarframeBinderCatalog;
 import com.jax.destiny2mc.frontier.CombatRules;
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.progression.VoidBoundCombatEngine;
 import com.jax.destiny2mc.progression.WeaponTierClassifier;
-import com.jax.destiny2mc.tenno.abilities.WarframeParticleFx;
+import com.jax.destiny2mc.subclass.SubclassCombatEngine;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
@@ -34,7 +31,6 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -50,15 +46,14 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Authoritative server-side combat engine for Destiny Elemental Verbs, Warframe Status Procs,
- * Subclass/Warframe Buffs & Debuffs, Overguard, and Weapon Perk / Exotic Buff tracking.
+ * Authoritative server-side combat engine for Destiny 3.0 Elemental Verbs,
+ * Subclass Buffs & Debuffs, and Weapon Perk / Exotic Buff tracking.
+ * Mirrors active entries to VanguardCustomStatuses NBT for vanguard_bars integration.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class ActiveStatusEngine {
     public static final String NBT_PRIMER_MAP = "AgelessPrimerStatuses";
     public static final String NBT_VANGUARD_LIST = "VanguardCustomStatuses";
-    public static final String NBT_OVERGUARD = "AgelessOverguard";
-    public static final String NBT_OVERGUARD_GATE = "AgelessOverguardGateUntil";
 
     private static final Map<LivingEntity, EnumMap<StatusType, StatusInstance>> STORE = new WeakHashMap<>();
 
@@ -66,19 +61,6 @@ public final class ActiveStatusEngine {
 
     private static EnumMap<StatusType, StatusInstance> mapOf(LivingEntity entity) {
         return STORE.computeIfAbsent(entity, k -> new EnumMap<>(StatusType.class));
-    }
-
-    public static float getOverguard(LivingEntity entity) {
-        if (entity == null) return 0f;
-        return Math.max(0f, entity.getPersistentData().getFloat(NBT_OVERGUARD));
-    }
-
-    public static void addOverguard(LivingEntity entity, float amount, float cap) {
-        if (entity == null || entity.level().isClientSide() || amount <= 0f) return;
-        float next = Math.min(Math.max(cap, getOverguard(entity)), getOverguard(entity) + amount);
-        entity.getPersistentData().putFloat(NBT_OVERGUARD, next);
-        int stacks = Math.clamp(Math.round(next), 1, StatusType.OVERGUARD.maxStacks());
-        applyRaw(null, entity, StatusType.OVERGUARD, stacks, 400, next, true);
     }
 
     public static void apply(@Nullable ServerPlayer source, LivingEntity target, StatusType type,
@@ -95,25 +77,19 @@ public final class ActiveStatusEngine {
                                  int stacksToAdd, int durationTicks, float potency, boolean forceSetStacks) {
         if (target == null || type == null || !target.isAlive() || target.level().isClientSide()) return;
 
-        // Overguard grants complete immunity to hostile debuffs and elemental procs
-        if (!type.isBeneficial() && getOverguard(target) > 0.05f) {
-            return;
-        }
-
         long now = target.level().getGameTime();
         int dur = Math.max(20, durationTicks);
         float effPotency = potency;
 
-        // Saryn Passive: Potent Contagion (+25% status duration, +15% periodic DoT potency)
-        if (source != null && source != target && !type.isBeneficial()
-                && BinderState.hasPassive(source, WarframeBinderCatalog.PASSIVE_SARYN)) {
-            dur = Math.round(dur * 1.25f);
-            effPotency *= 1.15f;
+        if (source != null && type.isBeneficial() && (type == StatusType.RADIANT || type == StatusType.RESTORATION)) {
+            if (SubclassCombatEngine.hasAspectOrFragment(source, "ember_of_solace")) {
+                dur = Math.round(dur * 1.50f);
+            }
         }
-        // Dante Pageflight Paragrimm mark: +35% status duration & potency on marked prey
-        if (!type.isBeneficial() && target.getPersistentData().getLong("aa_wf_paragrimm_until") > now) {
-            dur = Math.round(dur * 1.35f);
-            effPotency *= 1.25f;
+        if (source != null && type.isBeneficial()
+                && (type == StatusType.DEVOUR || type == StatusType.VOID_OVERSHIELD)
+                && SubclassCombatEngine.hasAspectOrFragment(source, "echo_of_persistence")) {
+            dur = Math.round(dur * 1.40f);
         }
 
         if (type == StatusType.CURE) {
@@ -150,8 +126,6 @@ public final class ActiveStatusEngine {
                 active.remove(StatusType.SCORCH);
                 triggerIgnition(source, target, now);
             }
-        } else if (type == StatusType.HEAT) {
-            target.igniteForSeconds(Math.max(3, dur / 20));
         } else if (type == StatusType.STASIS_SLOW) {
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, dur, Math.min(3, existing.stacks() / 30), false, false, false));
             target.setTicksFrozen(Math.min(220, target.getTicksFrozen() + stacksToAdd * 2));
@@ -159,13 +133,7 @@ public final class ActiveStatusEngine {
                 active.remove(StatusType.STASIS_SLOW);
                 applyRaw(source, target, StatusType.STASIS_FREEZE, 1, 90, effPotency, true);
             }
-        } else if (type == StatusType.COLD) {
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, dur, Math.min(3, existing.stacks() / 3), false, false, false));
-            if (existing.stacks() >= 10) {
-                active.remove(StatusType.COLD);
-                applyRaw(source, target, StatusType.WF_FREEZE, 1, 80, effPotency, true);
-            }
-        } else if (type == StatusType.STASIS_FREEZE || type == StatusType.WF_FREEZE) {
+        } else if (type == StatusType.STASIS_FREEZE) {
             target.setTicksFrozen(240);
             target.setDeltaMovement(0, Math.min(0, target.getDeltaMovement().y), 0);
             if (target instanceof Mob mob) {
@@ -189,12 +157,9 @@ public final class ActiveStatusEngine {
                 mob.getNavigation().stop();
                 mob.setTarget(null);
             }
-        } else if (type == StatusType.BLAST && existing.stacks() >= 10) {
-            active.remove(StatusType.BLAST);
-            triggerBlastDetonation(source, target);
         } else if (type == StatusType.RADIANT && target instanceof ServerPlayer sp) {
             sp.getPersistentData().putLong("aa_radiant_until", now + dur);
-        } else if (type == StatusType.VOID_OVERSHIELD || type == StatusType.VITALITY_MOTE) {
+        } else if (type == StatusType.VOID_OVERSHIELD) {
             target.setAbsorptionAmount(Math.max(target.getAbsorptionAmount(), 6.0f));
         }
 
@@ -271,17 +236,20 @@ public final class ActiveStatusEngine {
         Vec3 pos = centerTarget.getBoundingBox().getCenter();
         applyRaw(source, centerTarget, StatusType.IGNITION, 1, 30, 1.0f, true);
 
-        VoxelEffects.abilityEffect(sl, null, GunFxArchetype.ORDNANCE_EXPLOSION, EffectProfile.SOLAR, pos, pos, 5.2f, 1.25f, 0);
-        VoxelEffects.emit(sl, VoxelCue.Kind.RING, EffectProfile.SOLAR, pos, pos, 6.5f);
+        boolean larger = source != null && (SubclassCombatEngine.hasAspectOrFragment(source, "ember_of_eruption")
+                || SubclassCombatEngine.hasAspectOrFragment(source, "facet_of_ruin"));
+        double radius = larger ? 8.0 : 6.5;
+
+        VoxelEffects.abilityEffect(sl, null, GunFxArchetype.ORDNANCE_EXPLOSION, EffectProfile.SOLAR, pos, pos, (float) (radius * 0.8), 1.25f, 0);
+        VoxelEffects.emit(sl, VoxelCue.Kind.RING, EffectProfile.SOLAR, pos, pos, (float) radius);
         ServerBallisticsEngine.playSound(sl, pos.x, pos.y, pos.z, "entity.generic.explode", 1.05f, 1.15f);
 
-        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(6.5),
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(radius),
                 e -> e.isAlive() && (source == null || CombatRules.canDamage(source, e)))) {
             foe.invulnerableTime = 0;
             float dmg = foe == centerTarget ? 26.0f : 18.0f;
             if (source != null) {
                 foe.hurt(source.damageSources().playerAttack(source), dmg);
-                BinderState.addSuperEnergy(source, 25);
             } else {
                 foe.hurt(sl.damageSources().onFire(), dmg);
             }
@@ -291,69 +259,44 @@ public final class ActiveStatusEngine {
                 StatusInstance sc = nMap.get(StatusType.SCORCH);
                 int cur = (sc != null && sc.expiresAtTick() > now) ? sc.stacks() : 0;
                 if (cur < 70) {
-                    applyRaw(source, foe, StatusType.SCORCH, 30, 100, 1.0f, false);
+                    int spread = (source != null && SubclassCombatEngine.hasAspectOrFragment(source, "ember_of_char")) ? 45 : 30;
+                    applyRaw(source, foe, StatusType.SCORCH, spread, 100, 1.0f, false);
                 }
             }
+        }
+        if (source != null) {
+            SubclassCombatEngine.onIgnitionOrShatter(source, centerTarget, true);
         }
     }
 
     public static void triggerShatter(@Nullable ServerPlayer source, LivingEntity frozenTarget) {
         if (!(frozenTarget.level() instanceof ServerLevel sl)) return;
         remove(frozenTarget, StatusType.STASIS_FREEZE);
-        remove(frozenTarget, StatusType.WF_FREEZE);
         frozenTarget.setTicksFrozen(0);
+
+        boolean larger = source != null && (SubclassCombatEngine.hasAspectOrFragment(source, "whisper_of_fissures")
+                || SubclassCombatEngine.hasAspectOrFragment(source, "facet_of_ruin"));
+        double radius = larger ? 6.6 : 5.2;
+        float dmgMult = larger ? 1.25f : 1.0f;
 
         Vec3 pos = frozenTarget.getBoundingBox().getCenter();
         VoxelEffects.abilityEffect(sl, null, GunFxArchetype.ABILITY_SNOW_GLOBE, EffectProfile.STASIS,
-                frozenTarget.position(), pos, 3.8f, 1.15f, 1);
+                frozenTarget.position(), pos, (float) (radius * 0.75), 1.15f, 1);
         ServerBallisticsEngine.playSound(sl, pos.x, pos.y, pos.z, "block.glass.break", 1.15f, 0.75f);
 
-        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(5.2),
+        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(radius),
                 e -> e.isAlive() && (source == null || CombatRules.canDamage(source, e)))) {
             foe.invulnerableTime = 0;
-            float dmg = foe == frozenTarget ? 22.0f : 14.0f;
+            float dmg = (foe == frozenTarget ? 22.0f : 14.0f) * dmgMult;
             if (source != null) {
                 foe.hurt(source.damageSources().playerAttack(source), dmg);
             } else {
                 foe.hurt(sl.damageSources().freeze(), dmg);
             }
         }
-    }
-
-    private static void triggerBlastDetonation(@Nullable ServerPlayer source, LivingEntity target) {
-        if (!(target.level() instanceof ServerLevel sl)) return;
-        Vec3 pos = target.getBoundingBox().getCenter();
-        VoxelEffects.explosion(sl, EffectProfile.BLAST, pos, 3.8f);
-        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(4.5),
-                e -> e.isAlive() && (source == null || CombatRules.canDamage(source, e)))) {
-            foe.invulnerableTime = 0;
-            float dmg = foe == target ? 16.0f : 10.5f;
-            if (source != null) foe.hurt(source.damageSources().playerAttack(source), dmg);
-            else foe.hurt(sl.damageSources().magic(), dmg);
+        if (source != null) {
+            SubclassCombatEngine.onIgnitionOrShatter(source, frozenTarget, false);
         }
-    }
-
-    /** Cash out all active DoT ticks at once (used by Dante's Final Verse: Tragedy & Harmony). */
-    public static float detonateActiveDoTs(ServerPlayer caster, LivingEntity target, float mult) {
-        EnumMap<StatusType, StatusInstance> map = STORE.get(target);
-        if (map == null || map.isEmpty()) return 0f;
-        long now = target.level().getGameTime();
-        float total = 0f;
-        StatusType[] dots = {StatusType.SLASH_BLEED, StatusType.HEAT, StatusType.TOXIN, StatusType.SCORCH, StatusType.GAS, StatusType.NECROTIC};
-        for (StatusType dt : dots) {
-            StatusInstance inst = map.remove(dt);
-            if (inst != null && inst.expiresAtTick() > now) {
-                int ticksLeft = Math.max(1, inst.remainingTicks(now) / 15);
-                total += (1.8f + inst.stacks() * 0.85f) * Math.min(8, ticksLeft) * mult;
-            }
-        }
-        if (total > 0f) {
-            mirrorToPersistentData(target, map, now);
-            target.invulnerableTime = 0;
-            target.hurt(caster.damageSources().playerAttack(caster), total);
-            StatusNetwork.broadcastEntitySnapshot(target, buildWireEntries(target, now));
-        }
-        return total;
     }
 
     private static void mirrorToPersistentData(LivingEntity entity, EnumMap<StatusType, StatusInstance> map, long now) {
@@ -452,9 +395,6 @@ public final class ActiveStatusEngine {
                 int oc = GunDataHelper.getInt(held, "aa_mytho_stacks", 0);
                 if (oc > 0) addOnce(out, already, StatusType.TEMPORAL_UNLIMITER, oc, 200, 200);
             }
-        } else if (held.getItem() instanceof com.jax.destiny2mc.tenno.TennoGunItem) {
-            int mm = GunDataHelper.getInt(held, "wf_memento_rounds", 0);
-            if (mm > 0) addOnce(out, already, StatusType.MEMENTO_MORI, mm, 200, 200);
         }
     }
 
@@ -490,9 +430,6 @@ public final class ActiveStatusEngine {
             StatusType type = entry.getKey();
             StatusInstance inst = entry.getValue();
             if (inst.expiresAtTick() <= now) {
-                if (type == StatusType.OVERGUARD) {
-                    entity.getPersistentData().putFloat(NBT_OVERGUARD, 0f);
-                }
                 it.remove();
                 dirty = true;
                 continue;
@@ -507,56 +444,13 @@ public final class ActiveStatusEngine {
                         hurtDoT(sl, source, entity, dmg, false);
                     }
                 }
-                case HEAT -> {
-                    if (entity.tickCount % 15 == 0) {
-                        float dmg = (1.2f + inst.stacks() * 0.55f) * inst.potency();
-                        hurtDoT(sl, source, entity, dmg, false);
-                    }
-                }
-                case SLASH_BLEED -> {
-                    if (entity.tickCount % 15 == 0) {
-                        float dmg = (1.5f + inst.stacks() * 0.70f) * inst.potency();
-                        hurtDoT(sl, source, entity, dmg, true);
-                    }
-                }
-                case TOXIN -> {
-                    if (entity.tickCount % 15 == 0) {
-                        float dmg = (1.3f + inst.stacks() * 0.60f) * inst.potency();
-                        hurtBypassingShield(sl, source, entity, dmg);
-                    }
-                }
                 case NECROTIC -> {
                     if (entity.tickCount % 15 == 0) {
                         float dmg = (1.4f + inst.stacks() * 0.65f) * inst.potency();
                         hurtDoT(sl, source, entity, dmg, true);
                     }
                 }
-                case ELECTRICITY -> {
-                    if (entity.tickCount % 20 == 0) {
-                        float dmg = (1.5f + inst.stacks() * 0.50f) * inst.potency();
-                        hurtDoT(sl, source, entity, dmg, false);
-                        Vec3 c = entity.getBoundingBox().getCenter();
-                        int arcs = 0;
-                        for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(3.8),
-                                e -> e != entity && e.isAlive() && (source == null || CombatRules.canDamage(source, e)))) {
-                            VoxelEffects.emit(sl, VoxelCue.Kind.TRACE, EffectProfile.ARC, c, near.getBoundingBox().getCenter(), 0.75f);
-                            hurtDoT(sl, source, near, dmg * 0.55f, false);
-                            if (++arcs >= 2) break;
-                        }
-                    }
-                }
-                case GAS -> {
-                    if (entity.tickCount % 18 == 0) {
-                        Vec3 c = entity.getBoundingBox().getCenter();
-                        VoxelEffects.emit(sl, VoxelCue.Kind.RING, EffectProfile.GAS, c, c, 3.2f);
-                        float dmg = (1.1f + inst.stacks() * 0.45f) * inst.potency();
-                        for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(3.5),
-                                e -> e.isAlive() && (source == null || CombatRules.canDamage(source, e)))) {
-                            hurtDoT(sl, source, near, dmg, false);
-                        }
-                    }
-                }
-                case STASIS_FREEZE, WF_FREEZE -> {
+                case STASIS_FREEZE -> {
                     entity.setTicksFrozen(235);
                     entity.setDeltaMovement(0, Math.min(0, entity.getDeltaMovement().y), 0);
                     entity.hurtMarked = true;
@@ -578,41 +472,14 @@ public final class ActiveStatusEngine {
                         VoxelEffects.emit(sl, VoxelCue.Kind.TRACE, EffectProfile.STRAND, c.add(0, 1.4, 0), c, 0.7f);
                     }
                 }
-                case RADIATION -> {
-                    if (entity instanceof Mob mob && entity.tickCount % 15 == 0) {
-                        List<Mob> rivals = sl.getEntitiesOfClass(Mob.class, entity.getBoundingBox().inflate(14.0),
-                                m -> m != mob && m.isAlive() && m instanceof Enemy);
-                        if (!rivals.isEmpty()) {
-                            mob.setTarget(rivals.get(entity.tickCount % rivals.size()));
-                        }
-                    }
-                }
                 case RESTORATION -> {
                     if (entity.tickCount % 15 == 0) {
                         entity.heal(0.85f * inst.stacks() * inst.potency());
                     }
                 }
-                case VITALITY_MOTE -> {
-                    if (entity.tickCount % 20 == 0) {
-                        entity.heal(1.0f);
-                        if (entity.getAbsorptionAmount() < 6.0f) entity.setAbsorptionAmount(6.0f);
-                    }
-                }
-                case HASTE_MOTE, AMPLIFIED -> {
+                case AMPLIFIED -> {
                     if (entity.tickCount % 15 == 0) {
                         entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 30, 1, false, false, false));
-                    }
-                }
-                case SHOCK_MOTE -> {
-                    if (entity instanceof ServerPlayer sp && entity.tickCount % 25 == 0) {
-                        Vec3 c = sp.getBoundingBox().getCenter();
-                        for (LivingEntity foe : sl.getEntitiesOfClass(LivingEntity.class, new AABB(c, c).inflate(4.5),
-                                e -> e != sp && e.isAlive() && CombatRules.canDamage(sp, e))) {
-                            VoxelEffects.emit(sl, VoxelCue.Kind.TRACE, EffectProfile.ARC, c, foe.getBoundingBox().getCenter(), 0.7f);
-                            hurtDoT(sl, sp, foe, 2.5f, false);
-                            foe.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 25, 2, false, false, false));
-                            break;
-                        }
                     }
                 }
                 default -> {}
@@ -632,25 +499,9 @@ public final class ActiveStatusEngine {
         if (!(event.getEntity() instanceof ServerPlayer player) || !player.isAlive()) return;
         long now = player.level().getGameTime();
 
-        float og = getOverguard(player);
-        if (og > 0.05f) {
-            EnumMap<StatusType, StatusInstance> m = mapOf(player);
-            StatusInstance oInst = m.get(StatusType.OVERGUARD);
-            int dispStacks = Math.clamp(Math.round(og), 1, StatusType.OVERGUARD.maxStacks());
-            if (oInst == null) {
-                m.put(StatusType.OVERGUARD, new StatusInstance(StatusType.OVERGUARD, dispStacks, now + 400, 400, og, player.getUUID()));
-            } else {
-                oInst.setStacks(dispStacks);
-                oInst.setExpiresAtTick(now + 400, 400);
-            }
-        } else {
-            EnumMap<StatusType, StatusInstance> m = STORE.get(player);
-            if (m != null) m.remove(StatusType.OVERGUARD);
-        }
-
         if (player.tickCount % 4 == 0) {
             StatusNetwork.sendPlayerSnapshot(player, buildWireEntries(player, now),
-                    BinderState.getSuperEnergy(player), og);
+                    SubclassCombatEngine.data(player).superEnergy(), 0f);
         }
     }
 
@@ -664,116 +515,37 @@ public final class ActiveStatusEngine {
         }
     }
 
-    private static void hurtBypassingShield(ServerLevel sl, @Nullable ServerPlayer source, LivingEntity victim, float dmg) {
-        if (dmg <= 0.05f || !victim.isAlive()) return;
-        float savedShield = victim.getPersistentData().getFloat("CorpusShield");
-        victim.getPersistentData().putFloat("CorpusShield", 0f);
-        try {
-            hurtDoT(sl, source, victim, dmg, false);
-        } finally {
-            if (savedShield > 0f && victim.isAlive()) {
-                victim.getPersistentData().putFloat("CorpusShield", savedShield);
-            }
-        }
-    }
-
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity victim = event.getEntity();
         if (victim.level().isClientSide()) return;
         long now = victim.level().getGameTime();
 
-        if (victim.getPersistentData().getLong(NBT_OVERGUARD_GATE) > now) {
-            event.setCanceled(true);
-            return;
-        }
-
         Entity rawAttacker = event.getSource().getEntity();
         LivingEntity attacker = rawAttacker instanceof LivingEntity le ? le : null;
-
-        // Mesmer Skin charge negation + sleep-stun (marks attacker for free Revenant Enthrall!)
-        int mesmer = stacks(victim, StatusType.MESMER_SKIN, now);
-        if (mesmer > 0) {
-            EnumMap<StatusType, StatusInstance> map = mapOf(victim);
-            StatusInstance inst = map.get(StatusType.MESMER_SKIN);
-            if (inst != null) {
-                if (mesmer <= 1) map.remove(StatusType.MESMER_SKIN);
-                else inst.setStacks(mesmer - 1);
-            }
-            if (attacker != null && attacker != victim) {
-                attacker.getPersistentData().putLong("aa_wf_mesmer_stun_until", now + 100L);
-                attacker.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 4, false, false, false));
-                apply(victim instanceof ServerPlayer sp ? sp : null, attacker, StatusType.BLIND, 1, 100);
-            }
-            event.setCanceled(true);
-            return;
-        }
 
         float mult = 1.0f;
 
         if (attacker != null) {
             if (has(attacker, StatusType.SEVER, now)) mult *= 0.65f;
             if (has(attacker, StatusType.SUPPRESS, now)) mult *= 0.75f;
-            if (has(attacker, StatusType.PUNCTURE, now)) mult *= 0.75f;
-
             if (has(attacker, StatusType.RADIANT, now)) mult *= 1.25f;
             if (has(attacker, StatusType.WEAPONS_OF_LIGHT, now)) mult *= 1.25f;
-            if (has(attacker, StatusType.ROAR_BUFF, now)) mult *= 1.30f;
-            if (has(attacker, StatusType.ECLIPSE_SOLAR, now)) mult *= 1.35f;
-            if (has(attacker, StatusType.WRATHFUL_CRIT, now)) mult *= 1.40f;
         }
 
         int weaken = stacks(victim, StatusType.WEAKEN, now);
         if (weaken > 0) mult *= (1.0f + 0.15f * weaken);
 
-        int viral = stacks(victim, StatusType.VIRAL, now);
-        if (viral > 0) mult *= (1.0f + 0.15f + 0.085f * viral);
-
-        int corrosive = stacks(victim, StatusType.CORROSIVE, now);
-        boolean heatStrip = has(victim, StatusType.HEAT, now);
-        if (victim.getArmorValue() > 0 && (corrosive > 0 || heatStrip)) {
-            float stripBonus = (corrosive > 0 ? 0.06f * corrosive : 0f) + (heatStrip ? 0.18f : 0f);
-            mult *= (1.0f + Math.min(0.65f, stripBonus));
-        }
-
-        int magnetic = stacks(victim, StatusType.MAGNETIC, now);
-        if (magnetic > 0 && (victim.getAbsorptionAmount() > 0f || victim.getPersistentData().getFloat("CorpusShield") > 0f)) {
-            mult *= (1.0f + 0.25f + 0.09f * magnetic);
-        }
-
-        if (has(victim, StatusType.MOLECULAR_PRIMED, now)) mult *= 2.0f;
-        if (has(victim, StatusType.STASIS_FREEZE, now) || has(victim, StatusType.WF_FREEZE, now)) mult *= 1.25f;
+        if (has(victim, StatusType.STASIS_FREEZE, now)) mult *= 1.25f;
 
         if (has(victim, StatusType.WOVEN_MAIL, now)) mult *= 0.55f;
         if (has(victim, StatusType.VOID_OVERSHIELD, now) && victim.getAbsorptionAmount() > 0f) mult *= 0.65f;
-        if (has(victim, StatusType.ECLIPSE_LUNAR, now)) mult *= 0.50f;
         if (has(victim, StatusType.SONG_OF_FLAME_BUFF, now)) mult *= 0.50f;
 
         int frostArmor = stacks(victim, StatusType.FROST_ARMOR, now);
         if (frostArmor > 0) mult *= (1.0f - 0.08f * frostArmor);
 
-        int shell = stacks(victim, StatusType.PRESERVING_SHELL, now);
-        if (shell > 0) mult *= (1.0f - 0.10f * shell);
-
-        float adjusted = event.getAmount() * mult;
-
-        float og = getOverguard(victim);
-        if (og > 0.05f && adjusted > 0f) {
-            if (og >= adjusted) {
-                victim.getPersistentData().putFloat(NBT_OVERGUARD, og - adjusted);
-                event.setCanceled(true);
-                return;
-            } else {
-                victim.getPersistentData().putFloat(NBT_OVERGUARD, 0f);
-                victim.getPersistentData().putLong(NBT_OVERGUARD_GATE, now + 10L);
-                remove(victim, StatusType.OVERGUARD);
-                remove(victim, StatusType.IRON_SKIN);
-                event.setCanceled(true);
-                return;
-            }
-        }
-
-        event.setAmount(adjusted);
+        event.setAmount(event.getAmount() * mult);
     }
 
     @SubscribeEvent
@@ -784,9 +556,6 @@ public final class ActiveStatusEngine {
         ServerPlayer sp = event.getSource().getEntity() instanceof ServerPlayer p ? p : null;
 
         if (sp != null && victim != sp) {
-            if (has(sp, StatusType.TOXIC_LASH, now)) {
-                apply(sp, victim, StatusType.TOXIN, 2, 120);
-            }
             if (has(sp, StatusType.SONG_OF_FLAME_BUFF, now)) {
                 apply(sp, victim, StatusType.SCORCH, 25, 100);
             }
@@ -839,28 +608,13 @@ public final class ActiveStatusEngine {
             }
         }
 
-        if (has(victim, StatusType.STASIS_FREEZE, now) || has(victim, StatusType.WF_FREEZE, now)) {
+        if (has(victim, StatusType.STASIS_FREEZE, now)) {
             float fAccum = victim.getPersistentData().getFloat("aa_freeze_accum") + event.getNewDamage();
             if (fAccum >= 14.0f) {
                 victim.getPersistentData().putFloat("aa_freeze_accum", 0f);
                 triggerShatter(sp, victim);
             } else {
                 victim.getPersistentData().putFloat("aa_freeze_accum", fAccum);
-            }
-        }
-
-        // Kullervo Collective Curse 75% damage link with crimson chain FX!
-        long curseUntil = victim.getPersistentData().getLong("aa_wf_curse_until");
-        if (curseUntil > now && !victim.getPersistentData().getBoolean("aa_wf_curse_echoing")) {
-            for (LivingEntity linked : sl.getEntitiesOfClass(LivingEntity.class, victim.getBoundingBox().inflate(18.0),
-                    e -> e != victim && e.isAlive() && e.getPersistentData().getLong("aa_wf_curse_until") > now)) {
-                linked.getPersistentData().putBoolean("aa_wf_curse_echoing", true);
-                try {
-                    WarframeParticleFx.emitCurseChainLink(sl, victim.position().add(0, 1.0, 0), linked.position().add(0, 1.0, 0));
-                    hurtDoT(sl, sp, linked, event.getNewDamage() * 0.75f, true);
-                } finally {
-                    linked.getPersistentData().putBoolean("aa_wf_curse_echoing", false);
-                }
             }
         }
     }
@@ -875,29 +629,15 @@ public final class ActiveStatusEngine {
         if (killer != null && killer != victim) {
             boolean boss = FactionEnemies.isBoss(victim);
             boolean elite = !boss && victim.getMaxHealth() >= 45f;
-            BinderState.addSuperEnergy(killer, boss ? 160 : (elite ? 65 : 34));
+            SubclassCombatEngine.addSuperEnergy(killer, boss ? 140 : (elite ? 55 : 28));
 
             if (has(killer, StatusType.DEVOUR, now)) {
                 killer.heal(8.0f);
-                VoidBoundCombatEngine.siphonBinderCooldowns(killer, 55);
+                SubclassCombatEngine.siphonAbilityCooldowns(killer, 55);
                 apply(killer, killer, StatusType.DEVOUR, 1, 200);
-            }
-            if (has(killer, StatusType.PRESERVING_SHELL, now)) {
-                apply(killer, killer, StatusType.PRESERVING_SHELL, 1, 280);
             }
         }
 
-        if (has(victim, StatusType.MOLECULAR_PRIMED, now)) {
-            Vec3 pos = victim.getBoundingBox().getCenter();
-            VoxelEffects.explosion(sl, EffectProfile.VOID, pos, 4.4f);
-            for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, new AABB(pos, pos).inflate(5.5),
-                    e -> e != victim && e.isAlive() && (killer == null || CombatRules.canDamage(killer, e)))) {
-                hurtDoT(sl, killer, near, 18.0f, false);
-            }
-        }
-        if (has(victim, StatusType.BLAST, now)) {
-            triggerBlastDetonation(killer, victim);
-        }
         if (has(victim, StatusType.NECROTIC, now)) {
             Vec3 pos = victim.getBoundingBox().getCenter();
             VoxelEffects.emit(sl, VoxelCue.Kind.RING, EffectProfile.SOULFIRE, pos, pos, 4.2f);
@@ -913,7 +653,6 @@ public final class ActiveStatusEngine {
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             STORE.remove(sp);
-            sp.getPersistentData().putFloat(NBT_OVERGUARD, 0f);
         }
     }
 }

@@ -11,6 +11,7 @@ on:
       - 'feat/**'
       - 'fix/**'
       - 'audit/**'
+      - 'Destiny/**'
       - 'WeaponREVAMP'
   pull_request:
     branches:

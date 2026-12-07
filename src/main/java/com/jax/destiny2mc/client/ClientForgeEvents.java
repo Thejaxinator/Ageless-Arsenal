@@ -3,7 +3,6 @@ package com.jax.destiny2mc.client;
 import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
 import com.jax.destiny2mc.client.gunfeel.SniperScopeOverlay;
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,7 +21,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 public class ClientForgeEvents {
     @SubscribeEvent
     public static void onInteractionKey(InteractionKeyMappingTriggered event) {
-        // Handled cleanly by CleanroomClientController#onInteractionTriggered for both Destiny & Tenno weapons.
+        // Handled cleanly by CleanroomClientController#onInteractionTriggered for Destiny & Marathon weapons.
     }
 
     @SubscribeEvent
@@ -83,10 +82,6 @@ public class ClientForgeEvents {
             }
             event.setCanceled(true);
             DestinyHudRenderer.renderCenterReticleAndScope(event.getGuiGraphics(), partial);
-        } else if (stack.getItem() instanceof TennoGunItem) {
-            if (SniperScopeOverlay.renderIfScoped(event.getGuiGraphics(), stack, aim)) {
-                event.setCanceled(true);
-            }
         }
     }
 

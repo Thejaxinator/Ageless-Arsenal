@@ -19,8 +19,8 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
 /**
- * Shared studio geometry, emblem, and tooltip primitives for WeaponExamineScreen,
- * VanguardVendorPage, GunsmithScreen, AbilityGlyph, EnergyBinderScreen, and CreativePerkForgeScreen.
+ * Shared studio geometry, emblem, and tooltip primitives for SubclassSelectorScreen,
+ * WeaponExamineScreen, VanguardVendorPage, GunsmithScreen, AbilityGlyph, and CreativePerkForgeScreen.
  */
 @OnlyIn(Dist.CLIENT)
 public final class DestinyUiTextures {
@@ -87,7 +87,11 @@ public final class DestinyUiTextures {
                 || (perkId >= 301 && perkId <= 326)
                 || (perkId >= 401 && perkId <= 430)
                 || (perkId >= 500 && perkId <= 507)
-                || (perkId >= 600 && perkId <= 608)) {
+                || (perkId >= 600 && perkId <= 608)
+                || (perkId >= 701 && perkId <= 706)
+                || (perkId >= 711 && perkId <= 716)
+                || (perkId >= 801 && perkId <= 810)
+                || (perkId >= 901 && perkId <= 912)) {
             return tex(dir + "perk_" + perkId + ".png");
         }
         return col > 0 && row == 1 ? tex(dir + "perk_600.png") : tex(dir + "perk_601.png");
@@ -154,7 +158,6 @@ public final class DestinyUiTextures {
         drawTinted(g, rl, cx - size / 2, cy - size / 2, size, size, argb);
     }
 
-    /** Clickable Icon Resolution Pill ([ICONS: 64x HD] <-> [ICONS: 16x PIXEL]) for screen headers. */
     public static void drawIconStylePill(GuiGraphics g, Font font, int x, int y, int w, int h, boolean hovered) {
         HudConfig.ensureLoaded();
         boolean pixel = HudConfig.pixelArtIcons;

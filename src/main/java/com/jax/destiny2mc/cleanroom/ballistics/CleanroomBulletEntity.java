@@ -9,7 +9,6 @@ import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
 import com.jax.destiny2mc.cleanroom.network.CleanroomPayloads;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
 import com.jax.destiny2mc.frontier.CombatRules;
-import com.jax.destiny2mc.tenno.TennoGunRegistration;
 import com.jax.destiny2mc.weapon.BungieBallisticsHelper;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import java.util.ArrayList;
@@ -49,8 +48,8 @@ import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public class CleanroomBulletEntity extends Projectile implements IEntityWithComplexSpawn {
-    private static final ResourceKey<DamageType> TENNO_ROUND =
-            ResourceKey.create(Registries.DAMAGE_TYPE, TennoGunRegistration.id("tenno_round"));
+    private static final ResourceKey<DamageType> KINETIC_ROUND =
+            ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("destiny2mc", "kinetic_round"));
 
     private static final EntityDataAccessor<Float> DATA_BLAST_RADIUS =
             SynchedEntityData.defineId(CleanroomBulletEntity.class, EntityDataSerializers.FLOAT);
@@ -389,11 +388,11 @@ public class CleanroomBulletEntity extends Projectile implements IEntityWithComp
     }
 
     private DamageSource buildCleanroomDamageSource(ServerLevel level, Entity rawOwner) {
-        Optional<Holder.Reference<DamageType>> tennoRound = level.registryAccess()
+        Optional<Holder.Reference<DamageType>> kineticRound = level.registryAccess()
                 .registryOrThrow(Registries.DAMAGE_TYPE)
-                .getHolder(TENNO_ROUND);
-        if (tennoRound.isPresent() && rawOwner != null) {
-            return new DamageSource(tennoRound.get(), this, rawOwner);
+                .getHolder(KINETIC_ROUND);
+        if (kineticRound.isPresent() && rawOwner != null) {
+            return new DamageSource(kineticRound.get(), this, rawOwner);
         }
         return this.damageSources().thrown(this, rawOwner);
     }

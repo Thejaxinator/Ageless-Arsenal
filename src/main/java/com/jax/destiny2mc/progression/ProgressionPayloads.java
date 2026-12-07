@@ -14,17 +14,15 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /**
- * NeoForge 1.21.1 CustomPacketPayload + StreamCodec network bridge for 8.0 Progression,
+ * NeoForge 1.21.1 CustomPacketPayload + StreamCodec network bridge for Destiny & Marathon Progression,
  * Multi-Row Perk Swapping, Item Locking, Foundry Engram Crafting & Single-Column Reroll,
- * Wallet sync, Polarization, Exotic Awakening/Catalysts, Dismantling, Double-Tap Jam Clear,
+ * Wallet sync, Polarization, Exotic Awakening/Catalysts, Dismantling,
  * and Server-Validated Creative Perk Forge Testing Actions (`14`, `15`).
  */
 @EventBusSubscriber(modid = "destiny2mc", bus = EventBusSubscriber.Bus.MOD)
 public final class ProgressionPayloads {
-    public static final byte ACTION_CLEAR_JAM = 1;
     public static final byte ACTION_DISMANTLE_SLOT = 2;
     public static final byte ACTION_DESTINY_POLARIZE = 3;
-    public static final byte ACTION_WARFRAME_FORMA = 4;
     public static final byte ACTION_EXOTIC_AWAKEN = 5;
     public static final byte ACTION_INSTALL_CATALYST = 6;
     public static final byte ACTION_ARMOR_POLARIZE = 7;

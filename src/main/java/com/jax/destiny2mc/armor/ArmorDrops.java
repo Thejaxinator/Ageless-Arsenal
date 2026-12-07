@@ -26,8 +26,7 @@ public final class ArmorDrops {
             "hive", set(ArmorPiece.Suit.WILLBREAKER),
             "cabal", set(ArmorPiece.Suit.RULL),
             "fallen", set(ArmorPiece.Suit.COSMOCLAST),
-            "dread", set(ArmorPiece.Suit.RESONANT_WITNESS),
-            "corpus", set(ArmorPiece.Suit.OROKIN_VANGUARD)
+            "dread", set(ArmorPiece.Suit.RESONANT_WITNESS)
     );
 
     private ArmorDrops() {}

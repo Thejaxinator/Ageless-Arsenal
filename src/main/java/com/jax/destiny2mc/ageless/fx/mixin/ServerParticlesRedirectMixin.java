@@ -51,12 +51,8 @@ abstract class ServerParticlesRedirectMixin {
             return;
         }
         String cname = caller.getName();
-        // Allow WarframeParticleFx to emit genuine parameterized ParticleOptions packets directly to clients
-        if (cname.endsWith("WarframeParticleFx")) {
-            return;
-        }
         ServerLevel self = (ServerLevel) (Object) this;
-        if (cname.endsWith("WarframeActiveAbilities") || cname.endsWith("CleanroomBulletEntity")) {
+        if (cname.endsWith("CleanroomBulletEntity")) {
             cir.setReturnValue(count);
             return;
         }

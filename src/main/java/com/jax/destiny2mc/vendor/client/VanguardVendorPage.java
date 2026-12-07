@@ -1,6 +1,6 @@
 package com.jax.destiny2mc.vendor.client;
 
-import com.jax.destiny2mc.binder.BinderClientState;
+import com.jax.destiny2mc.binder.client.BinderProgressView;
 import com.jax.destiny2mc.client.ui.DestinyUiTextures;
 import com.jax.destiny2mc.progression.PlayerWallet;
 import com.jax.destiny2mc.vendor.VendorBountyPayloads;
@@ -44,7 +44,7 @@ public final class VanguardVendorPage {
         Set<String> claimed = VendorBountyState.claimedIds(player);
         int vRank = VendorBountyState.vanguardRank(player);
         int vRep = VendorBountyState.vanguardRep(player);
-        int careerLvl = BinderClientState.snapshot().careerLevel();
+        int careerLvl = BinderProgressView.read() != null ? BinderProgressView.read().level() : 1;
 
         drawStudioCanvas800x450(g, 560, 226, 0x2C4659);
         drawTinted(g, tex("destiny/crest_vanguard.png"), 640, 286, 120, 120, 0x16DCE8F2);
@@ -423,9 +423,9 @@ public final class VanguardVendorPage {
 
     private static int offerAccentColor(VendorCatalog.ShopOffer o) {
         return switch (o.id()) {
-            case 5, 8 -> D1_EXOTIC_GOLD;
-            case 7, 9 -> D1_LEGENDARY_PURPLE;
-            case 0, 4, 6 -> D1_RARE_BLUE;
+            case 4, 6 -> D1_EXOTIC_GOLD;
+            case 5, 7 -> D1_LEGENDARY_PURPLE;
+            case 0, 3 -> D1_RARE_BLUE;
             default -> D1_UNCOMMON_GREEN;
         };
     }

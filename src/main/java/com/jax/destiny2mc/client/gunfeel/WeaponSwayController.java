@@ -1,7 +1,5 @@
 package com.jax.destiny2mc.client.gunfeel;
 
-import com.jax.destiny2mc.tenno.parkour.ParkourData;
-import com.jax.destiny2mc.tenno.parkour.ParkourState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -88,11 +86,9 @@ public final class WeaponSwayController {
         lastOnGround = onGround;
         float jumpSway = JUMP_INERTIA.update(dt, jumpTarget);
 
-        ParkourState parkourState = ParkourData.stateOf(player);
         boolean groundSprint = player.isSprinting()
                 && onGround
-                && !player.isCrouching()
-                && parkourState == ParkourState.NONE;
+                && !player.isCrouching();
         float sprintTarget = (groundSprint && aim < 0.08f && tilt < 0.08f) ? 1.0f : 0.0f;
         float sprint = SPRINT_CANT.update(dt, sprintTarget);
 
@@ -107,7 +103,7 @@ public final class WeaponSwayController {
         float hipFactor = (1.0f - aim * 0.94f) * (1.0f - tilt * 0.55f) * weight;
 
         var mc = Minecraft.getInstance();
-        float stride = (mc.options.bobView().get() && onGround && parkourState != ParkourState.SLIDE)
+        float stride = (mc.options.bobView().get() && onGround)
                 ? Mth.clamp(player.walkAnimation.speed(partial), 0.0f, 1.0f) * (1.0f - aim * 0.96f) * (1.0f - tilt)
                 : 0.0f;
         float step = player.walkAnimation.position(partial) * 0.6662f;

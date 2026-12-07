@@ -7,7 +7,7 @@ import com.jax.destiny2mc.frontier.CombatRules;
 import com.jax.destiny2mc.frontier.FrontierProjectile;
 import com.jax.destiny2mc.progression.ElementalPrimerEngine;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
-import com.jax.destiny2mc.progression.VoidBoundCombatEngine;
+import com.jax.destiny2mc.progression.DestinyCombatEngine;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
@@ -571,7 +571,7 @@ public class LegacyWeaponPerks {
             switch (p) {
                 case 205 -> mult *= 1.06f;
                 case 209 -> {
-                    if (target != null && (target.getArmorValue() > 0 || target.getPersistentData().getFloat("CorpusShield") > 0f)) {
+                    if (target != null && (target.getArmorValue() > 0 || target.getPersistentData().getFloat("VanguardShieldCurrent") > 0f)) {
                         mult *= 1.12f;
                     }
                 }
@@ -814,7 +814,7 @@ public class LegacyWeaponPerks {
                     if (killed != 0) GunDataHelper.setLong(st, "d2_hc_arm", now + 100L);
                 }
                 case 311, 312 -> {
-                    if (killed != 0) VoidBoundCombatEngine.siphonBinderCooldowns(player, 40);
+                    if (killed != 0) DestinyCombatEngine.siphonAbilityCooldowns(player, 40);
                 }
                 case 313 -> {
                     if (player.getPersistentData().getLong("aa_slice_until") > now) {
@@ -860,7 +860,7 @@ public class LegacyWeaponPerks {
                 }
                 case 318 -> {
                     if (killed != 0) {
-                        VoidBoundCombatEngine.siphonBinderCooldowns(player, 45);
+                        DestinyCombatEngine.siphonAbilityCooldowns(player, 45);
                         GunDataHelper.setInt(st, "d2_strat_rdy", 1);
                     }
                 }
@@ -873,7 +873,7 @@ public class LegacyWeaponPerks {
                     if (killed != 0) {
                         WeaponPerkRegistry.topUpMagazine(player, st, w, Math.max(1, cap / 4), cap);
                         GearProgressionEngine.grantWeaponXp(player, st, 12L);
-                        VoidBoundCombatEngine.siphonBinderCooldowns(player, 25);
+                        DestinyCombatEngine.siphonAbilityCooldowns(player, 25);
                     }
                 }
                 case 401 -> {
@@ -1008,7 +1008,7 @@ public class LegacyWeaponPerks {
                     int ns = crit != 0 ? (GunDataHelper.getInt(st, "d2_ns_cnt", 0) + 1) : 0;
                     if ((crit != 0 && killed != 0) || ns >= 5) {
                         GunDataHelper.setInt(st, "d2_ns_cnt", 0);
-                        VoidBoundCombatEngine.spawnSivaNaniteSwarm(level, player, victim, hitPos, 2);
+                        DestinyCombatEngine.spawnSivaNaniteSwarm(level, player, victim, hitPos, 2);
                     } else {
                         GunDataHelper.setInt(st, "d2_ns_cnt", ns);
                     }
@@ -1034,7 +1034,7 @@ public class LegacyWeaponPerks {
                     GunDataHelper.setLong(st, "d2_ao_exp", now + 80L);
                     if (hits >= thresh) {
                         GunDataHelper.setInt(st, "d2_ao_cnt", 0);
-                        com.jax.destiny2mc.binder.BinderState.addSuperEnergy(player, 150);
+                        com.jax.destiny2mc.subclass.SubclassCombatEngine.addSuperEnergy(player, 150);
                         VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.RESONANCE, hitPos, hitPos, 1.8f);
                         for (int s = 0; s < 9; s++) {
                             ItemStack hs = player.getInventory().getItem(s);

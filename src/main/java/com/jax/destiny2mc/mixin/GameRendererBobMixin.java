@@ -3,8 +3,6 @@ package com.jax.destiny2mc.mixin;
 import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
-import com.jax.destiny2mc.tenno.parkour.ParkourData;
-import com.jax.destiny2mc.tenno.parkour.ParkourState;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -23,10 +21,6 @@ public abstract class GameRendererBobMixin {
     private void destiny2mc$dampWeaponViewBob(PoseStack poseStack, float partialTick, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getCameraEntity() instanceof Player player)) {
-            return;
-        }
-        if (ParkourData.stateOf(player) == ParkourState.SLIDE) {
-            ci.cancel();
             return;
         }
         ItemStack held = player.getMainHandItem();

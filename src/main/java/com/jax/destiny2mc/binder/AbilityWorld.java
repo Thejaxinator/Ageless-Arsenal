@@ -3,9 +3,9 @@ package com.jax.destiny2mc.binder;
 import com.jax.destiny2mc.armor.ArmorEffects;
 import com.jax.destiny2mc.armor.ArmorPiece;
 import com.jax.destiny2mc.progression.ProgressionItems;
-import com.jax.destiny2mc.progression.VoidBoundCombatEngine;
 import com.jax.destiny2mc.status.ActiveStatusEngine;
 import com.jax.destiny2mc.status.StatusType;
+import com.jax.destiny2mc.subclass.SubclassCombatEngine;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -222,9 +222,10 @@ public final class AbilityWorld {
         burst(p, a.element(), at, a == Action.NOVA_BOMB_CATACLYSM || a == Action.GUNPOWDER_GAMBLE ? 3.8f : 1.55f);
         switch (a) {
             case SOLAR_GRENADE, THERMITE_GRENADE, PULSE_GRENADE, DUSKFIELD_GRENADE, VORTEX_GRENADE,
-                 FREEZING_SINGULARITY, HAILFIRE_SPIKE, WHIRLING_MAELSTROM ->
+                 FREEZING_SINGULARITY, HAILFIRE_SPIKE, ELECTRIFIED_SNARE, WHIRLING_MAELSTROM ->
                     field(p, a, at, horizontal(p), a == Action.HAILFIRE_SPIKE ? 20
                             : a == Action.FREEZING_SINGULARITY ? 50
+                            : a == Action.ELECTRIFIED_SNARE ? 54
                             : a == Action.SOLAR_GRENADE ? 60
                             : a == Action.WHIRLING_MAELSTROM ? 140 : 64);
 
@@ -272,7 +273,6 @@ public final class AbilityWorld {
                 }
             }
             case LUMINOUS_MOTH_CAGE -> {
-                // Twin Lucent Moths: Moth 1 seeks ally (or caster) for Void Overshield; Moth 2 seeks hostile to Jolt & Blind!
                 ServerPlayer chosenAlly = p;
                 double bestDist = Double.MAX_VALUE;
                 for (var ally : p.serverLevel().players()) {
@@ -430,7 +430,7 @@ public final class AbilityWorld {
                 case SONG_OF_FLAME -> {
                     if (age % 10 == 1) {
                         cue(p, "solar", Kind.RING, p.position().add(0, 0.2, 0), p.position().add(0, 0.2, 0), 2.8f);
-                        VoidBoundCombatEngine.siphonBinderCooldowns(p, 35);
+                        SubclassCombatEngine.siphonAbilityCooldowns(p, 35);
                     }
                 }
                 case CONSECRATION_SLAM -> {
@@ -494,7 +494,7 @@ public final class AbilityWorld {
                             hit(p, e, "void", 3.8f);
                             ActiveStatusEngine.apply(p, e, StatusType.WEAKEN, 1, 90);
                             p.heal(1.2f);
-                            VoidBoundCombatEngine.siphonBinderCooldowns(p, 16);
+                            SubclassCombatEngine.siphonAbilityCooldowns(p, 16);
                         }
                     }
                 }
@@ -596,7 +596,7 @@ public final class AbilityWorld {
                             && com.jax.destiny2mc.frontier.CombatRules.visible(p, at, p)) {
                         cue(p, "solar", Kind.TRACE, at, p.getEyePosition(), 1);
                         ActiveStatusEngine.apply(p, p, StatusType.CURE, 1, 45);
-                        BinderState.refreshMelee(p);
+                        SubclassCombatEngine.refreshMelee(p);
                         return false;
                     }
                 }
@@ -717,6 +717,23 @@ public final class AbilityWorld {
 
         void grenadeField(ServerPlayer p) {
             long now = p.level().getGameTime();
+            if (action == Action.ELECTRIFIED_SNARE) {
+                if (age == 1) {
+                    cue(p, "strand", Kind.RING, at, at, 4.4f);
+                    for (var e : near(p, at, 4.4)) {
+                        hit(p, e, "strand", 5.5f);
+                        ActiveStatusEngine.apply(p, e, StatusType.SUSPEND, 1, 90);
+                    }
+                }
+                if ((age - 1) % 13 == 0) {
+                    cue(p, "arc", Kind.RING, at, at, 4.2f);
+                    var foes = near(p, at, 4.4);
+                    if (!foes.isEmpty()) {
+                        chain(p, foes.getFirst(), at, "arc", 6.5f, 3);
+                    }
+                }
+                return;
+            }
             if (action == Action.HAILFIRE_SPIKE) {
                 if (age != 1 && age != 20) return;
                 String el = age == 1 ? "stasis" : "solar";
@@ -753,7 +770,6 @@ public final class AbilityWorld {
                 return;
             }
             if (action == Action.SOLAR_GRENADE) {
-                // 4 pulses over 3 seconds (60 ticks): ticks 1, 19, 37, 55 -> 4 * 28 = 112 Scorch -> Ignition!
                 if ((age - 1) % 18 != 0) return;
                 cue(p, "solar", Kind.RING, at, at, 3.8f);
                 for (var e : near(p, at, 3.8)) {

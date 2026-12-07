@@ -4,8 +4,6 @@ import com.jax.destiny2mc.client.ClientWeaponState;
 import com.jax.destiny2mc.client.gunfeel.SniperScopeOverlay;
 import com.jax.destiny2mc.client.gunfeel.SpringDamper;
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
-import com.jax.destiny2mc.tenno.client.TennoGunClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.player.LocalPlayer;
@@ -31,14 +29,10 @@ abstract class MouseHandlerZoomMixin {
         LocalPlayer player = mc.player;
         if (player == null) return;
         ItemStack stack = player.getMainHandItem();
-        float aim = 0.0f;
-        if (stack.getItem() instanceof DestinyGunItem) {
-            aim = ClientWeaponState.getSmoothAds(ClientWeaponState.lastPartialTick);
-        } else if (stack.getItem() instanceof TennoGunItem) {
-            aim = TennoGunClient.getAimProgress();
-        } else {
+        if (!(stack.getItem() instanceof DestinyGunItem)) {
             return;
         }
+        float aim = ClientWeaponState.getSmoothAds(ClientWeaponState.lastPartialTick);
         if (aim <= 0.01f) return;
 
         float zoom = SniperScopeOverlay.getOpticalMagnification(stack);

@@ -5,6 +5,7 @@ import com.jax.destiny2mc.ageless.materials.AgelessPerkPools;
 import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomProfileResolver;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.marathon.MarathonWeapons;
 import com.jax.destiny2mc.progression.ArsenalRarity;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
 import com.jax.destiny2mc.progression.ProgressionComponents;
@@ -29,15 +30,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Six validated, persistent perk columns governed by Node-by-Node Leveling:
+ * Six validated, persistent perk columns governed by Node-by-Node Leveling for both
+ * Destiny firearms and Tau Ceti IV Marathon Runner arms:
  * - Lower tiers (Common / Uncommon / Rare) roll 1-2 distinct perks per column.
  * - Legendary, SIVA & Exotic tiers roll 2-4 distinct perks per column.
  * - Leveling unlocks nodes row-by-row (0..depth-1) down Column 1, then Column 2, repeating
  *   across all 6 columns (plus the Exotic Signature node at the end on Exotics).
  * - Foundry Reroll resets one vertical column at a time (`rerollSingleColumn`).
- * - Architect's Perk Forge (`serverCreativeModifyPerk`) allows placing any of the 83 selectable
- *   perks (`101..608`) into any column (`0..5`) and row (`0..3`) in Creative Mode, with live
- *   cross-column combat evaluation across all active sockets.
  */
 public class WeaponPerkRegistry {
     public static final int SLOT_COUNT = 6;
@@ -48,13 +47,17 @@ public class WeaponPerkRegistry {
     public static final int[] ALL_SELECTABLE_PERKS = buildAllSelectablePerks();
 
     private static int[] buildAllSelectablePerks() {
-        List<Integer> ids = new ArrayList<>(84);
+        List<Integer> ids = new ArrayList<>(120);
         for (int p = 101; p <= 112; p++) ids.add(p);
         for (int p = 201; p <= 214; p++) ids.add(p);
         for (int p = 301; p <= 326; p++) ids.add(p);
         for (int p = 401; p <= 430; p++) ids.add(p);
         for (int p = 501; p <= 507; p++) ids.add(p);
         for (int p = 601; p <= 608; p++) ids.add(p);
+        for (int p = 701; p <= 706; p++) ids.add(p);
+        for (int p = 711; p <= 716; p++) ids.add(p);
+        for (int p = 801; p <= 810; p++) ids.add(p);
+        for (int p = 901; p <= 912; p++) ids.add(p);
         return ids.stream().mapToInt(Integer::intValue).toArray();
     }
 
@@ -64,7 +67,8 @@ public class WeaponPerkRegistry {
                 || (p >= 301 && p <= 326)
                 || (p >= 401 && p <= 430)
                 || (p >= 500 && p <= 507)
-                || (p >= 600 && p <= 608);
+                || (p >= 600 && p <= 608)
+                || MarathonWeapons.isMarathonPerkId(p);
     }
 
     public static boolean isSelectablePerkId(int p) {
@@ -81,6 +85,13 @@ public class WeaponPerkRegistry {
 
     public static String getSlotTitle(int s) {
         return s >= 0 && s < 6 ? TITLES[s] : "UNKNOWN";
+    }
+
+    public static String getSlotTitle(WeaponSpec w, int s) {
+        if (MarathonWeapons.isMarathon(w)) {
+            return MarathonWeapons.socketTitle(w, s);
+        }
+        return getSlotTitle(s);
     }
 
     public static boolean isSlotPinned(ItemStack st, int slot) {
@@ -121,7 +132,7 @@ public class WeaponPerkRegistry {
             int depth = roll.columnSize(s);
             if (targetIdx < cursor + depth) {
                 int r = targetIdx - cursor;
-                return getPerkName(roll.perkAt(s, r)) + " (" + getSlotTitle(s) + ")";
+                return getPerkName(sp, roll.perkAt(s, r)) + " (" + getSlotTitle(sp, s) + ")";
             }
             cursor += depth;
         }
@@ -200,6 +211,17 @@ public class WeaponPerkRegistry {
                     ? AgelessPerkPools.option(sp.id, slot, o)
                     : LegacyWeaponPerks.getPoolOption(weaponIdx, slot, o);
             if (base > 0) pool.add(base);
+        }
+
+        if (MarathonWeapons.isMarathon(sp)) {
+            switch (slot) {
+                case 0 -> { for (int p = 701; p <= 706; p++) pool.add(p); }
+                case 1 -> { for (int p = 711; p <= 716; p++) pool.add(p); }
+                case 2 -> { for (int p = 801; p <= 810; p++) pool.add(p); }
+                case 3 -> { for (int p = 901; p <= 912; p++) pool.add(p); }
+                default -> {}
+            }
+            return List.copyOf(pool);
         }
 
         switch (slot) {
@@ -302,12 +324,15 @@ public class WeaponPerkRegistry {
 
     public static boolean isValidPerkForWeapon(int w, int s, int p) {
         if (w < 0 || w >= WeaponSpec.ALL.length || s < 0 || s >= 6) return false;
+        if (s == 4) return p >= 500 && p <= 507;
+        if (s == 5) return p >= 600 && p <= 608;
+        if (MarathonWeapons.isMarathon(WeaponSpec.ALL[w])) {
+            return MarathonWeapons.isValidMarathonSocketRoll(s, p);
+        }
         if (s == 0) return p >= 101 && p <= 112;
         if (s == 1) return p >= 201 && p <= 214;
         if (s == 2) return p >= 301 && p <= 326;
-        if (s == 3) return p >= 401 && p <= 430;
-        if (s == 4) return p >= 500 && p <= 507;
-        return p >= 600 && p <= 608;
+        return p >= 401 && p <= 430;
     }
 
     private static List<Integer> pickDistinctColumnOptions(int weaponIndex, int slot, int depth,
@@ -341,7 +366,13 @@ public class WeaponPerkRegistry {
             if (!out.contains(p)) out.add(p);
         }
         if (out.isEmpty()) {
-            out.add(slot == 4 ? 501 : (slot == 5 ? 601 : (101 + slot * 100)));
+            boolean marathon = weaponIndex >= 0 && weaponIndex < WeaponSpec.ALL.length
+                    && MarathonWeapons.isMarathon(WeaponSpec.ALL[weaponIndex]);
+            if (marathon && slot < 4) {
+                out.add(slot == 0 ? 701 : slot == 1 ? 711 : slot == 2 ? 801 : 901);
+            } else {
+                out.add(slot == 4 ? 501 : (slot == 5 ? 601 : (101 + slot * 100)));
+            }
         }
         return List.copyOf(out);
     }
@@ -587,6 +618,7 @@ public class WeaponPerkRegistry {
         ArsenalRarity rarity = (st != null && !st.isEmpty()) ? WeaponTierClassifier.rarityOfWeapon(st)
                 : (sp != null && sp.isExotic ? ArsenalRarity.EXOTIC : ArsenalRarity.LEGENDARY);
         boolean siva = st != null && !st.isEmpty() && WeaponTierClassifier.isSivaWeapon(st);
+        boolean marathon = MarathonWeapons.isMarathon(sp);
         List<List<Integer>> cols = new ArrayList<>(SLOT_COUNT);
         for (int s = 0; s < SLOT_COUNT; s++) {
             int depth = deterministicColumnDepth(rarity, siva, w, s);
@@ -602,7 +634,13 @@ public class WeaponPerkRegistry {
                 if (cand == 500 || cand == 600 || col.contains(cand)) continue;
                 col.add(cand);
             }
-            if (col.isEmpty()) col.add(s == 4 ? 501 : (s == 5 ? 601 : (101 + s * 100)));
+            if (col.isEmpty()) {
+                if (marathon && s < 4) {
+                    col.add(s == 0 ? 701 : s == 1 ? 711 : s == 2 ? 801 : 901);
+                } else {
+                    col.add(s == 4 ? 501 : (s == 5 ? 601 : (101 + s * 100)));
+                }
+            }
             cols.add(List.copyOf(col));
         }
         return new ProgressionComponents.WeaponPerkRollData(cols, 0);
@@ -645,7 +683,7 @@ public class WeaponPerkRegistry {
             int reqNode = requiredNodeNumber(stack, spec, socket, clampedRow);
             player.displayClientMessage(Component.literal(
                     "Level this weapon to Node " + reqNode + "/" + getTotalUnlockableNodes(stack, spec)
-                            + " to unlock " + getPerkName(current.perkAt(socket, clampedRow)) + ".")
+                            + " to unlock " + getPerkName(spec, current.perkAt(socket, clampedRow)) + ".")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
@@ -662,7 +700,7 @@ public class WeaponPerkRegistry {
         ServerBallisticsEngine.playSound(player.level(), player.getX(), player.getY(), player.getZ(),
                 "ui.button.click", 0.65f, 1.35f);
         player.displayClientMessage(Component.literal(
-                getSlotTitle(socket) + " -> " + getPerkName(chosenPerk) + " [ROW " + (clampedRow + 1) + "]")
+                getSlotTitle(spec, socket) + " -> " + getPerkName(spec, chosenPerk) + " [ROW " + (clampedRow + 1) + "]")
                 .withStyle(ChatFormatting.AQUA), true);
     }
 
@@ -691,23 +729,23 @@ public class WeaponPerkRegistry {
 
         if (opMode == 1) {
             if (col.size() >= 4) {
-                player.displayClientMessage(Component.literal(getSlotTitle(socket) + " already has 4 perk rows.")
+                player.displayClientMessage(Component.literal(getSlotTitle(spec, socket) + " already has 4 perk rows.")
                         .withStyle(ChatFormatting.YELLOW), true);
                 return;
             }
-            int seed = isSelectablePerkId(perkId) ? perkId : pickFallbackPerkNotIn(col, socket);
+            int seed = isSelectablePerkId(perkId) ? perkId : pickFallbackPerkNotIn(spec, col, socket);
             col.add(seed);
             nextSelRow = col.size() - 1;
-            msg = "Added Row " + col.size() + " [" + getPerkName(seed) + "] to " + getSlotTitle(socket) + ".";
+            msg = "Added Row " + col.size() + " [" + getPerkName(spec, seed) + "] to " + getSlotTitle(spec, socket) + ".";
         } else if (opMode == 2) {
             if (col.size() <= 1) {
-                player.displayClientMessage(Component.literal(getSlotTitle(socket) + " requires at least 1 perk row.")
+                player.displayClientMessage(Component.literal(getSlotTitle(spec, socket) + " requires at least 1 perk row.")
                         .withStyle(ChatFormatting.YELLOW), true);
                 return;
             }
             int removed = col.removeLast();
             nextSelRow = Math.min(nextSelRow, col.size() - 1);
-            msg = "Removed Row " + (col.size() + 1) + " [" + getPerkName(removed) + "] from " + getSlotTitle(socket) + ".";
+            msg = "Removed Row " + (col.size() + 1) + " [" + getPerkName(spec, removed) + "] from " + getSlotTitle(spec, socket) + ".";
         } else {
             if (!isAnyKnownPerkId(perkId)) return;
             while (col.size() <= row && col.size() < 4) {
@@ -716,7 +754,7 @@ public class WeaponPerkRegistry {
             int targetRow = Math.clamp(row, 0, col.size() - 1);
             col.set(targetRow, perkId);
             nextSelRow = targetRow;
-            msg = "Installed [" + getPerkName(perkId) + "] in " + getSlotTitle(socket) + " (Row " + (targetRow + 1) + ").";
+            msg = "Installed [" + getPerkName(spec, perkId) + "] in " + getSlotTitle(spec, socket) + " (Row " + (targetRow + 1) + ").";
         }
 
         ProgressionComponents.WeaponPerkRollData updated = current.withColumn(socket, col, nextSelRow);
@@ -803,8 +841,6 @@ public class WeaponPerkRegistry {
             int maxNodes = getTotalUnlockableNodes(copy, spec);
             copy.set(ProgressionComponents.WEAPON_RANK.get(), maxNodes);
             copy.set(ProgressionComponents.CURRENT_XP.get(), GearProgressionEngine.destinyCumulativeXpForNodes(rarity, maxNodes));
-            copy.set(ProgressionComponents.DURABILITY_STATE.get(), 1.0f);
-            copy.set(ProgressionComponents.JAMMED_STATE.get(), false);
             if (WeaponTierClassifier.EXOTIC_SPECS.containsKey(spec.id)) {
                 copy.set(ProgressionComponents.EXOTIC_AWAKENED.get(), true);
                 copy.set(ProgressionComponents.CATALYST_STATE.get(), new ProgressionComponents.CatalystData(true, true, 100));
@@ -852,7 +888,12 @@ public class WeaponPerkRegistry {
         return -1;
     }
 
-    private static int pickFallbackPerkNotIn(List<Integer> existing, int socket) {
+    private static int pickFallbackPerkNotIn(WeaponSpec spec, List<Integer> existing, int socket) {
+        if (MarathonWeapons.isMarathon(spec) && socket < 4) {
+            for (int p : expandedPoolForWeapon(spec.index, socket)) {
+                if (!existing.contains(p)) return p;
+            }
+        }
         int start = socket == 0 ? 101 : socket == 1 ? 201 : socket == 2 ? 301 : socket == 3 ? 401 : socket == 4 ? 501 : 601;
         for (int p : ALL_SELECTABLE_PERKS) {
             if (p >= start && !existing.contains(p)) return p;
@@ -909,11 +950,23 @@ public class WeaponPerkRegistry {
         GunDataHelper.setInt(st, "d2_mag", Math.max(0, Math.min(mag, getEffectiveMagSize(st, sp))));
     }
 
+    public static String getPerkName(WeaponSpec w, int p) {
+        if (MarathonWeapons.isMarathon(w)) {
+            String mn = MarathonWeapons.perkName(w, p);
+            if (mn != null) return mn;
+        }
+        return getPerkName(p);
+    }
+
     public static String getPerkName(int p) {
+        String mn = MarathonWeapons.perkName(p);
+        if (mn != null) return mn;
         return LegacyWeaponPerks.getPerkName(p);
     }
 
     public static String getPerkDesc(int p) {
+        String md = MarathonWeapons.perkDesc(p);
+        if (md != null) return md;
         return LegacyWeaponPerks.getPerkDesc(p);
     }
 
@@ -936,18 +989,24 @@ public class WeaponPerkRegistry {
     }
 
     public static int getEffectiveMagSize(ItemStack s, WeaponSpec w) {
-        int n = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveMagSize(s, w) : w.magSize;
+        int n = MarathonWeapons.isMarathon(w)
+                ? MarathonWeapons.modifyMagSize(s, w, w.magSize, getActivePerk(s, w, 1))
+                : (hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveMagSize(s, w) : w.magSize);
         return n + (has(s, w, 602) ? Math.max(1, (int) Math.ceil(n * .15)) : 0);
     }
 
     public static float getEffectiveRange(ItemStack s, WeaponSpec w, long t) {
-        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveRange(s, w, t) : w.range;
+        float base = MarathonWeapons.isMarathon(w)
+                ? MarathonWeapons.modifyRange(s, w, w.range, getActivePerk(s, w, 0), getActivePerk(s, w, 1), getActivePerk(s, w, 2), getActivePerk(s, w, 3), t)
+                : (hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveRange(s, w, t) : w.range);
         return base * (has(s, w, 501) ? 1.1f : 1.0f) * (hasGilded(s, "RANGE") ? 1.10f : 1.0f);
     }
 
     public static float getEffectiveSpread(ItemStack s, WeaponSpec w, int ads, long t) {
-        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveSpread(s, w, ads, t)
-                : (ads != 0 ? w.adsSpread : w.hipSpread);
+        float raw = ads != 0 ? w.adsSpread : w.hipSpread;
+        float base = MarathonWeapons.isMarathon(w)
+                ? MarathonWeapons.modifySpread(s, w, raw, ads, getActivePerk(s, w, 0), getActivePerk(s, w, 1), getActivePerk(s, w, 2), t)
+                : (hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveSpread(s, w, ads, t) : raw);
         return base
                 * (has(s, w, 504) ? .88f : 1f)
                 * (has(s, w, 505) ? .90f : 1f)
@@ -957,18 +1016,24 @@ public class WeaponPerkRegistry {
     }
 
     public static float getRecoilPitchMult(ItemStack s, WeaponSpec w) {
-        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getRecoilPitchMult(s, w) : 1.0f;
+        float base = MarathonWeapons.isMarathon(w)
+                ? MarathonWeapons.modifyRecoilPitch(s, getActivePerk(s, w, 0), getActivePerk(s, w, 1), getActivePerk(s, w, 2))
+                : (hasAnyActiveSlot(s) ? LegacyWeaponPerks.getRecoilPitchMult(s, w) : 1.0f);
         return base * (has(s, w, 502) ? .88f : 1f) * (hasGilded(s, "STABILITY") ? 0.88f : 1.0f);
     }
 
     public static float getRecoilYawMult(ItemStack s, WeaponSpec w) {
-        float base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getRecoilYawMult(s, w) : 1.0f;
+        float base = MarathonWeapons.isMarathon(w)
+                ? MarathonWeapons.modifyRecoilYaw(getActivePerk(s, w, 0), getActivePerk(s, w, 1))
+                : (hasAnyActiveSlot(s) ? LegacyWeaponPerks.getRecoilYawMult(s, w) : 1.0f);
         return base * (has(s, w, 502) ? .88f : 1f) * (has(s, w, 603) ? .8f : 1f)
                 * (hasGilded(s, "STABILITY") ? 0.88f : 1.0f);
     }
 
     public static int getEffectiveReloadTicks(ItemStack s, WeaponSpec w, long t) {
-        int base = hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveReloadTicks(s, w, t) : w.reloadTicks;
+        int base = MarathonWeapons.isMarathon(w)
+                ? Math.max(10, Math.round(MarathonWeapons.modifyReloadTicks(s, w, w.reloadTicks, getActivePerk(s, w, 0), getActivePerk(s, w, 1), getActivePerk(s, w, 2), getActivePerk(s, w, 3), t)))
+                : (hasAnyActiveSlot(s) ? LegacyWeaponPerks.getEffectiveReloadTicks(s, w, t) : w.reloadTicks);
         return Math.max(1, Math.round(base
                 * (has(s, w, 503) ? .88f : 1f)
                 * (has(s, w, 505) ? .92f : 1f)
@@ -977,7 +1042,9 @@ public class WeaponPerkRegistry {
     }
 
     public static float computeSwappableDamageMult(ItemStack s, WeaponSpec w, LivingEntity e, int crit, long t) {
-        float traitMult = hasAnyActiveSlot(s) ? LegacyWeaponPerks.computeSwappableDamageMult(s, w, e, crit, t) : 1.0f;
+        float traitMult = MarathonWeapons.isMarathon(w)
+                ? MarathonWeapons.modifyDamage(s, w, e, crit, getActivePerk(s, w, 1), getActivePerk(s, w, 2), getActivePerk(s, w, 3), t)
+                : (hasAnyActiveSlot(s) ? LegacyWeaponPerks.computeSwappableDamageMult(s, w, e, crit, t) : 1.0f);
         if (has(s, w, 507)) traitMult *= 1.05f;
         if (e != null) {
             float maxHp = e.getMaxHealth();
@@ -990,22 +1057,29 @@ public class WeaponPerkRegistry {
     }
 
     public static void onSwappableReloadComplete(ServerPlayer shooter, ItemStack s, WeaponSpec w, long t) {
-        if (hasAnyActiveSlot(s)) {
+        if (!MarathonWeapons.isMarathon(w) && hasAnyActiveSlot(s)) {
             LegacyWeaponPerks.onSwappableReloadComplete(shooter, s, w, t);
         }
     }
 
     public static void onSwappableReloadComplete(ItemStack s, WeaponSpec w, long t) {
-        if (hasAnyActiveSlot(s)) {
+        if (!MarathonWeapons.isMarathon(w) && hasAnyActiveSlot(s)) {
             LegacyWeaponPerks.onSwappableReloadComplete(null, s, w, t);
         }
     }
 
     public static void onSwappableWallHit(ServerLevel l, ServerPlayer p, ItemStack s, WeaponSpec w, Vec3 v) {
-        if (hasAnyActiveSlot(s)) LegacyWeaponPerks.onSwappableWallHit(l, p, s, w, v);
+        if (!MarathonWeapons.isMarathon(w) && hasAnyActiveSlot(s)) {
+            LegacyWeaponPerks.onSwappableWallHit(l, p, s, w, v);
+        }
     }
 
     public static void onSwappablePostHit(ServerLevel l, ServerPlayer p, ItemStack s, WeaponSpec w, LivingEntity e, Vec3 v, int c, int k, long t) {
+        if (MarathonWeapons.isMarathon(w)) {
+            MarathonWeapons.onPostHit(l, p, s, w, e, v, c != 0, k != 0,
+                    getActivePerk(s, w, 1), getActivePerk(s, w, 2), getActivePerk(s, w, 3), t);
+            return;
+        }
         if (hasAnyActiveSlot(s)) {
             LegacyWeaponPerks.onSwappablePostHit(l, p, s, w, e, v, c, k, t);
         }
@@ -1029,7 +1103,7 @@ public class WeaponPerkRegistry {
             String statusPrefix = pinned ? "[★ PIN] " : (unlocked ? "" : "[NODE " + requiredNodeNumber(s, w, slot, 0) + "] ");
             ChatFormatting fmt = !unlocked ? ChatFormatting.DARK_GRAY
                     : (pinned ? ChatFormatting.LIGHT_PURPLE : (slot < 2 ? ChatFormatting.GRAY : slot < 4 ? ChatFormatting.YELLOW : ChatFormatting.AQUA));
-            out.add(Component.literal(statusPrefix + getSlotTitle(slot) + ": " + getPerkName(activeChoice)
+            out.add(Component.literal(statusPrefix + getSlotTitle(w, slot) + ": " + getPerkName(w, activeChoice)
                     + (depth > 1 ? "  (" + unlockedInCol + "/" + depth + " options)" : "")).withStyle(fmt));
         }
     }
@@ -1048,7 +1122,7 @@ public class WeaponPerkRegistry {
                     ProgressionPayloads.ACTION_PIN_NODE, inventorySlot, socket, currentRolled, pinSpec));
             boolean nowPinned = isSlotPinned(p.getInventory().getItem(inventorySlot), socket);
             p.displayClientMessage(Component.literal(
-                    (nowPinned ? "Pinned " : "Unpinned ") + getSlotTitle(socket) + " [" + getPerkName(currentRolled)
+                    (nowPinned ? "Pinned " : "Unpinned ") + getSlotTitle(w, socket) + " [" + getPerkName(w, currentRolled)
                             + "] (Protected during Column Reroll & Max-Node Polarization).")
                     .withStyle(ChatFormatting.LIGHT_PURPLE), true);
         }

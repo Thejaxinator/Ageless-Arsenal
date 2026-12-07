@@ -5,9 +5,7 @@ This directory documents the **Phase 2 (`experimental/tacz-cleanroom`)** clean-r
 ## Architectural Charter
 
 1. **Zero Verbatim Code:** Every class in `com.jax.destiny2mc.cleanroom` is authored from scratch in `Ageless-Arsenal`'s own namespace. Only mathematical timing formulas, state-transition boundaries, cubic spline recoil envelopes, Dual-Pass FOV rules, lag-compensated hitbox math, and audio-layering behaviors were derived during the Phase 1 behavioral audit.
-2. **Baseline Mechanical Parity First:** On `experimental/tacz-cleanroom`, all 70 `DestinyGunItem` weapons and all 27 `TennoGunItem` weapons execute through one unified sub-millisecond mechanical state machine and neutral kinetic/ballistic projectile pipeline (`CleanroomBulletEntity`). Paracausal perks, elemental damage types, status procs, and the 3-tier ammo economy (`Primary` / `Special` / `Heavy`) plug into `WeaponCombatHook` in **Phase 3 (`experimental/arsenal-mechanics`)**.
 3. **Preserved `current weapon system` Assets & Mods:**
-   - Warframe weapon mod cards (`WeaponMod`, `WeaponMods`, `ModCollection`, `ModBenchNetwork`) remain 100% intact.
    - Destiny 6-socket Gunsmith perks (`WeaponPerkRegistry`, `GunsmithScreen`, `GunsmithPerkSwapPayload`) remain 100% intact.
    - Dormant `OpticMountSlot` (`CleanroomRegistries.OPTIC_MOUNT`) is wired and disabled by default (`CleanroomConfig.ENABLE_OPTIC_MOUNT_SLOT = false`), upholding the strict **Attachment Scope Lock** (no muzzles, grips, stocks, lasers, or extended magazines).
 4. **Dedicated-Server Isolation:** Zero `net.minecraft.client.*` classes are imported or referenced in common packages. The legacy dedicated-server classloading hazard in `ModBusEvents` (`new ClientFeedbackPayloadHandler()`) is eliminated via `CleanroomClientBridge`.

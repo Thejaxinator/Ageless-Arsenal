@@ -11,8 +11,6 @@
     "MouseHandlerZoomMixin",
     "PlayerArmMixin",
     "DreadPoseMixin",
-    "CorpusPoseMixin",
-    "PlayerParkourPoseMixin",
     "GameRendererBobMixin"
   ],
   "injectors": {

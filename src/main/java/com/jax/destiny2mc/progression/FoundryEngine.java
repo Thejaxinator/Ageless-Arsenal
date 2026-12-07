@@ -21,10 +21,10 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Unified Armory Foundry Engine:
- * 1. Engram Synthesis & Focusing (past Uncommon: Rare Engram synthesis, Legendary Engram synthesis,
- *    8-Faction Armory Focusing, SIVA Replication Focusing, Floor & Knockout Exotic Decoding).
+ * 1. Engram Synthesis & Focusing (Rare Engram synthesis, Legendary Engram synthesis,
+ *    7-Faction Destiny Armory Focusing, SIVA Replication Focusing, Floor & Knockout Exotic Decoding).
  * 2. Single-Column Perk Rerolling (resets ONE whole vertical column `0..5` at a time with 1-2 perks
- *    on lower tiers or 2-4 perks on Legendary/SIVA/Exotic, leaving the other 5 columns untouched!).
+ *    on lower tiers or 2-4 perks on Legendary/SIVA/Exotic, leaving the other 5 columns untouched).
  */
 public final class FoundryEngine {
     public record FoundryProgram(
@@ -43,7 +43,7 @@ public final class FoundryEngine {
     ) {}
 
     public static final String[] FACTIONS = {
-            "fallen", "hive", "vex", "cabal", "taken", "scorn", "dread", "corpus"
+            "fallen", "hive", "vex", "cabal", "taken", "scorn", "dread"
     };
 
     public static final String[] FACTION_TITLES = {
@@ -53,8 +53,7 @@ public final class FoundryEngine {
             "Imperial Cabal Focusing",
             "Taken Blight Focusing",
             "Scorn Barony Focusing",
-            "Dread Pyramid Focusing",
-            "Corpus Solaris Focusing"
+            "Dread Pyramid Focusing"
     };
 
     private static final List<FoundryProgram> PROGRAMS = buildPrograms();
@@ -89,13 +88,13 @@ public final class FoundryEngine {
             ));
         }
         list.add(new FoundryProgram(
-                11, "SIVA Replication Focusing", "~CONSUME ENHANCE REPLICATE~ • Plaguelands",
+                10, "SIVA Replication Focusing", "~CONSUME ENHANCE REPLICATE~ • Plaguelands",
                 "Splices 1 Legendary Engram + Dormant SIVA Cluster + SIVA Particulate into a SIVA weapon (3-4 trait perks/col).",
                 ArsenalRarity.LEGENDARY, 900, 0, 2, "siva", 6,
                 ProgressionItems.LEGENDARY_ENGRAM, 1
         ));
         list.add(new FoundryProgram(
-                12, "Decode Stabilized Exotic Engram", "100% Knockout Protection • Pinnacle",
+                11, "Decode Stabilized Exotic Engram", "100% Knockout Protection • Pinnacle",
                 "Decrypts a ritual-stabilized Exotic Engram into a guaranteed unowned Exotic (2-4 perks/col + Signature Node).",
                 ArsenalRarity.EXOTIC, 500, 0, 0, "", 0,
                 ResourceLocation.fromNamespaceAndPath("destiny2mc", "exotic_engram"), 1
@@ -116,8 +115,8 @@ public final class FoundryEngine {
         return switch (p.id()) {
             case 0 -> new ItemStack(ProgressionItems.item(ProgressionItems.RARE_ENGRAM));
             case 1, 2 -> new ItemStack(ProgressionItems.item(ProgressionItems.LEGENDARY_ENGRAM));
-            case 11 -> new ItemStack(ProgressionItems.item(ProgressionItems.DORMANT_SIVA_CLUSTER));
-            case 12 -> new ItemStack((Item) ModRegistries.EXOTIC_ENGRAM.get());
+            case 10 -> new ItemStack(ProgressionItems.item(ProgressionItems.DORMANT_SIVA_CLUSTER));
+            case 11 -> new ItemStack((Item) ModRegistries.EXOTIC_ENGRAM.get());
             default -> new ItemStack(FactionComponents.itemForFaction(p.factionSalvage()));
         };
     }
@@ -177,7 +176,7 @@ public final class FoundryEngine {
             return false;
         }
         if (prog.id() == 1) return countCarryFloorEngrams(p) > 0;
-        if (prog.id() == 12) return countStabilizedExoticEngrams(p) > 0;
+        if (prog.id() == 11) return countStabilizedExoticEngrams(p) > 0;
         if (prog.engramOrPartItem() != null && prog.engramOrPartCount() > 0) {
             Item req = BuiltInRegistries.ITEM.get(prog.engramOrPartItem());
             if (GunsmithRecipes.countInInventory(p, req) < prog.engramOrPartCount()) return false;
@@ -227,7 +226,7 @@ public final class FoundryEngine {
             return;
         }
 
-        if (prog.id() == 12) {
+        if (prog.id() == 11) {
             for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
                 ItemStack st = player.getInventory().getItem(i);
                 if (st.getItem() instanceof ExoticEngramItem && (player.isCreative() || ExoticRitualAndLoadoutEngine.isEngramStabilized(st))) {
@@ -258,7 +257,7 @@ public final class FoundryEngine {
             out = new ItemStack(ProgressionItems.item(ProgressionItems.RARE_ENGRAM), 1);
         } else if (prog.id() == 2) {
             out = new ItemStack(ProgressionItems.item(ProgressionItems.LEGENDARY_ENGRAM), 1);
-        } else if (prog.id() == 11) {
+        } else if (prog.id() == 10) {
             out = rollFocusedOrTierWeapon(player, ArsenalRarity.LEGENDARY, null, true);
         } else {
             out = rollFocusedOrTierWeapon(player, ArsenalRarity.LEGENDARY, prog.factionSalvage(), false);
@@ -308,12 +307,6 @@ public final class FoundryEngine {
         return stack;
     }
 
-    /**
-     * Foundry Single-Column Perk Reroll:
-     * Re-rolls ONE WHOLE VERTICAL COLUMN (`targetSocket` in `0..5`: Barrel, Magazine, Trait 1, Trait 2,
-     * Masterwork, or Mod) with `1-2` options (Common/Uncommon/Rare) or `2-4` options (Legendary/SIVA/Exotic),
-     * leaving the other 5 columns 100% untouched! Respects ★ Pinning and [L] Item Lock.
-     */
     public static void tryRerollWeaponColumn(ServerPlayer player, int slotIndex, int targetSocket) {
         if (!BenchAccess.permits(player) && !player.isCreative()) {
             player.displayClientMessage(Component.literal("Requires Armory Foundry Workbench.").withStyle(ChatFormatting.RED), true);
@@ -322,7 +315,7 @@ public final class FoundryEngine {
         if (slotIndex < 0 || slotIndex >= player.getInventory().getContainerSize()) return;
         ItemStack stack = player.getInventory().getItem(slotIndex);
         if (stack.isEmpty() || !(stack.getItem() instanceof DestinyGunItem dg)) {
-            player.displayClientMessage(Component.literal("Select a Destiny firearm to Reroll a Perk Column."), true);
+            player.displayClientMessage(Component.literal("Select a Destiny or Marathon firearm to Reroll a Perk Column."), true);
             return;
         }
         if (ProgressionComponents.isItemLocked(stack)) {

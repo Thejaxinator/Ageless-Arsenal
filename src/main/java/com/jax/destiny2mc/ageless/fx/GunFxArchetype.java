@@ -1,8 +1,6 @@
 package com.jax.destiny2mc.ageless.fx;
 
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
-import com.jax.destiny2mc.tenno.TennoGunSpec;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import java.util.Locale;
 import net.minecraft.resources.ResourceLocation;
@@ -103,40 +101,25 @@ public enum GunFxArchetype {
         String id = spec.id != null ? spec.id.toLowerCase(Locale.ROOT) : "";
         if ("tractor_cannon".equals(id)) return TRACTOR_PROPULSOR;
         if ("taken_shrapnel_launcher".equals(id) || "scorn_crossbow".equals(id)) return BUCKSHOT_SCATTER;
-        if (spec.archetype == 6 || a.contains("trace")) return TRACE_LASER;
+        if (spec.archetype == 6 || a.contains("trace") || a.contains("beam")) return TRACE_LASER;
         if (spec.archetype == 7 || spec.archetype == 8 || a.contains("rocket") || a.contains("grenade")) return ORDNANCE_EXPLOSION;
-        if (spec.archetype == 2 || spec.archetype == 5 || a.contains("sniper") || a.contains("linear")) return SNIPER_RAIL;
+        if (spec.archetype == 2 || spec.archetype == 5 || a.contains("sniper") || a.contains("linear") || a.contains("railgun")) return SNIPER_RAIL;
         if (spec.archetype == 4 || a.contains("fusion")) return FUSION_PLASMA;
         if (spec.archetype == 3 || spec.pellets >= 3) {
             if (id.contains("chaperone") || a.contains("slug")) return PRECISION_CALIBER;
             return BUCKSHOT_SCATTER;
         }
         if (spec.burstCount >= 2 || a.contains("pulse")) return BURST_PULSE;
-        if (spec.archetype == 1 || spec.archetype == 9 || a.contains("hand cannon") || a.contains("scout") || a.contains("bow")) {
+        if (spec.archetype == 1 || spec.archetype == 9 || a.contains("hand cannon") || a.contains("scout") || a.contains("bow") || a.contains("precision")) {
             return PRECISION_CALIBER;
         }
         return LIGHT_RAPID;
-    }
-
-    public static GunFxArchetype fromTennoSpec(@Nullable TennoGunSpec spec) {
-        if (spec == null) return LIGHT_RAPID;
-        return switch (spec.family) {
-            case FLAME -> FLAME_STREAM;
-            case MICROWAVE, AMPREX, PHANTASMA -> MICROWAVE_CHAIN;
-            case BRAKK, CEDO, BUBONICO, STRUN -> BUCKSHOT_SCATTER;
-            case PERIGALE -> SNIPER_RAIL;
-            case BURST, AKSONDOL -> BURST_PULSE;
-            case VESPER, CANTARE, BOW, KUNAI, EPITAPH -> PRECISION_CALIBER;
-            case TORID -> ORDNANCE_EXPLOSION;
-            default -> LIGHT_RAPID;
-        };
     }
 
     public static GunFxArchetype fromHeldStack(ItemStack b) {
         if (b == null || b.isEmpty()) return LIGHT_RAPID;
         Item item = b.getItem();
         if (item instanceof DestinyGunItem c) return fromDestinySpec(c.spec);
-        if (item instanceof TennoGunItem tenno) return fromTennoSpec(tenno.profile());
         return LIGHT_RAPID;
     }
 
@@ -145,9 +128,6 @@ public enum GunFxArchetype {
         Item item = b.getItem();
         if (item instanceof DestinyGunItem c && c.spec != null && c.spec.id != null) {
             return ResourceLocation.fromNamespaceAndPath("destiny2mc", c.spec.id);
-        }
-        if (item instanceof TennoGunItem tenno && tenno.profile() != null) {
-            return ResourceLocation.fromNamespaceAndPath("destiny2mc", tenno.profile().id());
         }
         return null;
     }
@@ -158,21 +138,11 @@ public enum GunFxArchetype {
         if (item instanceof DestinyGunItem c && c.spec != null) {
             String id = c.spec.id != null ? c.spec.id : "";
             if (id.contains("outbreak")) return NANITE;
-            if (id.contains("thorn") || id.contains("osteo") || id.contains("necrochasm")) return SOULFIRE;
+            if (id.contains("thorn") || id.contains("osteo") || id.contains("necrochasm") || id.contains("biotoxic")) return SOULFIRE;
             if (id.contains("taken_shrapnel") || id.contains("witherhoard") || id.contains("malfeasance") || id.contains("whisper")) return TAKEN;
             if (id.contains("sleeper")) return RESONANCE;
             if (d == KINETIC && c.spec.element != 0) return fromElement(c.spec.element);
             return d;
-        }
-        if (item instanceof TennoGunItem tenno && tenno.profile() != null) {
-            return switch (tenno.profile().family) {
-                case FLAME -> SOLAR;
-                case MICROWAVE -> RADIATION;
-                case BUBONICO -> CORROSIVE;
-                case TORID -> GAS;
-                case AKSONDOL -> STASIS;
-                default -> d;
-            };
         }
         return d;
     }

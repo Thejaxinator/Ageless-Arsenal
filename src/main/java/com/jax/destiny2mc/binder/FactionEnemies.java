@@ -55,7 +55,7 @@ public final class FactionEnemies {
 
     /**
      * Resolves the canonical faction ID ("fallen", "hive", "vex", "cabal", "taken",
-     * "scorn", "dread", "corpus") for an entity or projectile owner, or null if none.
+     * "scorn", "dread") for an entity or projectile owner, or null if none.
      */
     public static String factionOf(Entity entity) {
         if (entity instanceof Projectile projectile && projectile.getOwner() != null) {

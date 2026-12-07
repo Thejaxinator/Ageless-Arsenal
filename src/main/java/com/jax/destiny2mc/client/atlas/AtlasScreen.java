@@ -23,11 +23,10 @@ public class AtlasScreen extends Screen {
  public static final int W=960,H=540;
  private static final int INK=0xff292d2b,SECONDARY=0xff2d342e,CREAM=0xfff3f0e7;
  private static final int GOLD=0xffd7c190,WHITE=0xfff0eee7,MUTED=0xffbdc2bc,CARD=0xff242a28;
- private static final String[] REALMS={"all","destiny","warframe"};
- private static final String[] FACTIONS_ALL={"all","fallen","hive","vex","cabal","taken","scorn","dread","corpus"};
+ private static final String[] REALMS={"all","destiny"};
+ private static final String[] FACTIONS_ALL={"all","fallen","hive","vex","cabal","taken","scorn","dread"};
  private static final String[] FACTIONS_DESTINY={"all","fallen","hive","vex","cabal","taken","scorn","dread"};
- private static final String[] FACTIONS_WARFRAME={"all","corpus"};
- private int tab,listScroll,siteScroll,guideScroll,ticks,pose=1;
+  private int tab,listScroll,siteScroll,guideScroll,ticks,pose=1;
  private String site="petition_court",enemy="vorgeth",realm="all",faction="all",query="";
  private boolean bosses,searchFocus,paused,dragging;
  private float yaw=-24,pitch=-8,zoom=1,scale=1;
@@ -61,7 +60,7 @@ public class AtlasScreen extends Screen {
  private int bx(double x){return (int)((x-ox)/scale);}
  private int by(double y){return (int)((y-oy)/scale);}
  private boolean inside(int x,int y,int l,int t,int w,int h){return x>=l&&y>=t&&x<l+w&&y<t+h;}
- private String[] activeFactions(){return switch(realm){case "destiny"->FACTIONS_DESTINY;case "warframe"->FACTIONS_WARFRAME;default->FACTIONS_ALL;};}
+ private String[] activeFactions(){return FACTIONS_DESTINY;}
  private List<BestiaryCatalog.Entry> entries(){return BestiaryCatalog.filter(query,realm,faction,bosses);}
  private List<String> sites(){List<String> out=new ArrayList<>();DungeonSites.ALL.forEach(s->out.add(s.id()));out.addAll(DungeonSites.RUINS);return out;}
  private BestiaryCatalog.Entry selected(){return BestiaryCatalog.get(enemy);}
@@ -320,7 +319,6 @@ public class AtlasScreen extends Screen {
   if(enemy.equals("dread_grim")||enemy.equals("nezarec"))extent=Math.max(extent,5.6f);
   if(enemy.equals("oryx_boss"))extent=Math.max(extent,7.8f);
   if(enemy.equals("vex_sphinx"))extent=Math.max(extent,4.6f);
-  if(enemy.equals("corpus_shield_osprey"))extent=Math.max(extent,2.2f);
   float pixels=Math.min(64,246/Math.max(1,extent))*zoom;
   if(pose==3){
    if(enemy.equals("crota")||enemy.equals("alak_hul"))pixels*=.59f;

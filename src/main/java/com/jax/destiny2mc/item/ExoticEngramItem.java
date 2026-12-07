@@ -39,7 +39,7 @@ public class ExoticEngramItem extends Item {
                         .withStyle(ChatFormatting.GOLD), true);
             } else {
                 sp.displayClientMessage(Component.literal(
-                        "Stabilized Exotic Engram ready: decode at a Cryptarch Decoder or Energy Binder.")
+                        "Stabilized Exotic Engram ready: decode at a Cryptarch Decoder.")
                         .withStyle(ChatFormatting.AQUA), true);
             }
         }
@@ -51,7 +51,7 @@ public class ExoticEngramItem extends Item {
         var data = stack.getOrDefault(ProgressionComponents.ENGRAM_RITUAL.get(),
                 ProgressionComponents.EngramRitualData.VOLATILE);
         if (data.stabilized()) {
-            lines.add(Component.literal("STABILIZED: Decode at Cryptarch Decoder / Energy Binder (100% Knockout)")
+            lines.add(Component.literal("STABILIZED: Decode at Cryptarch Decoder (100% Knockout)")
                     .withStyle(ChatFormatting.GOLD));
         } else {
             lines.add(Component.literal("VOLATILE: Complete a Survival Stabilization Ritual before decoding:")

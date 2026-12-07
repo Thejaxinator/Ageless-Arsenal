@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 public final class BestiaryCatalog {
  public record Entry(String id,String name,String faction,String role,String site,String origin,String spawn,List<String> mechanics,List<String> threats,String reward){
-  public String realm(){return faction.equalsIgnoreCase("corpus")||origin.toLowerCase(Locale.ROOT).contains("warframe")?"warframe":"destiny";}
+  public String realm(){return "destiny";}
   public boolean boss(){return role.toLowerCase(Locale.ROOT).contains("boss");}
   public boolean matches(String query){String s=(name+" "+id+" "+realm()+" "+faction+" "+role+" "+origin).toLowerCase(Locale.ROOT);return s.contains(query.toLowerCase(Locale.ROOT).strip());}
  }

@@ -15,7 +15,7 @@ import net.minecraft.world.level.ItemLike;
 /**
  * Vanguard Quartermaster & Banshee-44 Bounty Board Catalog:
  * - 12 Tactical Daily Bounties + 4 Weekly Pinnacle Bounties (4 Daily + 2 Weekly active per rotation).
- * - 10 Quartermaster Exchange Offers for Foundry Calibration Data, Cores, Engrams, Mod Packs, and Munitions.
+ * - 8 Quartermaster Exchange Offers for Foundry Calibration Data, Cores, Engrams, and Munitions.
  */
 public final class VendorCatalog {
     public enum BountyKind {
@@ -77,7 +77,7 @@ public final class VendorCatalog {
             new BountySpec("d_cabal", "Break the Phalanx", "Defeat 15 Imperial Cabal soldiers.",
                     false, BountyKind.FACTION_SLAYER, "cabal", 15, 110, 60, 650, 2, 0,
                     ResourceLocation.fromNamespaceAndPath("destiny2mc", "breech_seal"), 4),
-            new BountySpec("d_darkness", "Shadow Containment", "Defeat 12 Taken, Scorn, Dread, or Corpus foes.",
+            new BountySpec("d_darkness", "Shadow Containment", "Defeat 12 Taken, Scorn, or Dread foes.",
                     false, BountyKind.FACTION_SLAYER, "darkness", 12, 125, 70, 750, 3, 1,
                     ProgressionItems.RARE_ENGRAM, 1),
             new BountySpec("d_precision", "Banshee's Marksmanship", "Land 12 precision final blows or weakpoint kills.",
@@ -92,9 +92,9 @@ public final class VendorCatalog {
             new BountySpec("d_special_test", "Omolon Special Prototype", "Defeat 12 enemies with Fusion Rifles, Shotguns, Snipers, Glaives, or Trace Rifles.",
                     false, BountyKind.FOUNDRY_ARCHETYPE, "special", 12, 135, 75, 850, 3, 2,
                     ProgressionItems.FOUNDRY_CALIBRATION_DATA, 1),
-            new BountySpec("d_blade_bow", "Silent Blade & Draw", "Defeat 14 enemies with Bows, Swords, Polearms, or Gunblades.",
+            new BountySpec("d_blade_bow", "Silent Blade & Draw", "Defeat 14 enemies with Bows or Exotic Swords.",
                     false, BountyKind.FOUNDRY_ARCHETYPE, "melee_bow", 14, 120, 65, 700, 3, 1,
-                    ProgressionItems.MAINTENANCE_KIT, 1),
+                    ProgressionItems.FOUNDRY_CALIBRATION_DATA, 1),
             new BountySpec("d_paracausal", "Paracausal Conduit", "Score 15 Ability hits or Elemental-primed final blows.",
                     false, BountyKind.ELEMENTAL_ABILITY, "ability", 15, 140, 80, 800, 2, 2,
                     ResourceLocation.fromNamespaceAndPath("destiny2mc", "mote_of_light"), 4),
@@ -113,7 +113,7 @@ public final class VendorCatalog {
             new BountySpec("w_calib_master", "Pinnacle: Banshee-44 Master Calibration", "Score 30 Precision Kills across any Arsenal firearms.",
                     true, BountyKind.PRECISION_KILLS, "any", 30, 320, 175, 2000, 8, 5,
                     ProgressionItems.FOUNDRY_CALIBRATION_DATA, 2),
-            new BountySpec("w_paracausal_surge", "Pinnacle: Light & Void Mastery", "Land 40 Ability hits or Elemental-primed kills.",
+            new BountySpec("w_paracausal_surge", "Pinnacle: Light & Darkness Mastery", "Land 40 Ability hits or Elemental-primed kills.",
                     true, BountyKind.ELEMENTAL_ABILITY, "ability", 40, 350, 190, 2200, 5, 6,
                     ProgressionItems.LEGENDARY_ENGRAM, 1)
     );
@@ -121,24 +121,20 @@ public final class VendorCatalog {
     public static final List<ShopOffer> SHOP_OFFERS = List.of(
             new ShopOffer(0, "Foundry Calibration Data", "Required for Legendary Synthesis & Column Reroll",
                     1, 1100, 2, 0, 0, ProgressionItems.FOUNDRY_CALIBRATION_DATA, 1, null, 0),
-            new ShopOffer(1, "Field Maintenance Kit", "4-use bore cleaning brush (+50% Cleanliness, clears jams)",
-                    1, 350, 0, 0, 0, ProgressionItems.MAINTENANCE_KIT, 1, null, 0),
-            new ShopOffer(2, "Vanguard Munition Resupply", "8x Primary Ammo + 6x Special Ammo Bricks",
+            new ShopOffer(1, "Vanguard Munition Resupply", "8x Primary Ammo + 6x Special Ammo Bricks",
                     1, 250, 0, 0, 0, ProgressionItems.PRIMARY_AMMO, 8,
                     ResourceLocation.fromNamespaceAndPath("destiny2mc", "special_ammo"), 6),
-            new ShopOffer(3, "Heavy Ordinance Pack", "2x Heavy Ammo Bricks for Rockets, MGs & Linear Fusions",
+            new ShopOffer(2, "Heavy Ordinance Pack", "2x Heavy Ammo Bricks for Rockets, MGs & Linear Fusions",
                     1, 550, 1, 0, 0, ResourceLocation.fromNamespaceAndPath("destiny2mc", "heavy_ammo"), 2, null, 0),
-            new ShopOffer(4, "Encrypted Rare Engram", "Decode at Armory Foundry for Rare arms & armor",
+            new ShopOffer(3, "Encrypted Rare Engram", "Decode at Cryptarch Decoder for Rare arms & armor",
                     1, 850, 2, 0, 0, ProgressionItems.RARE_ENGRAM, 1, null, 0),
-            new ShopOffer(5, "Enhancement Core", "Wallet +1 Enhancement Core for Awakening & Catalysts",
+            new ShopOffer(4, "Enhancement Core", "Wallet +1 Enhancement Core for Awakening & Catalysts",
                     1, 1600, 0, 4, 0, ProgressionItems.ENERGY_ORB, 1, null, 0),
-            new ShopOffer(6, "Warframe Mod Card Pack", "Unpacks randomized Tenno weapon/melee mod cards",
-                    1, 950, 3, 0, 0, ResourceLocation.fromNamespaceAndPath("destiny2mc", "mod_pack"), 1, null, 0),
-            new ShopOffer(7, "Encrypted Legendary Engram", "Requires Vanguard Rank 2 • Focusable at Foundry",
+            new ShopOffer(5, "Encrypted Legendary Engram", "Requires Vanguard Rank 2 • Focusable at Cryptarch Decoder",
                     2, 2200, 0, 7, 0, ProgressionItems.LEGENDARY_ENGRAM, 1, null, 0),
-            new ShopOffer(8, "Polarization Core (Forma)", "Requires Vanguard Rank 2 • Weapon & Armor Polarization",
+            new ShopOffer(6, "Polarization Core", "Requires Vanguard Rank 2 • Weapon & Armor Polarization",
                     2, 3200, 0, 10, 1, ProgressionItems.POLARIZATION_CORE, 1, null, 0),
-            new ShopOffer(9, "SIVA Nanite Canister (x4)", "Requires Vanguard Rank 3 • Plaguelands SIVA Particulate",
+            new ShopOffer(7, "SIVA Nanite Canister (x4)", "Requires Vanguard Rank 3 • Plaguelands SIVA Particulate",
                     3, 1500, 0, 4, 0, ProgressionItems.SIVA_PARTICULATE, 4, null, 0)
     );
 
@@ -148,6 +144,11 @@ public final class VendorCatalog {
         if (id == null) return null;
         for (BountySpec b : DAILY_POOL) if (b.id().equals(id)) return b;
         for (BountySpec b : WEEKLY_POOL) if (b.id().equals(id)) return b;
+        return null;
+    }
+
+    public static ShopOffer offerById(int id) {
+        for (ShopOffer o : SHOP_OFFERS) if (o.id() == id) return o;
         return null;
     }
 

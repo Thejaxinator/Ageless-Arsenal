@@ -1,6 +1,9 @@
 package com.jax.destiny2mc.binder.client;
 
-import com.jax.destiny2mc.binder.BinderAbility;
+import com.jax.destiny2mc.attachment.PlayerSubclassData;
+import com.jax.destiny2mc.client.ui.DestinyUiTextures;
+import com.jax.destiny2mc.client.ui.TranscendenceHudOverlay;
+import com.jax.destiny2mc.subclass.SubclassDefinition;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
@@ -9,90 +12,198 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Draws the four generic active character bindings in the active ammo HUD's coordinate system.
- * All abilities (including Supers up to 80s base cooldown) use pure cooldown recovery,
- * lighting up with a Masterwork gold bezel when a Super cooldown finishes.
+ * Renders the dedicated horizontal Super Bar ([Z]), optional Prismatic Dual Transcendence Bar ([B]),
+ * and 3 Ability Cooldown Tiles ([X] Grenade, [C] Melee, [V] Class) in strictly 2 themes:
+ * 0 = Destiny 2, 1 = Minecraft.
  */
 public final class AbilityHudStyles {
-    public record Slot(BinderAbility ability, String key, int remainingTicks) {
-        public Slot {
-            remainingTicks = Math.max(0, remainingTicks);
+    public record CooldownTile(
+            String iconId,
+            String element,
+            String keyLabel,
+            int remainingTicks,
+            int maxTicks,
+            float holdChargeRatio
+    ) {
+        public float chargeRatio() {
+            if (remainingTicks <= 0) return 1.0f;
+            return Math.clamp(1.0f - (remainingTicks / (float) Math.max(1, maxTicks)), 0.0f, 1.0f);
         }
-        boolean empty() { return ability == null; }
-        boolean isSuper() { return ability != null && "super".equalsIgnoreCase(ability.category()); }
-        float ratio() {
-            if (empty()) return 0f;
-            return remainingTicks == 0 ? 1.0f
-                    : Math.clamp(1.0f - (remainingTicks / (float) Math.max(1, ability.cooldownTicks())), 0f, 1f);
-        }
-        boolean available() {
-            return !empty() && remainingTicks == 0;
-        }
-        String id() { return empty() ? "" : ability.id(); }
-        int charge(int pixels) {
-            if (empty()) return 0;
-            return Math.clamp(Math.round(pixels * ratio()), 0, pixels);
+
+        public boolean ready() {
+            return remainingTicks <= 0;
         }
     }
 
-    private static final int WHITE = 0xfff7f7ef;
-    private static final int MUTED = 0xffa0a9ad;
-    private static final int SUPER_GOLD = 0xfff5dc56;
+    private static final int WHITE = 0xFFF7F7EF;
+    private static final int MUTED = 0xFFA0A9AD;
+    private static final int SUPER_GOLD = 0xFFF5DC56;
     private static final ResourceLocation HOTBAR = ResourceLocation.withDefaultNamespace("hud/hotbar");
-    private static final ResourceLocation BL2_READY = plate("bl2_ready");
-    private static final ResourceLocation BL2_SPENT = plate("bl2_spent");
-    private static final ResourceLocation BL4_PLATE = plate("bl4_plate");
-    private static final int[] WIDTH = {102, 82, 98, 123, 119, 103};
-    private static final int[] HEIGHT = {34, 32, 25, 34, 34, 29};
+
+    private static final int DESTINY_WIDTH = 134;
+    private static final int MINECRAFT_WIDTH = 128;
+
     private AbilityHudStyles() {}
 
-    private static ResourceLocation plate(String name) {
-        return ResourceLocation.fromNamespaceAndPath("destiny2mc", "textures/gui/abilities/" + name + ".png");
+    public static int width(int style) {
+        return style == 1 ? MINECRAFT_WIDTH : DESTINY_WIDTH;
     }
 
-    private static int validStyle(int style) { return (style >= 0 && style < WIDTH.length) ? style : 1; }
-    public static int width(int style) { return WIDTH[validStyle(style)]; }
-    public static int height(int style) { return HEIGHT[validStyle(style)]; }
+    public static int height(int style, boolean synthesisActive) {
+        int base = style == 1 ? 47 : 49; // 15px Super row + 32..34px 3-tile row
+        return synthesisActive ? (base + TranscendenceHudOverlay.BAR_HEIGHT + 1) : base;
+    }
 
-    public static void draw(GuiGraphics g, int style, int x, int y, List<Slot> slots) {
-        if (slots.size() != 4) return;
+    public static void drawCluster(GuiGraphics g, int style, int x, int y,
+                                   PlayerSubclassData data, String superIconId, String superKey,
+                                   List<CooldownTile> tiles) {
         Font font = Minecraft.getInstance().font;
-        int skin = validStyle(style);
-        if (skin == 1) minecraftTray(g, x, y);
-        for (int i = 0; i < 4; i++) {
-            Slot slot = slots.get(i);
-            switch (skin) {
-                case 0 -> destiny(g, font, x + i * 26, y, slot);
-                case 2 -> minimal(g, font, x + i * 25, y, slot);
-                case 3 -> borderlands2(g, font, x + i * 31, y, slot);
-                case 4 -> borderlands4(g, font, x + i * 30, y, slot);
-                case 5 -> tenno(g, font, x + i * 26, y, slot);
-                default -> minecraft(g, font, x + 1 + i * 20, y, slot);
-            }
+        int w = width(style);
+        SubclassDefinition def = data.activeDefinition();
+        boolean synthesis = TranscendenceHudOverlay.isVisible(data);
+
+        // 1. Horizontal Super Bar ([Z])
+        drawSuperBar(g, font, style, x, y, w, data, def, superIconId, superKey);
+        int cursorY = y + 16;
+
+        // 2. Optional Prismatic Dual Light / Darkness Transcendence Bar ([B])
+        if (synthesis) {
+            TranscendenceHudOverlay.draw(g, font, data, x, cursorY, w, style);
+            cursorY += TranscendenceHudOverlay.BAR_HEIGHT + 1;
+        }
+
+        // 3. Three Cooldown Tiles ([X] Grenade, [C] Melee, [V] Class)
+        if (style == 1) {
+            drawMinecraftTiles(g, font, x, cursorY, tiles);
+        } else {
+            drawDestinyTiles(g, font, x, cursorY, def.accentArgb(), data.isTranscendent(), tiles);
         }
     }
 
-    private static int elementInk(Slot slot) {
-        if (slot.empty()) return MUTED;
-        if (slot.isSuper() && slot.available()) return SUPER_GOLD;
-        return BinderGraphics.color(slot.ability.element());
+    private static void drawSuperBar(GuiGraphics g, Font font, int style, int x, int y, int w,
+                                     PlayerSubclassData data, SubclassDefinition def,
+                                     String superIconId, String superKey) {
+        boolean midSuper = data.isMidSuper();
+        boolean full = !midSuper && data.superEnergy() >= 1000;
+        boolean pulse = full && ((System.currentTimeMillis() / 260L) % 2L == 0L);
+        float frac = midSuper
+                ? Math.clamp(data.superActiveTicks() / (float) Math.max(1, data.superMaxTicks()), 0f, 1f)
+                : Math.clamp(data.superEnergy() / 1000.0f, 0.0f, 1.0f);
+
+        int diamondR = 7;
+        int diamondCx = x + 8;
+        int diamondCy = y + 7;
+        int barX = x + 18;
+        int barY = y + 3;
+        int barW = w - 18;
+        int barH = 8;
+
+        int fillCol = (full || midSuper) ? SUPER_GOLD : def.accentArgb();
+        int diamondBg = (full || midSuper) ? (pulse ? 0xFFFFEA75 : 0xFFE5B82E) : 0xDD18222C;
+        int diamondRim = (full || midSuper) ? 0xFFFFFFFF : def.accentArgb();
+
+        DestinyUiTextures.drawFilledDiamond(g, diamondCx, diamondCy, diamondR, diamondBg, diamondRim);
+        AbilityGlyph.draw(g, superIconId, diamondCx - 5, diamondCy - 5, 10, (full || midSuper) ? 0xFF1A1405 : WHITE);
+
+        if (style == 1) {
+            g.fill(barX, barY, barX + barW, barY + barH, 0xFF111111);
+            g.fill(barX + 1, barY + 1, barX + barW - 1, barY + barH - 1, 0xFF2D2D2D);
+            int lit = Math.round((barW - 2) * frac);
+            if (lit > 0) {
+                g.fill(barX + 1, barY + 1, barX + 1 + lit, barY + barH - 1, fillCol);
+                g.fill(barX + 1, barY + 1, barX + 1 + lit, barY + 2, 0x55FFFFFF);
+            }
+        } else {
+            g.fill(barX, barY, barX + barW, barY + barH, 0xCC121820);
+            DestinyUiTextures.drawSharpOutline(g, barX, barY, barW, barH, (full || midSuper) ? SUPER_GOLD : 0x55FFFFFF);
+            int lit = Math.round((barW - 2) * frac);
+            if (lit > 0) {
+                g.fill(barX + 1, barY + 1, barX + 1 + lit, barY + barH - 1, fillCol);
+            }
+            // Authentic Destiny 2 quarter-bar tick dividers
+            for (int q = 1; q <= 3; q++) {
+                int qx = barX + (barW * q) / 4;
+                g.fill(qx, barY + 1, qx + 1, barY + barH - 1, 0x660B0F14);
+            }
+        }
+
+        String tag = "[" + compactKey(superKey) + "] " + (midSuper ? "ACTIVE" : (full ? "SUPER READY" : (data.superEnergy() / 10) + "%"));
+        g.pose().pushPose();
+        g.pose().translate(barX + 3, barY + 1.5f, 0);
+        g.pose().scale(0.66f, 0.66f, 1.0f);
+        g.drawString(font, tag, 0, 0, (full || midSuper) ? (style == 1 ? 0xFFFFF8C4 : 0xFF1A1405) : WHITE, !(full || midSuper));
+        g.pose().popPose();
     }
 
-    private static int subclassTile(Slot slot) {
-        if (slot.empty()) return 0x92212932;
-        if (slot.isSuper() && slot.available()) return 0xeb9e7b1c;
-        return switch (slot.ability.element()) {
-            case "arc" -> 0xe345829f;
-            case "solar" -> 0xe3b46235;
-            case "void" -> 0xe37b5497;
-            case "stasis" -> 0xe3445c9a;
-            case "strand" -> 0xe345804f;
-            default -> 0xe38b5e86;
+    private static void drawDestinyTiles(GuiGraphics g, Font font, int x, int y,
+                                         int subclassAccent, boolean transcendent, List<CooldownTile> tiles) {
+        int tileSize = 24;
+        int step = 28;
+        for (int i = 0; i < Math.min(3, tiles.size()); i++) {
+            CooldownTile tile = tiles.get(i);
+            int tx = x + i * step;
+            boolean ready = tile.ready();
+            boolean transOverride = transcendent && (i == 0 || i == 1);
+            int rim = ready ? (transOverride ? 0xFFE582B2 : 0xE8DDE6EC) : 0x788A9198;
+
+            g.fill(tx, y, tx + tileSize, y + tileSize, rim);
+            g.fill(tx + 1, y + 1, tx + tileSize - 1, y + tileSize - 1, tileBg(tile.element(), transOverride));
+
+            int chargePx = Math.round(22 * tile.chargeRatio());
+            if (chargePx < 22) {
+                g.fill(tx + 1, y + 1, tx + 23, y + 23 - chargePx, 0xD41B1F27);
+            }
+            AbilityGlyph.draw(g, tile.iconId(), tx + 4, y + 3, 16, ready ? WHITE : 0xAAADB8C2);
+
+            int barPx = Math.round(20 * tile.chargeRatio());
+            int barCol = transOverride ? 0xFFE582B2 : BinderGraphics.color(tile.element());
+            if (barPx > 0) {
+                g.fill(tx + 2, y + 21, tx + 2 + barPx, y + 22, barCol);
+            }
+            if (tile.holdChargeRatio() > 0.01f) {
+                int holdPx = Math.round(22 * tile.holdChargeRatio());
+                g.fill(tx + 1, y + 1, tx + 1 + holdPx, y + 3, SUPER_GOLD);
+            }
+
+            drawTimer(g, font, tile.remainingTicks(), tx + 22, y + 13);
+            drawKeyLabel(g, font, tile.keyLabel(), tx + 12, y + 25, 24, ready ? WHITE : MUTED);
+        }
+    }
+
+    private static void drawMinecraftTiles(GuiGraphics g, Font font, int x, int y, List<CooldownTile> tiles) {
+        // 3-slot vanilla hotbar slice (62x22)
+        g.blitSprite(HOTBAR, 182, 22, 0, 0, x, y, 21, 22);
+        g.blitSprite(HOTBAR, 182, 22, 21, 0, x + 21, y, 20, 22);
+        g.blitSprite(HOTBAR, 182, 22, 161, 0, x + 41, y, 21, 22);
+
+        for (int i = 0; i < Math.min(3, tiles.size()); i++) {
+            CooldownTile tile = tiles.get(i);
+            int tx = x + 1 + i * 20;
+            int tint = tile.ready() ? BinderGraphics.color(tile.element()) : 0x99A0A9AD;
+            AbilityGlyph.draw(g, tile.iconId(), tx + 2, y + 3, 16, tint);
+            int covered = 16 - Math.round(16 * tile.chargeRatio());
+            if (covered > 0) {
+                g.fill(tx + 2, y + 19 - covered, tx + 18, y + 19, 0x8A333840);
+            }
+            if (tile.holdChargeRatio() > 0.01f) {
+                int holdPx = Math.round(16 * tile.holdChargeRatio());
+                g.fill(tx + 2, y + 2, tx + 2 + holdPx, y + 3, SUPER_GOLD);
+            }
+            drawTimer(g, font, tile.remainingTicks(), tx + 19, y + 11);
+            drawKeyLabel(g, font, tile.keyLabel(), tx + 10, y + 23, 19, tile.ready() ? WHITE : MUTED);
+        }
+    }
+
+    private static int tileBg(String element, boolean transOverride) {
+        if (transOverride) return 0xE68F4A74;
+        return switch (element == null ? "" : element) {
+            case "arc" -> 0xE33B7694;
+            case "solar" -> 0xE3B45C2B;
+            case "void" -> 0xE3754C94;
+            case "stasis" -> 0xE33B5594;
+            case "strand" -> 0xE32E7A4B;
+            default -> 0xE384567E;
         };
-    }
-
-    private static void glyph(GuiGraphics g, Slot slot, int x, int y, int size, int argb) {
-        AbilityGlyph.draw(g, slot.id(), x, y, size, argb);
     }
 
     private static String compactKey(String key) {
@@ -108,14 +219,14 @@ public final class AbilityHudStyles {
             case "right button" -> "M2";
             case "middle button" -> "M3";
             case "not bound" -> "-";
-            default -> key.startsWith("Button ") ? "M" + key.substring(7) :
-                key.startsWith("Mouse Button ") ? "M" + key.substring(13) : key;
+            default -> key.startsWith("Button ") ? "M" + key.substring(7)
+                    : key.startsWith("Mouse Button ") ? "M" + key.substring(13) : key;
         };
     }
 
-    private static void label(GuiGraphics g, Font font, Slot slot, int cx, int y, int width, int color) {
-        String key = compactKey(slot.key);
-        float scale = Math.clamp(width / (float) Math.max(1, font.width(key)), 0.72f, 1f);
+    private static void drawKeyLabel(GuiGraphics g, Font font, String rawKey, int cx, int y, int width, int color) {
+        String key = compactKey(rawKey);
+        float scale = Math.clamp(width / (float) Math.max(1, font.width(key)), 0.72f, 0.92f);
         String display = BinderGraphics.clip(font, key, (int) (width / scale));
         var pose = g.pose();
         pose.pushPose();
@@ -125,100 +236,15 @@ public final class AbilityHudStyles {
         pose.popPose();
     }
 
-    private static void timer(GuiGraphics g, Font font, Slot slot, int right, int y, int ink) {
-        if (slot.empty() || slot.remainingTicks <= 0) return;
-        String readout = Long.toString((slot.remainingTicks + 19L) / 20L);
+    private static void drawTimer(GuiGraphics g, Font font, int remainingTicks, int right, int y) {
+        if (remainingTicks <= 0) return;
+        String readout = Long.toString((remainingTicks + 19L) / 20L);
         int x = right - font.width(readout);
-        int outline = 0xff202328;
+        int outline = 0xFF14181D;
         g.drawString(font, readout, x - 1, y, outline, false);
         g.drawString(font, readout, x + 1, y, outline, false);
         g.drawString(font, readout, x, y - 1, outline, false);
         g.drawString(font, readout, x, y + 1, outline, false);
-        g.drawString(font, readout, x, y, ink, false);
-    }
-
-    private static void destiny(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        int rim = slot.empty() ? 0x788a9198 : (slot.isSuper() && slot.available() ? SUPER_GOLD : 0xe4cbd5d9);
-        g.fill(x, y, x + 24, y + 24, rim);
-        g.fill(x + 1, y + 1, x + 23, y + 23, subclassTile(slot));
-        int charge = slot.charge(22);
-        if (charge < 22 && !slot.empty()) g.fill(x + 1, y + 1, x + 23, y + 23 - charge, 0xce22252d);
-        glyph(g, slot, x + 4, y + 3, 16, slot.empty() ? 0x9086949b : WHITE);
-        int line = slot.charge(20);
-        if (line > 0) g.fill(x + 2, y + 21, x + 2 + line, y + 22, slot.isSuper() ? SUPER_GOLD : elementInk(slot));
-        timer(g, font, slot, x + 22, y + 13, WHITE);
-        label(g, font, slot, x + 12, y + 25, 23, slot.empty() ? MUTED : (slot.isSuper() && slot.available() ? SUPER_GOLD : WHITE));
-    }
-
-    private static void minecraftTray(GuiGraphics g, int x, int y) {
-        g.blitSprite(HOTBAR, 182, 22, 0, 0, x, y, 21, 22);
-        g.blitSprite(HOTBAR, 182, 22, 21, 0, x + 21, y, 20, 22);
-        g.blitSprite(HOTBAR, 182, 22, 21, 0, x + 41, y, 20, 22);
-        g.blitSprite(HOTBAR, 182, 22, 161, 0, x + 61, y, 21, 22);
-    }
-
-    private static void minecraft(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        glyph(g, slot, x + 2, y + 3, 16, slot.empty() ? 0x686a7073 : elementInk(slot));
-        int covered = 16 - slot.charge(16);
-        if (!slot.empty() && covered > 0) g.fill(x + 2, y + 19 - covered, x + 18, y + 19, 0x867a818a);
-        timer(g, font, slot, x + 19, y + 11, WHITE);
-        label(g, font, slot, x + 10, y + 23, 19, slot.empty() ? MUTED : WHITE);
-    }
-
-    private static void minimal(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        int ink = slot.available() ? elementInk(slot) : MUTED;
-        glyph(g, slot, x + 5, y + 1, 13, 0xaa18202b);
-        glyph(g, slot, x + 4, y, 13, slot.empty() ? 0x787e919b : ink);
-        g.fill(x + 1, y + 14, x + 22, y + 15, 0x99414a50);
-        int fill = slot.charge(21);
-        if (fill > 0) g.fill(x + 1, y + 14, x + 1 + fill, y + 15, slot.isSuper() ? SUPER_GOLD : ink);
-        timer(g, font, slot, x + 22, y + 5, WHITE);
-        label(g, font, slot, x + 11, y + 16, 23, slot.empty() ? MUTED : WHITE);
-    }
-
-    private static void borderlands2(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        ResourceLocation badge = slot.available() ? BL2_READY : BL2_SPENT;
-        g.blit(badge, x, y, 0, 0, 30, 25, 30, 25);
-        glyph(g, slot, x + 8, y + 5, 16, 0xff122025);
-        glyph(g, slot, x + 7, y + 4, 16, slot.available() ? (slot.isSuper() ? SUPER_GOLD : 0xffefffb3) : 0xff9ca5a3);
-        int charge = slot.charge(18);
-        if (charge > 0) g.fill(x + 5, y + 21, x + 5 + charge, y + 22, slot.isSuper() ? SUPER_GOLD : 0xffa6ee62);
-        timer(g, font, slot, x + 26, y + 12, 0xfffffac6);
-        label(g, font, slot, x + 15, y + 25, 27, slot.available() ? 0xffd6ffa4 : MUTED);
-    }
-
-    private static int actionInk(Slot slot) {
-        if (!slot.available()) return 0xffaab1ac;
-        if (slot.isSuper()) return SUPER_GOLD;
-        return switch (slot.id()) {
-            case "healing_rift", "healing_grenade", "empowering_rift", "rally_barricade",
-                "gamblers_dodge", "marksmans_dodge", "towering_barricade" -> 0xffb4de82;
-            case "duskfield_grenade", "coldsnap_grenade", "vortex_grenade", "suppressor_grenade",
-                "shackle_grenade", "flashbang", "penumbral_blast", "storm_snare",
-                "freezing_singularity" -> 0xff90d9ee;
-            default -> 0xffff9c77;
-        };
-    }
-
-    private static void borderlands4(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        g.blit(BL4_PLATE, x, y, 0, 0, 29, 25, 29, 25);
-        int ink = actionInk(slot);
-        g.fill(x + 1, y + 3, x + 3, y + 9, ink);
-        g.fill(x + 3, y + 1, x + 11, y + 3, ink);
-        glyph(g, slot, x + 7, y + 4, 17, 0xff17181d);
-        glyph(g, slot, x + 6, y + 3, 17, slot.empty() ? 0xff718082 : ink);
-        int litSegments = slot.charge(3);
-        for (int i = 0; i < 3; i++)
-            g.fill(x + 4 + 7 * i, y + 22, x + 10 + 7 * i, y + 24, i < litSegments ? ink : 0xff3c4849);
-        timer(g, font, slot, x + 27, y + 13, WHITE);
-        label(g, font, slot, x + 14, y + 25, 27, slot.empty() ? MUTED : 0xfff3ead6);
-    }
-
-    private static void tenno(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        int ink = slot.empty() ? 0xaa8e989f : slot.available() ? (slot.isSuper() ? SUPER_GOLD : WHITE) : 0xff8597a6;
-        glyph(g, slot, x + 4, y + 1, 18, 0xd21c2732);
-        glyph(g, slot, x + 3, y, 18, ink);
-        timer(g, font, slot, x + 24, y + 10, 0xffa5e9ff);
-        label(g, font, slot, x + 12, y + 20, 24, slot.empty() ? MUTED : 0xffe0edf1);
+        g.drawString(font, readout, x, y, WHITE, false);
     }
 }

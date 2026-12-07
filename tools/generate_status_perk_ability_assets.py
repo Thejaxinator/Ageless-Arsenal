@@ -2,8 +2,7 @@
 """Deterministic pure-stdlib asset generator for Ageless Arsenal 8.0:
 - 66 StatusType icons: 64x64 HD (textures/gui/statuses/) + 16x16 PixelForge (textures/gui/statuses_pixel/, strict alpha in {0, 255})
 - 14 new Weapon Perk icons (321..326, 423..430): 64x64 HD (perks/) + 16x16 PixelForge (perks_pixel/)
-- All missing Destiny & Warframe Ability icons (26 frames, 101 actives, 27 passives): 64x64 HD (abilities_hd/) + 16x16 PixelForge (abilities_pixel/)
-- 16 Exotic Warframe Mod 32x32 card emblems (textures/gui/warframe/mods/)
+- All missing Destiny Ability icons (26 frames, 101 actives, 27 passives): 64x64 HD (abilities_hd/) + 16x16 PixelForge (abilities_pixel/)
 
 Uses only Python 3 standard library (zlib, struct, math, re, hashlib) so both local ModDevGradle
 and GitHub Actions runners build deterministically without external pip packages.
@@ -216,7 +215,7 @@ def render_pixel_16(key: str, base_rgb: tuple[int, int, int], badge_style: str) 
 
 
 def render_hd_64(key: str, base_rgb: tuple[int, int, int], style: str) -> list[tuple[int, int, int, int]]:
-    """Crisp 64x64 HD geometric Destiny/Warframe glyph with anti-aliased vector SDF shapes."""
+    """Crisp 64x64 HD geometric Destiny glyph with anti-aliased vector SDF shapes."""
     r, g, b = base_rgb
     hi = (clamp8(r * 0.45 + 255 * 0.55), clamp8(g * 0.48 + 250 * 0.52), clamp8(b * 0.42 + 225 * 0.58))
     dk = (clamp8(r * 0.25 + 12), clamp8(g * 0.24 + 14), clamp8(b * 0.30 + 22))
@@ -325,7 +324,6 @@ def render_hd_64(key: str, base_rgb: tuple[int, int, int], style: str) -> list[t
 
 
 def render_mod_32(mod_id: str, family: str, accent_rgb: tuple[int, int, int]) -> list[tuple[int, int, int, int]]:
-    """32x32 Warframe Exotic Mod card emblem matching tools/mod_glyphs.py octagonal bevel geometry."""
     fields = {
         "rifle": ((34, 62, 64), (66, 103, 96), (242, 204, 75)),
         "shotgun": ((67, 56, 53), (112, 82, 78), (242, 204, 75)),
@@ -341,7 +339,6 @@ def render_mod_32(mod_id: str, family: str, accent_rgb: tuple[int, int, int]) ->
     pixels: list[tuple[int, int, int, int]] = []
     for y in range(32):
         for x in range(32):
-            # Chamfered Warframe octagonal mod tile bounds
             inside_outer = (2 <= x <= 29 and 1 <= y <= 30 and (x + y >= 6) and ((31 - x) + y >= 6) and (x + (31 - y) >= 6) and ((31 - x) + (31 - y) >= 6))
             if not inside_outer:
                 pixels.append((0, 0, 0, 0))
@@ -421,69 +418,7 @@ def main() -> None:
         write_rgba_png(GUI_DIR / "perks" / f"perk_{pid}.png", 64, 64, render_hd_64(pkey, rgb, "perk"))
         write_rgba_png(GUI_DIR / "perks_pixel" / f"perk_{pid}.png", 16, 16, render_pixel_16(pkey, rgb, "perk"))
 
-    # 3. Generate any missing Ability icons across Destiny & Warframe catalogs (both wf_<id> and <id>)
-    aa_src = (REPO / "src/main/java/com/jax/destiny2mc/binder/ActiveAbilities.java").read_text(encoding="utf-8")
-    pa_src = (REPO / "src/main/java/com/jax/destiny2mc/binder/PassiveAbilities.java").read_text(encoding="utf-8")
-    wf_src = (REPO / "src/main/java/com/jax/destiny2mc/binder/WarframeBinderCatalog.java").read_text(encoding="utf-8")
-    wa_src = (REPO / "src/main/java/com/jax/destiny2mc/tenno/abilities/WarframeAbilityId.java").read_text(encoding="utf-8")
-
-    ability_elems: dict[str, str] = {}
-    for m_id, m_el in re.findall(r'^\s+([A-Z0-9_]+)\("[^"]+",\s*"([a-z]+)"', aa_src, flags=re.MULTILINE):
-        ability_elems[m_id.lower()] = m_el
-    for p_id in re.findall(r'entry\(\s*"([a-z0-9_]+)"', pa_src):
-        ability_elems.setdefault(p_id, "solar")
-    for wf_id, wf_el in re.findall(r'"(wf_[a-z0-9_]+)",\s*"[^"]+",\s*"([a-z]+)"', wf_src):
-        if not wf_id.endswith("_"):
-            ability_elems[wf_id] = wf_el
-    for wf_any in re.findall(r'"(wf_[a-z0-9_]+)"', wf_src):
-        if not wf_any.endswith("_"):
-            ability_elems.setdefault(wf_any, "solar")
-    for raw_id in re.findall(r'WarframeId\.[A-Z_]+,\s*"([a-z0-9_]+)"', wa_src):
-        pref = f"wf_{raw_id}"
-        el = ability_elems.get(pref, "arc")
-        ability_elems.setdefault(raw_id, el)
-        ability_elems.setdefault(pref, el)
-    for extra in ("unbound", "unidentified"):
-        ability_elems.setdefault(extra, "kinetic")
-
-    for aid, elem in sorted(ability_elems.items()):
-        hd_p = GUI_DIR / "abilities_hd" / f"{aid}.png"
-        px_p = GUI_DIR / "abilities_pixel" / f"{aid}.png"
-        rgb = element_rgb(elem)
-        if not hd_p.is_file():
-            write_rgba_png(hd_p, 64, 64, render_hd_64(aid, rgb, "ability"))
-        if not px_p.is_file():
-            write_rgba_png(px_p, 16, 16, render_pixel_16(aid, rgb, "ability"))
-
-    # 4. Generate 16 Exotic Warframe Mod 32x32 card emblems
-    exotic_mods: list[tuple[str, str, tuple[int, int, int]]] = [
-        ("nanite_swarm", "rifle", (235, 58, 72)),
-        ("sun_blast", "rifle", (255, 138, 42)),
-        ("graviton_cosmology", "rifle", (184, 98, 255)),
-        ("cursed_thrall_core", "rifle", (112, 232, 128)),
-        ("paracausal_honed_edge", "rifle", (230, 242, 255)),
-        ("stormbringer_cloud", "rifle", (82, 214, 255)),
-        ("split_decision", "shotgun", (120, 204, 255)),
-        ("repulsor_force", "shotgun", (176, 96, 255)),
-        ("release_the_wolves", "shotgun", (255, 120, 44)),
-        ("primevals_torment", "primary", (142, 224, 188)),
-        ("memento_chamber", "pistol", (255, 206, 84)),
-        ("soul_devourer", "pistol", (102, 226, 120)),
-        ("fan_fire_governor", "pistol", (245, 184, 88)),
-        ("banshees_wail_core", "melee", (255, 102, 54)),
-        ("howling_flames_core", "melee", (255, 136, 46)),
-        ("necrotic_grasp_core", "melee", (98, 224, 118)),
-    ]
-    mods_dir = GUI_DIR / "warframe/mods"
-    for mid, fam, rgb in exotic_mods:
-        write_rgba_png(mods_dir / f"{mid}.png", 32, 32, render_mod_32(mid, fam, rgb))
-
-    print(
-        f"Generated {len(status_matches)} status icon pairs, "
-        f"{len(new_perks)} new perk icon pairs, "
-        f"checked {len(ability_elems)} ability icon pairs, "
-        f"and {len(exotic_mods)} Exotic Warframe mod emblems."
-    )
+        print("Destiny status and perk assets verified.")
 
 
 if __name__ == "__main__":

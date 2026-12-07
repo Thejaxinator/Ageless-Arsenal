@@ -1,12 +1,11 @@
 package com.jax.destiny2mc.cleanroom.ammo;
 
 import com.jax.destiny2mc.item.DestinyGunItem;
-import com.jax.destiny2mc.tenno.TennoGunItem;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Canonical 3-tier ammunition classifier.
+ * Canonical 3-tier ammunition classifier for Destiny and Marathon firearms.
  * Explicitly locks song_of_ir_yut ([34]) and hive_boomer ([54]) into AmmoTier.SPECIAL (NEVER HEAVY).
  */
 public final class AmmoTierResolver {
@@ -18,9 +17,6 @@ public final class AmmoTierResolver {
         }
         if (stack.getItem() instanceof DestinyGunItem gun) {
             return of(gun.spec);
-        }
-        if (stack.getItem() instanceof TennoGunItem) {
-            return AmmoTier.PRIMARY;
         }
         return AmmoTier.PRIMARY;
     }

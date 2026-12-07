@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Dormant scope-only rail extension hook.
  * Disabled by default via CleanroomConfig#isOpticMountEnabled() so existing SightFit iron sights,
- * SniperScopeOverlay exotics, Warframe WeaponMods, and Destiny 6-socket perks operate untouched.
+ * SniperScopeOverlay exotics, and Destiny/Marathon 6-socket perks operate untouched.
  */
 public interface OpticMountSlot {
     default boolean supportsOpticMount(ItemStack stack) {

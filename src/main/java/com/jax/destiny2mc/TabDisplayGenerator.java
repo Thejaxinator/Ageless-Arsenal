@@ -1,5 +1,7 @@
 package com.jax.destiny2mc;
 
+import com.jax.destiny2mc.marathon.MarathonWeapons;
+import com.jax.destiny2mc.weapon.WeaponSpec;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.ItemLike;
 
@@ -7,13 +9,16 @@ public class TabDisplayGenerator implements CreativeModeTab.DisplayItemsGenerato
     @Override
     public void accept(CreativeModeTab.ItemDisplayParameters itemDisplayParameters, CreativeModeTab.Output output) {
         for (int i = 0; i < ModRegistries.GUN_HOLDERS.length; ++i) {
+            if (i < WeaponSpec.ALL.length && MarathonWeapons.isMarathon(WeaponSpec.ALL[i])) {
+                continue; // Displayed in dedicated MarathonCreativeTab
+            }
             output.accept((ItemLike) ModRegistries.GUN_HOLDERS[i].get());
         }
         output.accept((ItemLike) ModRegistries.VANGUARD_COMMUNICATOR.get());
         output.accept((ItemLike) ModRegistries.SPECIAL_AMMO.get());
         output.accept((ItemLike) ModRegistries.EXOTIC_ENGRAM.get());
-        // Unified Armory Foundry workstation (legacy gunsmith_mc_workbench stays registered for world safety)
         output.accept((ItemLike) ModRegistries.GUNSMITH_FUI_ITEM.get());
+        output.accept((ItemLike) ModRegistries.GUNSMITH_MC_ITEM.get());
         output.accept((ItemLike) ModRegistries.COSMODROME_CHEST_ITEM.get());
         output.accept((ItemLike) ModRegistries.FALLEN_CHEST_ITEM.get());
         output.accept((ItemLike) ModRegistries.AWOKEN_CHEST_ITEM.get());

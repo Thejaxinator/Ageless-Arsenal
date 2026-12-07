@@ -2,33 +2,34 @@ package com.jax.destiny2mc.progression;
 
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
-import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.ItemAbility;
 
 /**
  * Destiny 2 Heavy/Special Melee Armament (Polearm, Taken Sword, Chainsaw Sword, SIVA Greatsword).
- * Uses DurabilityState fouling instead of item destruction, supports Rank 0-30 progression,
- * and handles guard/revving (The Lament) and heavy slam attacks (Etheric Arc Spear / Young Wolf's Howl).
+ * Configured with DataComponents.UNBREAKABLE (new Unbreakable(false)) and zero durability drain.
  */
-public final class DestinyMeleeWeaponItem extends SwordItem {
+public final class DestinyMeleeWeaponItem extends Item {
     public enum Spec {
         ETHERIC_ARC_SPEAR("etheric_arc_spear", "Etheric Arc Spear", "Fallen Legendary Arc Polearm",
                 ArsenalRarity.LEGENDARY, 2, false, 7.2, 1.9, 4.2, "fallen",
@@ -39,7 +40,7 @@ public final class DestinyMeleeWeaponItem extends SwordItem {
                 "Blight-Cleaver",
                 "Deals +35% bonus Void cleave damage against Taken, Dread, and Darkness entities."),
         THE_LAMENT("the_lament", "The Lament", "Exotic Solar Heavy Chainsaw Sword",
-                ArsenalRarity.EXOTIC, 1, true, 8.2, 1.65, 3.4, "corpus",
+                ArsenalRarity.EXOTIC, 1, true, 8.2, 1.65, 3.4, "vex",
                 "Banshee's Wail",
                 "Hold Block to rev chainsaw teeth. Revved R20 strikes pierce barriers, stack up to 9x cleave damage, and heal on hit."),
         YOUNG_WOLFS_HOWL("young_wolfs_howl", "Young Wolf's Howl [SIVA-Spliced]", "Exotic Solar-SIVA Heavy Greatsword",
@@ -81,9 +82,10 @@ public final class DestinyMeleeWeaponItem extends SwordItem {
     public final Spec meleeSpec;
 
     public DestinyMeleeWeaponItem(Spec spec) {
-        super(Tiers.DIAMOND, new Properties()
+        super(new Properties()
                 .stacksTo(1)
                 .rarity(spec.rarity == ArsenalRarity.EXOTIC ? Rarity.EPIC : Rarity.RARE)
+                .component(DataComponents.UNBREAKABLE, new Unbreakable(false))
                 .attributes(buildAttributes(spec)));
         this.meleeSpec = spec;
     }
@@ -104,8 +106,8 @@ public final class DestinyMeleeWeaponItem extends SwordItem {
     }
 
     @Override
-    public boolean isDamageable(ItemStack stack) {
-        return false; // Weapons never break or vanish at 0 durability
+    public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
+        return !player.isCreative();
     }
 
     @Override
@@ -143,14 +145,9 @@ public final class DestinyMeleeWeaponItem extends SwordItem {
 
     @Override
     public boolean canPerformAction(ItemStack stack, ItemAbility itemAbility) {
-        return itemAbility == ItemAbilities.SHIELD_BLOCK || super.canPerformAction(stack, itemAbility);
-    }
-
-    @Override
-    public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
-        if (!level.isClientSide() && stack.getDamageValue() != 0) {
-            stack.setDamageValue(0);
-        }
+        return itemAbility == ItemAbilities.SHIELD_BLOCK
+                || itemAbility == ItemAbilities.SWORD_SWEEP
+                || super.canPerformAction(stack, itemAbility);
     }
 
     @Override

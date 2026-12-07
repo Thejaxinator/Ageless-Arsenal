@@ -244,11 +244,6 @@
         },
         {
           "type": "minecraft:item",
-          "name": "destiny2mc:mod_pack",
-          "weight": 2
-        },
-        {
-          "type": "minecraft:item",
           "name": "destiny2mc:exotic_engram",
           "weight": 1
         }
