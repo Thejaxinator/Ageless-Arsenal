@@ -51,8 +51,8 @@ public class WeaponPerkRegistry {
         List<Integer> ids = new ArrayList<>(84);
         for (int p = 101; p <= 112; p++) ids.add(p);
         for (int p = 201; p <= 214; p++) ids.add(p);
-        for (int p = 301; p <= 320; p++) ids.add(p);
-        for (int p = 401; p <= 422; p++) ids.add(p);
+        for (int p = 301; p <= 326; p++) ids.add(p);
+        for (int p = 401; p <= 430; p++) ids.add(p);
         for (int p = 501; p <= 507; p++) ids.add(p);
         for (int p = 601; p <= 608; p++) ids.add(p);
         return ids.stream().mapToInt(Integer::intValue).toArray();
@@ -61,8 +61,8 @@ public class WeaponPerkRegistry {
     public static boolean isAnyKnownPerkId(int p) {
         return (p >= 101 && p <= 112)
                 || (p >= 201 && p <= 214)
-                || (p >= 301 && p <= 320)
-                || (p >= 401 && p <= 422)
+                || (p >= 301 && p <= 326)
+                || (p >= 401 && p <= 430)
                 || (p >= 500 && p <= 507)
                 || (p >= 600 && p <= 608);
     }
@@ -238,6 +238,12 @@ public class WeaponPerkRegistry {
                 pool.add(316);
                 pool.add(318);
                 pool.add(320);
+                pool.add(321);
+                pool.add(322);
+                pool.add(326);
+                if (sp.element > 0) pool.add(324);
+                if (sp.element == 3) pool.add(323);
+                if (sp.element == 2 || sp.fullAuto) pool.add(325);
                 if (sp.element == 1 || sp.element == 0) pool.add(310);
                 if (sp.element == 4) pool.add(314);
                 if (sp.archetype == 2 || sp.archetype == 5 || sp.archetype == 1) {
@@ -251,12 +257,20 @@ public class WeaponPerkRegistry {
                 pool.add(418);
                 pool.add(419);
                 pool.add(421);
+                pool.add(423);
+                pool.add(424);
+                pool.add(426);
+                pool.add(427);
+                pool.add(428);
                 if (sp.fullAuto || sp.burstCount > 1 || sp.archetype == 0) {
                     pool.add(415);
                     pool.add(416);
+                    pool.add(425);
                 }
-                if (sp.usesSpecialAmmo || sp.archetype >= 4) {
+                if (sp.usesSpecialAmmo || sp.archetype >= 3) {
                     pool.add(420);
+                    pool.add(429);
+                    pool.add(430);
                 }
                 switch (sp.element) {
                     case 1 -> { pool.add(407); pool.add(417); pool.add(420); }
@@ -290,8 +304,8 @@ public class WeaponPerkRegistry {
         if (w < 0 || w >= WeaponSpec.ALL.length || s < 0 || s >= 6) return false;
         if (s == 0) return p >= 101 && p <= 112;
         if (s == 1) return p >= 201 && p <= 214;
-        if (s == 2) return p >= 301 && p <= 320;
-        if (s == 3) return p >= 401 && p <= 422;
+        if (s == 2) return p >= 301 && p <= 326;
+        if (s == 3) return p >= 401 && p <= 430;
         if (s == 4) return p >= 500 && p <= 507;
         return p >= 600 && p <= 608;
     }
@@ -443,7 +457,60 @@ public class WeaponPerkRegistry {
             }
         }
 
-        if (!selected) return;
+        if (!selected) {
+            if (hasActivePerkAnywhere(st, sp, 428) && GunDataHelper.getInt(st, "d2_ktally_stk", 0) > 0) {
+                GunDataHelper.setInt(st, "d2_ktally_stk", 0);
+            }
+            if (hasActivePerkAnywhere(st, sp, 326)) {
+                long stowStart = GunDataHelper.getLong(st, "d2_alh_since");
+                if (stowStart <= 0L) {
+                    GunDataHelper.setLong(st, "d2_alh_since", now);
+                } else if (now - stowStart >= 50L) {
+                    int baseCap = getEffectiveMagSize(st, sp);
+                    int curMag = CleanroomProfileResolver.isCleanroomGun(st)
+                            ? GunStateAccess.getOrInit(st, player).magazineAmmo()
+                            : GunDataHelper.getMag(st, sp);
+                    if (curMag < baseCap) {
+                        topUpMagazine(player, st, sp, baseCap - curMag, baseCap);
+                    }
+                    GunDataHelper.setLong(st, "d2_alh_since", now + 40L);
+                }
+            }
+            return;
+        }
+        GunDataHelper.setLong(st, "d2_alh_since", 0L);
+
+        if (hasActivePerkAnywhere(st, sp, 425) && player.getPersistentData().getLong("aa_cp_ready_until") > now
+                && player.getPersistentData().getInt("aa_cp_source_slot") != player.getInventory().selected) {
+            player.getPersistentData().putLong("aa_cp_ready_until", 0L);
+            GunDataHelper.setLong(st, "d2_cp_exp", now + 90L);
+        }
+
+        if (hasActivePerkAnywhere(st, sp, 321) && player.getPersistentData().getLong("aa_discord_until") > now
+                && player.getPersistentData().getInt("aa_discord_slot") != player.getInventory().selected) {
+            GunDataHelper.setLong(st, "d2_disc_exp", player.getPersistentData().getLong("aa_discord_until"));
+        }
+
+        if (hasActivePerkAnywhere(st, sp, 325) && now % 10L == 0L) {
+            boolean amp = com.jax.destiny2mc.status.ActiveStatusEngine.has(player, com.jax.destiny2mc.status.StatusType.AMPLIFIED, now);
+            if (player.isSprinting() || amp) {
+                int sTicks = Math.min(4, GunDataHelper.getInt(st, "d2_ec_chg", 0) + 1);
+                GunDataHelper.setInt(st, "d2_ec_chg", sTicks);
+                if (sTicks >= 3 || amp) {
+                    GunDataHelper.setLong(st, "d2_ec_exp", now + 80L);
+                }
+            } else {
+                GunDataHelper.setInt(st, "d2_ec_chg", 0);
+            }
+        }
+
+        if (hasActivePerkAnywhere(st, sp, 427) && now % 10L == 0L) {
+            int foes = level.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(8.0),
+                    e -> e != player && e.isAlive() && com.jax.destiny2mc.frontier.CombatRules.canDamage(player, e)).size();
+            if (foes >= 3) {
+                GunDataHelper.setLong(st, "d2_surr_exp", now + 25L);
+            }
+        }
 
         if (hasActivePerkAnywhere(st, sp, 307)) {
             boolean moving = player.getDeltaMovement().horizontalDistanceSqr() > 0.0025 || player.isSprinting();
@@ -483,6 +550,10 @@ public class WeaponPerkRegistry {
                 if (stk == 1) m *= 1.12f;
                 else if (stk == 2) m *= 1.22f;
                 else if (stk >= 3) m *= 1.32f;
+            } else if (p == 425 && GunDataHelper.getLong(st, "d2_cp_exp") > now) {
+                m *= 1.35f;
+            } else if (p == 430 && GunDataHelper.getLong(st, "d2_cb_exp") > now) {
+                m *= 1.12f;
             } else if (p == 506) {
                 m *= 1.08f;
             }
@@ -491,7 +562,11 @@ public class WeaponPerkRegistry {
     }
 
     public static float getChargeDurationMultiplier(ItemStack st, WeaponSpec w) {
-        return has(st, w, 506) ? 0.90f : 1.0f;
+        float m = has(st, w, 506) ? 0.90f : 1.0f;
+        if (has(st, w, 430) && st != null && GunDataHelper.getLong(st, "d2_cb_exp") > 0L) {
+            m *= 0.85f;
+        }
+        return m;
     }
 
     public static int getBonusPierce(ItemStack st, WeaponSpec w) {

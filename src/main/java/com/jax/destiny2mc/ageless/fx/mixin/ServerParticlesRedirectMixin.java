@@ -50,8 +50,12 @@ abstract class ServerParticlesRedirectMixin {
         if (caller == null || !caller.getName().startsWith("com.jax.destiny2mc.")) {
             return;
         }
-        ServerLevel self = (ServerLevel) (Object) this;
         String cname = caller.getName();
+        // Allow WarframeParticleFx to emit genuine parameterized ParticleOptions packets directly to clients
+        if (cname.endsWith("WarframeParticleFx")) {
+            return;
+        }
+        ServerLevel self = (ServerLevel) (Object) this;
         if (cname.endsWith("WarframeActiveAbilities") || cname.endsWith("CleanroomBulletEntity")) {
             cir.setReturnValue(count);
             return;

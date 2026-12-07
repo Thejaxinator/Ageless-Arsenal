@@ -33,7 +33,7 @@ public final class FrontierEvents {
         Set<UUID> seen = new HashSet<>();
         for (ServerLevel l : e.getServer().getAllLevels()) {
             for (Entity entity : l.getAllEntities()) {
-                if (!(entity instanceof LivingEntity mob) || mob instanceof FrontierMob || !mob.isAlive() || !BossSigilItem.isEncounter(mob)) {
+                if (!(entity instanceof LivingEntity mob) || mob instanceof FrontierMob || !mob.isAlive() || !com.jax.destiny2mc.binder.FactionEnemies.isBoss(mob)) {
                     continue;
                 }
                 UUID id = mob.getUUID();
@@ -60,7 +60,7 @@ public final class FrontierEvents {
     @SubscribeEvent
     public static void death(LivingDeathEvent e) {
         LivingEntity mob = e.getEntity();
-        if (mob.level().isClientSide || mob instanceof FrontierMob || !BossSigilItem.isEncounter(mob)) return;
+        if (mob.level().isClientSide || mob instanceof FrontierMob || !com.jax.destiny2mc.binder.FactionEnemies.isBoss(mob)) return;
         String id = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath();
         boolean raidTier = "oryx_boss".equals(id) || "atheon_boss".equals(id);
         mob.spawnAtLocation(new ItemStack(FrontierContent.item("conquest_token"), raidTier ? 4 : 2));

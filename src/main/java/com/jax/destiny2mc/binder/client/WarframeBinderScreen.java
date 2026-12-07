@@ -3,6 +3,7 @@ package com.jax.destiny2mc.binder.client;
 import com.jax.destiny2mc.binder.AbilityTierSystem;
 import com.jax.destiny2mc.binder.BinderAbility;
 import com.jax.destiny2mc.binder.BinderCatalog;
+import com.jax.destiny2mc.binder.BinderClient;
 import com.jax.destiny2mc.binder.BinderClientState;
 import com.jax.destiny2mc.binder.BinderSnapshot;
 import com.jax.destiny2mc.binder.WarframeBinderCatalog;
@@ -23,10 +24,17 @@ import static com.jax.destiny2mc.binder.client.BinderGraphics.color;
 import static com.jax.destiny2mc.binder.client.BinderGraphics.frame;
 import static com.jax.destiny2mc.binder.client.BinderGraphics.text;
 
+/**
+ * Void-Bound Tenno Arsenal Screen covering all 26 Warframes (101 Active Powers + 27 Passives).
+ * Supports per-Warframe filtering ([F] / Frame Cycle) and routes back to the active Destiny Binder screen via BinderClient.open().
+ */
 public final class WarframeBinderScreen extends Screen {
     private static final int W = 560, H = 330, ROWS = 6;
     private static final String[] TABS = {"Active", "Passive"};
+    private static final WarframeId[] FRAMES = WarframeId.values();
+
     private int tab, scroll, slot;
+    private int frameFilter = -1; // -1 = All 26 Warframes
     private String selected = "", focus = "", lastMessage = "";
     private Object signature;
     private boolean switchingScreen, pending, inspectFocus;
@@ -66,9 +74,11 @@ public final class WarframeBinderScreen extends Screen {
     }
 
     private List<BinderAbility> entries() {
+        WarframeId targetFrame = (frameFilter >= 0 && frameFilter < FRAMES.length) ? FRAMES[frameFilter] : null;
         return BinderCatalog.all().stream()
                 .filter(BinderAbility::isWarframe)
                 .filter(a -> tab == 0 ? !a.isPassive() : a.isPassive())
+                .filter(a -> targetFrame == null || WarframeBinderCatalog.warframeFor(a.id()) == targetFrame)
                 .toList();
     }
 
@@ -77,6 +87,16 @@ public final class WarframeBinderScreen extends Screen {
 
     private void tab(int next) {
         tab = next; scroll = 0; selected = ""; slot = next == 1 ? 4 : 0; focus = "tab" + tab; signature = null; sync();
+    }
+
+    private void cycleFrame(int delta) {
+        int total = FRAMES.length + 1;
+        int shifted = Math.floorMod((frameFilter + 1) + delta, total);
+        frameFilter = shifted - 1;
+        scroll = 0;
+        selected = "";
+        signature = null;
+        sync();
     }
 
     private void scroll(int amount) {
@@ -100,7 +120,7 @@ public final class WarframeBinderScreen extends Screen {
         BinderSnapshot state = BinderClientState.snapshot();
         boolean creative = isPlayerCreative();
         boolean freeCosts = creative && state.creativeNoCost();
-        Object next = List.of(tab, scroll, slot, selected, state, pending, creative);
+        Object next = List.of(tab, frameFilter, scroll, slot, selected, state, pending, creative);
         if (next.equals(signature)) return;
         signature = next;
         if (getFocused() instanceof Control c) focus = c.id;
@@ -109,8 +129,15 @@ public final class WarframeBinderScreen extends Screen {
 
         for (int i = 0; i < TABS.length; i++) {
             int t = i;
-            add("tab" + i, TABS[i] + " Void-Bound abilities", 14 + i * 106, 50, 102, 19, true, () -> tab(t));
+            add("tab" + i, TABS[i] + " Void-Bound abilities", 14 + i * 80, 50, 76, 19, true, () -> tab(t));
         }
+
+        add("frameprev", "Previous Warframe filter", 176, 50, 18, 19, true, () -> cycleFrame(-1));
+        add("framereset", "Reset Warframe filter to All", 196, 50, 102, 19, true, () -> {
+            if (frameFilter == -1) cycleFrame(1);
+            else { frameFilter = -1; scroll = 0; selected = ""; signature = null; sync(); }
+        });
+        add("framenext", "Next Warframe filter", 300, 50, 18, 19, true, () -> cycleFrame(1));
 
         if (creative) {
             add("creativefree", "Toggle free Binder costs", 322, 50, 122, 19, !pending,
@@ -119,7 +146,7 @@ public final class WarframeBinderScreen extends Screen {
 
         add("destiny", "Destiny abilities", 449, 50, 97, 19, true, () -> {
             switchingScreen = true;
-            minecraft.setScreen(new EnergyBinderScreen());
+            BinderClient.open();
         });
 
         for (int p = 0; p < AbilityTierSystem.PRESET_COUNT; p++) {
@@ -258,7 +285,7 @@ public final class WarframeBinderScreen extends Screen {
         g.fillGradient(0, 0, W, H, 0xF0161B23, 0xF60C1016);
         g.fill(0, 0, W, 1, VitruvianUi.WHITE_RAIL);
         g.fill(14, 10, 17, 41, VitruvianUi.SKY_BLUE);
-        text(g, font, "VOID-BOUND  ·  LVL " + s.careerLevel(), 23, 10, VitruvianUi.SKY_BLUE);
+        text(g, font, "VOID-BOUND  ·  26 FRAMES  ·  LVL " + s.careerLevel(), 23, 10, VitruvianUi.SKY_BLUE);
         g.pose().pushPose();
         g.pose().translate(22, 24, 0);
         g.pose().scale(1.55f, 1.55f, 1);
@@ -280,20 +307,30 @@ public final class WarframeBinderScreen extends Screen {
         text(g, font, freeCosts ? "FREE" : Integer.toString(glim), 488, 27, VitruvianUi.GOLD);
 
         for (int i = 0; i < TABS.length; i++) {
-            int tx = 14 + i * 106;
+            int tx = 14 + i * 80;
             boolean activeTab = tab == i;
             boolean over = hover("tab" + i, mx, my);
-            g.fill(tx, 50, tx + 102, 69, activeTab ? VitruvianUi.ROW_ACTIVE : over ? VitruvianUi.ROW_HOVER : VitruvianUi.PANEL_WELL);
-            frame(g, tx, 50, 102, 19, over ? VitruvianUi.WHITE_RAIL : VitruvianUi.BORDER_HAIRLINE);
-            if (activeTab) g.fill(tx, 67, tx + 102, 69, VitruvianUi.WHITE_RAIL);
+            g.fill(tx, 50, tx + 76, 69, activeTab ? VitruvianUi.ROW_ACTIVE : over ? VitruvianUi.ROW_HOVER : VitruvianUi.PANEL_WELL);
+            frame(g, tx, 50, 76, 19, over ? VitruvianUi.WHITE_RAIL : VitruvianUi.BORDER_HAIRLINE);
+            if (activeTab) g.fill(tx, 67, tx + 76, 69, VitruvianUi.WHITE_RAIL);
             String lbl = TABS[i].toUpperCase(Locale.ROOT);
-            text(g, font, lbl, tx + (102 - font.width(lbl)) / 2, 56, activeTab ? VitruvianUi.IVORY : VitruvianUi.MUTED);
+            text(g, font, lbl, tx + (76 - font.width(lbl)) / 2, 56, activeTab ? VitruvianUi.IVORY : VitruvianUi.MUTED);
         }
+
+        String frameLbl = frameFilter < 0 ? "ALL 26 FRAMES" : FRAMES[frameFilter].displayName().toUpperCase(Locale.ROOT);
+        button(g, "frameprev", "‹", 176, 50, 18, 19, false, true, mx, my);
+        button(g, "framereset", frameLbl, 196, 50, 102, 19, frameFilter >= 0, true, mx, my);
+        button(g, "framenext", "›", 300, 50, 18, 19, false, true, mx, my);
+
         if (creative) {
             button(g, "creativefree", freeCosts ? "★ Free Costs: ON" : "Costs: Standard",
                     322, 50, 122, 19, freeCosts, !pending, mx, my);
         }
         button(g, "destiny", "‹ Destiny", 449, 50, 97, 19, false, true, mx, my);
+
+        if (list.isEmpty()) {
+            text(g, font, "No matching Warframe powers.", 20, 140, VitruvianUi.MUTED);
+        }
 
         for (int i = 0; i < ROWS && scroll + i < list.size(); i++) {
             var row = list.get(scroll + i);
@@ -360,13 +397,16 @@ public final class WarframeBinderScreen extends Screen {
 
             boolean bound = installed(s, slot).equals(selected);
             boolean tierOk = freeCosts || s.careerLevel() >= reqCareer;
-            boolean canPay = tierOk && (freeCosts || (s.motes() >= a.motes() && s.levels() >= a.levels()));
+            boolean canPay = tierOk && (freeCosts || (s.motes() >= a.motes() && stateLevelsOk(s, a)));
+            int nr = rank + 1;
+            int mcReq = rank < AbilityTierSystem.MAX_RANK ? AbilityTierSystem.upgradeModCompCost(a, nr) : 0;
             String costInfo = (freeCosts && (!owned || rank < AbilityTierSystem.MAX_RANK))
                     ? "★ FREE COSTS ACTIVE: 0 Cost & All Tiers Open"
                     : (!owned
                     ? (!tierOk ? ("Requires Paracausal Level " + reqCareer) : ("Unlock: " + a.motes() + " Motes + " + a.levels() + " XP Levels"))
                     : (rank < AbilityTierSystem.MAX_RANK
-                    ? ("Rank " + AbilityTierSystem.rankRoman(rank + 1) + ": " + AbilityTierSystem.upgradeMoteCost(a, rank + 1) + " Motes + " + AbilityTierSystem.upgradeGlimmerCost(a, rank + 1) + "G")
+                    ? ("Rank " + AbilityTierSystem.rankRoman(nr) + ": " + AbilityTierSystem.upgradeMoteCost(a, nr) + " Motes + "
+                    + AbilityTierSystem.upgradeGlimmerCost(a, nr) + "G" + (mcReq > 0 ? (" + " + mcReq + " MC") : ""))
                     : "MASTERED (Rank III)"));
             text(g, font, clip(font, costInfo, 302), 236, 194, freeCosts ? VitruvianUi.GOLD : (owned ? VitruvianUi.POSITIVE : (canPay ? VitruvianUi.GOLD : VitruvianUi.MUTED)));
 
@@ -400,15 +440,19 @@ public final class WarframeBinderScreen extends Screen {
             int y = 284;
             for (var line : font.split(Component.literal(label), 74)) {
                 if (y > 294) break;
-                g.drawString(font, line, x + 6, y, current == null ? VitruvianUi.DISABLED : VitruvianUi.IVORY, false);
+                g.drawString(font, line, x + 6, y, current == null ? VitruvianUi.MUTED : VitruvianUi.IVORY, false);
                 y += 9;
             }
         }
         text(g, font, clip(font, pending ? "Synchronizing Binder..."
-                : s.message().isBlank() ? "Press [G] in the field to cycle Loadout Sets A-D." : s.message(), W - 28),
+                : s.message().isBlank() ? "[F] Cycle Warframe Filter   [G] Cycle Set A-D   [1-6] Select Slot" : s.message(), W - 28),
                 14, 315, VitruvianUi.MUTED);
         g.pose().popPose();
         drawInspectCard(g, mx, my, a);
+    }
+
+    private static boolean stateLevelsOk(BinderSnapshot s, BinderAbility a) {
+        return s.levels() >= a.levels();
     }
 
     private void drawInspectCard(GuiGraphics g, int mx, int my, BinderAbility selectedAbility) {
@@ -438,6 +482,23 @@ public final class WarframeBinderScreen extends Screen {
     }
     @Override public boolean keyPressed(int key, int scan, int mods) {
         inspectFocus = true;
+        if (key == GLFW.GLFW_KEY_F) {
+            boolean shift = (mods & GLFW.GLFW_MOD_SHIFT) != 0;
+            cycleFrame(shift ? -1 : 1);
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_G) {
+            send(BinderClientState::cyclePreset);
+            return true;
+        }
+        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_6) {
+            int k = key - GLFW.GLFW_KEY_1;
+            if ((tab == 1) != (k >= 4)) { tab = k >= 4 ? 1 : 0; scroll = 0; selected = ""; }
+            slot = k;
+            signature = null;
+            sync();
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_PAGE_DOWN || key == GLFW.GLFW_KEY_PAGE_UP) {
             scroll(key == GLFW.GLFW_KEY_PAGE_DOWN ? ROWS : -ROWS);
             return true;

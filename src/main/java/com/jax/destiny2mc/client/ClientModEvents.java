@@ -4,6 +4,7 @@ import com.jax.destiny2mc.ModRegistries;
 import com.jax.destiny2mc.cleanroom.client.CleanroomBulletRenderer;
 import com.jax.destiny2mc.cleanroom.client.CleanroomClientController;
 import com.jax.destiny2mc.cleanroom.component.CleanroomRegistries;
+import com.jax.destiny2mc.status.client.StatusClientCache;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -15,6 +16,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderer
 public class ClientModEvents {
    public static void initCleanroomClient() {
       CleanroomClientController.initClient();
+      StatusClientCache.init();
    }
 
    @SubscribeEvent

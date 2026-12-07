@@ -1,10 +1,13 @@
 package com.jax.destiny2mc.block;
 
+import com.jax.destiny2mc.ageless.materials.BenchAccess;
 import com.jax.destiny2mc.client.ClientScreenHelper;
+import com.jax.destiny2mc.progression.PlayerWallet;
 import java.util.Collections;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -50,6 +53,13 @@ public class GunsmithBlock extends Block {
    }
 
    protected InteractionResult useWithoutItem(BlockState var1, Level var2, BlockPos var3, Player var4, BlockHitResult var5) {
+      if (var4.isSpectator()) {
+         return InteractionResult.FAIL;
+      }
+      if (!var2.isClientSide && var4 instanceof ServerPlayer sp) {
+         BenchAccess.markOpened(sp, var3);
+         PlayerWallet.sync(sp);
+      }
       if (var2.isClientSide) {
          ClientScreenHelper.openGunsmith(this.isFui);
       }

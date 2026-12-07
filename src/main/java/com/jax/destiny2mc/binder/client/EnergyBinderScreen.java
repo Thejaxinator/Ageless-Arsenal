@@ -23,11 +23,15 @@ import static com.jax.destiny2mc.binder.client.BinderGraphics.*;
 import static com.jax.destiny2mc.client.ui.DestinyUiTextures.*;
 
 /**
- * Paracausal Subclass & Light Attunement Screen (800x450 virtual canvas).
+ * Classic Paracausal Subclass & Light Attunement Screen (800x450 virtual canvas).
+ * Restored dedicated Energy Binder interface with 4 generic active sockets,
+ * cooldown-only Supers (capped at 80s base cooldown), pure 60-entry Destiny pool,
+ * and direct Void-Bound Tenno Arsenal navigation.
  */
 public final class EnergyBinderScreen extends Screen {
     private static final int W = 800, H = 450;
     private static final int COLS = 4, ROWS = 3, PAGE_SIZE = COLS * ROWS;
+    private static final int MASTERWORK_SUPER_GOLD = 0xFFF5DC56;
     private static final String[] TABS = {"GRENADE", "MELEE", "SUPER & CLASS", "ASPECTS & GLIDE"};
     private static final String[] TAB_ICONS = {
             "destiny/cat_grenade.png",
@@ -88,7 +92,15 @@ public final class EnergyBinderScreen extends Screen {
     private String installed(BinderSnapshot s, int index) { return index < 4 ? s.active().get(index) : s.passive().get(index - 4); }
 
     private void tab(int next) {
-        tab = next; scroll = 0; selected = ""; slot = next == 3 ? 4 : 0; focus = "tab" + tab; signature = null; sync();
+        tab = next;
+        scroll = 0;
+        selected = "";
+        if ((next == 3) != (slot >= 4)) {
+            slot = next == 3 ? 4 : 0;
+        }
+        focus = "tab" + tab;
+        signature = null;
+        sync();
     }
 
     private void scroll(int amount) {
@@ -139,7 +151,7 @@ public final class EnergyBinderScreen extends Screen {
 
         for (int p = 0; p < AbilityTierSystem.PRESET_COUNT; p++) {
             final int presetIdx = p;
-            add("preset" + p, "Load " + AbilityTierSystem.presetName(p), 472 + p * 50, 48, 46, 24, !pending,
+            add("preset" + p, "Load " + AbilityTierSystem.presetName(p), 456 + p * 48, 48, 44, 24, !pending,
                     () -> send(() -> BinderClientState.loadPreset(presetIdx)));
         }
 
@@ -252,7 +264,7 @@ public final class EnergyBinderScreen extends Screen {
         drawSharpOutline(g, x, y, w, h, (selectedBtn || over) && enabled ? TEXT_BRIGHT : (enabled ? 0x66FFFFFF : RULE_SOFT));
         String clipped = clip(font, label, w - 10);
         g.drawString(font, clipped, x + (w - font.width(clipped)) / 2, y + (h - 8) / 2,
-                enabled ? TEXT_BRIGHT : TEXT_MUTED, false);
+                enabled ? TEXT_BRIGHT : TEXT_SUB, false);
     }
 
     private void drawCreativeCostPill(GuiGraphics g, int x, int y, int w, int h, boolean freeOn, int mx, int my) {
@@ -295,7 +307,7 @@ public final class EnergyBinderScreen extends Screen {
         g.fillGradient(0, 0, 800, 26, 0x880B1015, 0x440B1015);
         g.fill(0, 26, 800, 27, 0x38FFFFFF);
         drawTinted(g, tex("destiny/emblem_tricorn.png"), 42, 5, 16, 16, 0xCCDCE8F2);
-        g.drawString(font, "GUARDIAN PARACAUSAL SUBCLASS  //  THE TRAVELER'S LIGHT", 64, 9, TEXT_MUTED, false);
+        g.drawString(font, "GUARDIAN PARACAUSAL SUBCLASS  //  THE TRAVELER'S LIGHT", 64, 9, TEXT_SUB, false);
         if (creative) {
             drawCreativeCostPill(g, 398, 4, 144, 18, freeCosts, mx, my);
         }
@@ -317,22 +329,28 @@ public final class EnergyBinderScreen extends Screen {
 
         int unlockedTier = s.careerLevel() >= 36 ? 5 : (s.careerLevel() >= 26 ? 4 : (s.careerLevel() >= 16 ? 3 : (s.careerLevel() >= 8 ? 2 : 1)));
         g.drawString(font, "PARACAUSAL LEVEL " + s.careerLevel() + "   •   TIER "
-                + AbilityTierSystem.tierRoman(unlockedTier) + " ATTUNEMENT   •   "
+                + AbilityTierSystem.tierRoman(unlockedTier) + "   •   "
                 + s.unlocked().size() + " UNLOCKED", 101, 63, elemTint, false);
 
-        g.drawString(font, "LOADOUT SETS  ([G] FIELD SWAP)", 472, 36, TEXT_SUB, false);
+        g.drawString(font, "LOADOUT SETS  ([G] SWAP)", 456, 36, TEXT_SUB, false);
         for (int p = 0; p < AbilityTierSystem.PRESET_COUNT; p++) {
             String lbl = "SET " + (char) ('A' + p);
             boolean activeSet = s.activePreset() == p;
-            d1Button(g, "preset" + p, lbl, 472 + p * 50, 48, 46, 24,
+            d1Button(g, "preset" + p, lbl, 456 + p * 48, 48, 44, 24,
                     activeSet ? D1_EXOTIC_GOLD : D1_PERK_BLUE, activeSet, !pending, mx, my);
         }
+
+        // Light Rating & Codex Mastery bar in upper-right header
         g.pose().pushPose();
-        g.pose().translate(696, 42, 0);
-        g.pose().scale(1.65f, 1.65f, 1.0f);
+        g.pose().translate(658, 36, 0);
+        g.pose().scale(1.30f, 1.30f, 1.0f);
         g.drawString(font, "✦ " + (200 + s.careerLevel() * 5), 0, 0, D1_EXOTIC_GOLD, false);
         g.pose().popPose();
-        g.drawString(font, "LIGHT RATING", 698, 62, TEXT_SUB, false);
+        float codexFrac = Mth.clamp(s.unlocked().size() / (float) Math.max(1, BinderCatalog.all().size()), 0f, 1f);
+        String codexHdr = "CODEX " + s.unlocked().size() + " / " + BinderCatalog.all().size();
+        g.drawString(font, codexHdr, 658, 53, TEXT_SUB, false);
+        g.fill(658, 64, 768, 69, RULE_SOFT);
+        g.fill(658, 64, 658 + Math.round(110 * codexFrac), 69, elemTint);
 
         for (int i = 0; i < TABS.length; i++) {
             int tx = 42 + i * 142;
@@ -357,6 +375,10 @@ public final class EnergyBinderScreen extends Screen {
             g.fill(cx, 158, cx + 1, 274, 0x16FFFFFF);
         }
 
+        if (list.isEmpty()) {
+            g.drawString(font, "No abilities found in this category.", 54, 206, TEXT_SUB, false);
+        }
+
         for (int i = 0; i < PAGE_SIZE && scroll + i < list.size(); i++) {
             BinderAbility nodeAb = list.get(scroll + i);
             int col = i % COLS;
@@ -373,9 +395,10 @@ public final class EnergyBinderScreen extends Screen {
             int reqLvl = AbilityTierSystem.requiredCareerLevelForUnlock(nodeAb);
             int abRank = owned ? s.rankOf(nodeAb.id()) : 1;
             int nodeElemCol = destinyElementColor(nodeAb.element());
+            boolean isSup = AbilityTierSystem.isSuper(nodeAb);
 
             if (isSelected || isOver) {
-                drawCircleRing(g, cx, cy, rad + 4, TEXT_BRIGHT, 36);
+                drawCircleRing(g, cx, cy, rad + 4, isSup ? MASTERWORK_SUPER_GOLD : TEXT_BRIGHT, 36);
             }
             if (owned) {
                 int fill = isEquipped ? ((0xEE << 24) | (nodeElemCol & 0x00FFFFFF))
@@ -390,14 +413,14 @@ public final class EnergyBinderScreen extends Screen {
                 drawCircleRing(g, cx, cy, rad, 0x44FFFFFF, 32);
                 float tierProg = freeCosts ? 1.0f : Mth.clamp(s.careerLevel() / (float) Math.max(1, reqLvl), 0f, 1f);
                 drawProgressArc(g, cx, cy, rad + 1, tierProg, tierProg >= 1f ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN);
-                AbilityGlyph.draw(g, nodeAb.id(), cx - 10, cy - 10, 20, tierProg >= 1f ? 0xCCFFFFFF : 0x669AA8B6);
+                AbilityGlyph.draw(g, nodeAb.id(), cx - 10, cy - 10, 20, tierProg >= 1f ? 0xCCFFFFFF : 0x88B8C4CE);
             }
 
             String subLbl = owned
                     ? (abRank >= 3 ? "★ R-III" : ("R-" + AbilityTierSystem.rankRoman(abRank)))
-                    : ("T" + AbilityTierSystem.tierRoman(tier));
+                    : ((isSup ? "SUP " : "T") + AbilityTierSystem.tierRoman(tier));
             int subCol = owned ? (abRank >= 3 ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN)
-                    : ((freeCosts || s.careerLevel() >= reqLvl) ? D1_EXOTIC_GOLD : TEXT_MUTED);
+                    : ((freeCosts || s.careerLevel() >= reqLvl) ? D1_EXOTIC_GOLD : TEXT_SUB);
             g.pose().pushPose();
             g.pose().translate(cx - font.width(subLbl) * 0.36f, cy + 22, 0);
             g.pose().scale(0.72f, 0.72f, 1.0f);
@@ -417,8 +440,9 @@ public final class EnergyBinderScreen extends Screen {
             boolean owned = s.unlocked().contains(selected);
             int rank = owned ? s.rankOf(a.id()) : 1;
             int nextRank = Math.min(AbilityTierSystem.MAX_RANK, rank + 1);
+            boolean isSup = AbilityTierSystem.isSuper(a);
 
-            g.fill(376, 134, 418, 176, tint);
+            g.fill(376, 134, 418, 176, isSup ? MASTERWORK_SUPER_GOLD : tint);
             g.fill(378, 136, 416, 174, 0xDD121820);
             drawSharpOutline(g, 376, 134, 42, 42, TEXT_BRIGHT);
             AbilityGlyph.draw(g, a.id(), 383, 141, 28, tint);
@@ -431,19 +455,19 @@ public final class EnergyBinderScreen extends Screen {
             g.drawString(font, upName, 0, 0, TEXT_BRIGHT, false);
             g.pose().popPose();
 
-            String subHdr = (title(a.element()) + "  •  TIER " + AbilityTierSystem.tierRoman(tier)
+            String subHdr = (title(a.element()) + (isSup ? " SUPER" : "") + "  •  TIER " + AbilityTierSystem.tierRoman(tier)
                     + (owned ? ("  •  RANK " + AbilityTierSystem.rankRoman(rank) + " / III")
                     : (freeCosts ? "  •  FREE UNLOCK" : ("  •  UNLOCKS AT LEVEL " + reqCareer)))).toUpperCase(Locale.ROOT);
-            g.drawString(font, subHdr, 428, 158, tint, false);
+            g.drawString(font, subHdr, 428, 158, isSup ? MASTERWORK_SUPER_GOLD : tint, false);
 
-            int yy = 184;
+            int yy = 182;
             for (var line : font.split(Component.literal(a.description()), 386)) {
-                if (yy >= 206) break;
+                if (yy >= 212) break;
                 g.drawString(font, line, 376, yy, 0xFFD8E2EC, false);
                 yy += 10;
             }
 
-            g.fill(376, 212, 768, 213, DIVIDER);
+            g.fill(376, 215, 768, 216, DIVIDER);
 
             boolean previewUpgrade = owned && rank < AbilityTierSystem.MAX_RANK && hover("upgrade", mx, my);
             int curCdTicks = AbilityTierSystem.effectiveCooldownTicks(a, rank);
@@ -452,11 +476,11 @@ public final class EnergyBinderScreen extends Screen {
             int curPotBar = Mth.clamp(Math.round(55 * AbilityTierSystem.potencyMultiplier(rank)), 20, 100);
             int nxtPotBar = (owned && rank < 3) ? Mth.clamp(Math.round(55 * AbilityTierSystem.potencyMultiplier(nextRank)), 20, 100) : curPotBar;
 
-            drawD1AbilityBar(g, "Cooldown Rate", 476, 222, 168, curEffBar, nxtEffBar,
+            drawD1AbilityBar(g, "Cooldown Rate", 476, 223, 168, curEffBar, nxtEffBar,
                     curCdTicks > 0 ? String.format(Locale.ROOT, "%.1fs", curCdTicks / 20f) : "Passive");
-            drawD1AbilityBar(g, "Light Potency", 476, 238, 168, curPotBar, nxtPotBar,
+            drawD1AbilityBar(g, "Light Potency", 476, 239, 168, curPotBar, nxtPotBar,
                     "+" + Math.round((AbilityTierSystem.potencyMultiplier(rank) - 1f) * 100) + "%");
-            drawD1AbilityBar(g, "Tier Mastery", 476, 254, 168, rank * 33 + 1, rank * 33 + 1,
+            drawD1AbilityBar(g, "Tier Mastery", 476, 255, 168, rank * 33 + 1, rank * 33 + 1,
                     "Rank " + AbilityTierSystem.rankRoman(rank));
 
             g.fill(376, 272, 768, 273, DIVIDER);
@@ -465,7 +489,9 @@ public final class EnergyBinderScreen extends Screen {
             boolean tierOk = freeCosts || s.careerLevel() >= reqCareer;
             boolean canPay = tierOk && (freeCosts || (s.motes() >= a.motes() && s.levels() >= a.levels()));
             String costInfo;
-            if (freeCosts && (!owned || rank < AbilityTierSystem.MAX_RANK)) {
+            if (pending) {
+                costInfo = "Synchronizing Paracausal Ledger...";
+            } else if (freeCosts && (!owned || rank < AbilityTierSystem.MAX_RANK)) {
                 costInfo = "★ FREE COSTS ACTIVE: 0 Cost & All Paracausal Tiers Open";
             } else if (!owned) {
                 costInfo = !tierOk
@@ -473,16 +499,17 @@ public final class EnergyBinderScreen extends Screen {
                         : ("Unlock Requirement:  " + a.motes() + " Motes of Light  +  " + a.levels() + " XP Levels");
             } else if (rank < AbilityTierSystem.MAX_RANK) {
                 int nr = rank + 1;
+                int mcReq = AbilityTierSystem.upgradeModCompCost(a, nr);
                 costInfo = "Rank " + AbilityTierSystem.rankRoman(nr) + " Upgrade (Req Lvl "
                         + AbilityTierSystem.requiredCareerLevelForUpgrade(a, nr) + "):  "
                         + AbilityTierSystem.upgradeMoteCost(a, nr) + " Motes  +  "
                         + AbilityTierSystem.upgradeGlimmerCost(a, nr) + "G"
-                        + (nr == 3 ? "  +  2 Mod Comp" : "");
+                        + (mcReq > 0 ? ("  +  " + mcReq + " Mod Comp") : "");
             } else {
                 costInfo = "MASTERWORKED AT RANK III  (-24% Cooldown, +35% Paracausal Potency)";
             }
             g.drawString(font, clip(font, costInfo, 390), 376, 282,
-                    freeCosts ? D1_EXOTIC_GOLD : (owned ? (rank >= 3 ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN) : (canPay ? D1_EXOTIC_GOLD : TEXT_MUTED)), false);
+                    freeCosts ? D1_EXOTIC_GOLD : (owned ? (rank >= 3 ? D1_EXOTIC_GOLD : D1_UPGRADE_GREEN) : (canPay ? D1_EXOTIC_GOLD : TEXT_SUB)), false);
 
             d1Button(g, "commit", owned ? (bound ? "BOUND TO SLOT" : "BIND TO SLOT") : (freeCosts ? "FREE UNLOCK ★" : "UNLOCK LIGHT"),
                     376, 304, 152, 28, freeCosts && !owned ? D1_EXOTIC_GOLD : D1_PERK_BLUE,
@@ -497,8 +524,11 @@ public final class EnergyBinderScreen extends Screen {
         }
 
         g.fill(42, 344, 768, 345, RULE_SOFT);
-        g.drawString(font, "ACTIVE SUBCLASS SLOTS  (" + AbilityTierSystem.presetName(s.activePreset()).toUpperCase(Locale.ROOT) + ")",
+        g.drawString(font, "GENERIC ACTIVE SLOTS  (" + AbilityTierSystem.presetName(s.activePreset()).toUpperCase(Locale.ROOT) + ")",
                 42, 349, TEXT_SUB, false);
+        if (!s.message().isBlank()) {
+            g.drawString(font, clip(font, s.message(), 240), 278, 349, D1_EXOTIC_GOLD, false);
+        }
         g.drawString(font, "ASPECTS & MOVEMENT", 542, 349, TEXT_SUB, false);
 
         for (int i = 0; i < 6; i++) {
@@ -507,8 +537,10 @@ public final class EnergyBinderScreen extends Screen {
             var current = byId(installed(s, i));
             boolean chosenSlot = slot == i;
             boolean overSlot = hover("slot" + i, mx, my);
+            boolean isSupSlot = current != null && AbilityTierSystem.isSuper(current);
             int slotCol = current != null
-                    ? (current.isWarframe() ? WarframeBinderCatalog.accentColor(current.id()) : destinyElementColor(current.element()))
+                    ? (current.isWarframe() ? WarframeBinderCatalog.accentColor(current.id())
+                    : (isSupSlot ? MASTERWORK_SUPER_GOLD : destinyElementColor(current.element())))
                     : D1_PERK_BLUE;
 
             g.fill(sx, sy, sx + 114, sy + 48, chosenSlot ? 0x55294155 : 0x88121B24);
@@ -522,18 +554,18 @@ public final class EnergyBinderScreen extends Screen {
                 AbilityGlyph.draw(g, current.id(), sx + 92, sy + 5, 16, slotCol);
             }
             String label = current == null ? "Unbound Socket" : current.name();
-            g.drawString(font, clip(font, label, 102), sx + 6, sy + 26, current == null ? TEXT_MUTED : TEXT_BRIGHT, false);
+            g.drawString(font, clip(font, label, 102), sx + 6, sy + 26, current == null ? TEXT_SUB : TEXT_BRIGHT, false);
         }
 
         g.fill(0, 424, 800, 450, FOOTER_BLACK);
         int glim = minecraft != null && minecraft.player != null ? PlayerWallet.glimmer(minecraft.player) : 0;
         int mc = minecraft != null && minecraft.player != null ? PlayerWallet.modComponents(minecraft.player) : 0;
         String currencies = freeCosts
-                ? "★ FREE COSTS ACTIVE  (0 MOTES • 0 GLIMMER • 0 XP)"
-                : String.format("MOTES OF LIGHT %d   •   GLIMMER %d   •   MOD COMP %d   •   XP LVL %d",
+                ? "★ FREE COSTS ACTIVE  (0 MOTES • 0 GLIMMER • ALL TIERS OPEN)"
+                : String.format("MOTES %d   •   GLIMMER %d   •   MOD COMP %d   •   XP LVL %d",
                 s.motes(), glim, mc, s.levels());
         g.drawString(font, currencies, 20, 433, D1_EXOTIC_GOLD, false);
-        String footerPrompts = "[Click] Select   [Enter] Bind/Unlock   [G] Set A-D   [V] 64x/16x   [Esc] Dismiss";
+        String footerPrompts = "[1-6] Slot   [Enter] Bind/Unlock   [U] Upgrade   [G] Set A-D   [V] 64x/16x   [Esc] Close";
         g.drawString(font, footerPrompts, 784 - font.width(footerPrompts), 433, TEXT_BRIGHT, false);
 
         drawHoveredNodeD1Tooltip(g, s, freeCosts, mx, my);
@@ -558,7 +590,7 @@ public final class EnergyBinderScreen extends Screen {
         double vx = (mx - ox) / scale;
         double vy = (my - oy) / scale;
         for (Control c : controls) {
-            if (c.ability != null && c.id.startsWith("entry") && c.isMouseOver(mx, my)) {
+            if (c.ability != null && c.id.startsWith("entry") && (c.isMouseOver(mx, my) || (inspectFocus && c.isFocused()))) {
                 BinderAbility ab = c.ability;
                 boolean owned = s.unlocked().contains(ab.id());
                 int tier = AbilityTierSystem.tierOf(ab);
@@ -568,7 +600,7 @@ public final class EnergyBinderScreen extends Screen {
                         ? (title(ab.element()).toUpperCase(Locale.ROOT) + "  •  TIER " + AbilityTierSystem.tierRoman(tier) + "  •  RANK " + AbilityTierSystem.rankRoman(rk))
                         : (freeCosts ? ("TIER " + AbilityTierSystem.tierRoman(tier) + "  •  FREE UNLOCK")
                         : ("TIER " + AbilityTierSystem.tierRoman(tier) + "  •  REQUIRES PARACAUSAL LVL " + req));
-                int stCol = owned ? D1_UPGRADE_GREEN : ((freeCosts || s.careerLevel() >= req) ? D1_EXOTIC_GOLD : TEXT_MUTED);
+                int stCol = owned ? D1_UPGRADE_GREEN : ((freeCosts || s.careerLevel() >= req) ? D1_EXOTIC_GOLD : TEXT_SUB);
                 DestinyUiTextures.drawD1Tooltip(g, font, ab.name().toUpperCase(Locale.ROOT), status, stCol,
                         ab.description(), (int) Math.round(vx), (int) Math.round(vy), 18);
                 return;
@@ -607,6 +639,20 @@ public final class EnergyBinderScreen extends Screen {
     }
     @Override public boolean keyPressed(int key, int scan, int mods) {
         inspectFocus = true;
+        if (key >= GLFW.GLFW_KEY_1 && key <= GLFW.GLFW_KEY_6) {
+            int k = key - GLFW.GLFW_KEY_1;
+            if ((tab == 3) != (k >= 4)) { tab = k >= 4 ? 3 : 0; scroll = 0; selected = ""; }
+            slot = k;
+            signature = null;
+            sync();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_U) {
+            for (var c : controls) if ("upgrade".equals(c.id) && c.active) { c.activate(); return true; }
+        }
+        if (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+            for (var c : controls) if ("clear".equals(c.id) && c.active) { c.activate(); return true; }
+        }
         if (key == GLFW.GLFW_KEY_V) {
             HudConfig.toggleIconArtStyle();
             signature = null;

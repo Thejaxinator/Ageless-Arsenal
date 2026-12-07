@@ -34,12 +34,12 @@ import org.lwjgl.glfw.GLFW;
 import static com.jax.destiny2mc.client.ui.GunsmithNavigation.*;
 
 /**
- * Unified Armory Foundry & Vanguard Vendor Workstation Controller:
- * - Foundry -> Engram Crafting & Mod / Single-Column Reroll (resets one vertical column 0..5 at a time).
- * - Tenno -> Blueprints & 8-Slot Weapon Mods.
- * - Vendor -> Vanguard Quartermaster & Bounty Board.
+ * Station-isolated Workstation Controller:
+ * - Armory Foundry Block (vendorOnly = false): strictly Foundry (Engram Crafting & Single-Column Reroll) + Tenno (Blueprints & 8-Slot Weapon Mods).
+ * - Vanguard Bounty Board Block (vendorOnly = true): strictly Vanguard Quartermaster & Bounty Board.
  */
 public class GunsmithScreen extends Screen {
+    private final boolean vendorOnly;
     private int franchise = DESTINY;
     private final int[] tools = {FIRST_TOOL, FIRST_TOOL, FIRST_TOOL};
     private int selected, scroll, socket, chosen = -1, cooldown;
@@ -54,9 +54,11 @@ public class GunsmithScreen extends Screen {
 
     public GunsmithScreen(int initialFranchise) {
         super(Component.literal(initialFranchise == VENDOR ? "Vanguard Terminal" : "Armory Foundry"));
-        this.franchise = Math.clamp(initialFranchise, 0, 2);
+        this.vendorOnly = (initialFranchise == VENDOR);
+        this.franchise = this.vendorOnly ? VENDOR : Math.clamp(initialFranchise, DESTINY, WARFRAME);
     }
 
+    public boolean isVendorOnly() { return vendorOnly; }
     public int activeFranchise() { return franchise; }
     public int activeTool() { return tools[franchise]; }
     @Override public boolean isPauseScreen() { return false; }
@@ -68,7 +70,8 @@ public class GunsmithScreen extends Screen {
     private boolean onMods() { return franchise == WARFRAME && activeTool() == SECOND_TOOL; }
 
     private void navigate(int nextFranchise, int nextTool) {
-        nextFranchise = Math.clamp(nextFranchise, 0, 2);
+        if (vendorOnly) return;
+        nextFranchise = Math.clamp(nextFranchise, DESTINY, WARFRAME);
         nextTool = Math.clamp(nextTool, 0, 1);
         if (nextFranchise == franchise && nextTool == activeTool()) return;
         if (nextFranchise == DESTINY && nextTool != tools[DESTINY]) {
@@ -233,8 +236,8 @@ public class GunsmithScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int x, int y, float t) {
-        boolean tenno = franchise == WARFRAME;
-        boolean vend = franchise == VENDOR;
+        boolean tenno = !vendorOnly && franchise == WARFRAME;
+        boolean vend = vendorOnly;
         double localX = mx(x), localY = my(y);
         GunsmithLayout.State state = (tenno || vend) ? null : snapshot();
         g.fillGradient(0, 0, width, height, tenno ? 0xff151f1c : 0xff131e27, tenno ? 0xff0f1715 : 0xff0e171e);
@@ -254,7 +257,7 @@ public class GunsmithScreen extends Screen {
         } else {
             foundry.draw(g, font, minecraft.player);
         }
-        GunsmithNavigation.draw(canvas, franchise, activeTool(), localX, localY);
+        GunsmithNavigation.draw(canvas, franchise, activeTool(), vendorOnly, localX, localY);
         if (!tenno && !vend) {
             DestinyUiTextures.drawIconStylePill(g, font, 286, 39, 126, 20,
                     localX >= 286 && localX < 412 && localY >= 39 && localY < 59);
@@ -280,18 +283,18 @@ public class GunsmithScreen extends Screen {
     public boolean mouseClicked(double x, double y, int button) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return super.mouseClicked(x, y, button);
         double a = mx(x), b = my(y);
+        if (vendorOnly) {
+            return vendor.click(a, b, minecraft.player) || super.mouseClicked(x, y, button);
+        }
         if (franchise == DESTINY && a >= 286 && a < 412 && b >= 39 && b < 59) {
             HudConfig.toggleIconArtStyle();
             status = "Icon Art switched to " + HudConfig.getIconArtStyleName() + ".";
             return true;
         }
-        int group = franchiseAt(a, b);
+        int group = franchiseAt(a, b, false);
         if (group >= 0) { navigate(group, tools[group]); return true; }
-        if (franchise != VENDOR) {
-            int tool = toolAt(a, b);
-            if (tool >= 0) { navigate(franchise, tool); return true; }
-        }
-        if (franchise == VENDOR) return vendor.click(a, b, minecraft.player);
+        int tool = toolAt(a, b);
+        if (tool >= 0) { navigate(franchise, tool); return true; }
         if (franchise == WARFRAME) return onMods() ? mods.click(a, b, minecraft.player) : foundry.click(a, b, minecraft.player);
 
         var state = snapshot();
@@ -361,7 +364,7 @@ public class GunsmithScreen extends Screen {
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
         double a = mx(x), b = my(y);
-        if (franchise == VENDOR) return vendor.scroll(a, b, dy);
+        if (vendorOnly) return vendor.scroll(a, b, dy);
         if (franchise == WARFRAME) return onMods() ? mods.scroll(a, b, dy) : foundry.scroll(a, b, dy);
         if (a < 26 || a >= 224 || b < 115 || b >= 402 || dy == 0) return false;
         scroll = Mth.clamp(scroll + (dy > 0 ? -3 : 3), 0, Math.max(0, snapshot().rows().size() - 12));
@@ -370,8 +373,19 @@ public class GunsmithScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int modifiers) {
+        if (vendorOnly) {
+            if (key == GLFW.GLFW_KEY_V) {
+                HudConfig.toggleIconArtStyle();
+                return true;
+            }
+            if (minecraft != null && minecraft.player != null && vendor.key(key, minecraft.player)) {
+                return true;
+            }
+            return super.keyPressed(key, scan, modifiers);
+        }
+
         if (key == GLFW.GLFW_KEY_TAB) {
-            int nextGroup = Math.floorMod(franchise + 1, 3);
+            int nextGroup = franchise == DESTINY ? WARFRAME : DESTINY;
             navigate(nextGroup, tools[nextGroup]);
             return true;
         }
@@ -386,19 +400,15 @@ public class GunsmithScreen extends Screen {
             status = "Targeted Column: " + WeaponPerkRegistry.getSlotTitle(socket) + ".";
             return true;
         }
-        if (franchise != VENDOR && (key == GLFW.GLFW_KEY_LEFT_BRACKET || key == GLFW.GLFW_KEY_RIGHT_BRACKET
-                || (franchise == WARFRAME && key == GLFW.GLFW_KEY_M))) {
+        if (key == GLFW.GLFW_KEY_LEFT_BRACKET || key == GLFW.GLFW_KEY_RIGHT_BRACKET
+                || (franchise == WARFRAME && key == GLFW.GLFW_KEY_M)) {
             navigate(franchise, 1 - activeTool());
             return true;
         }
         boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
-        if (franchise == VENDOR && minecraft != null && minecraft.player != null && vendor.key(key, minecraft.player)) {
-            return true;
-        }
         if (minecraft != null && minecraft.player != null && handleProgressionHotkeys(key, shift)) {
             return true;
         }
-        if (franchise == VENDOR) return super.keyPressed(key, scan, modifiers);
         boolean used = franchise == DESTINY ? destinyKey(key, shift)
                 : onMods() ? mods.key(key, minecraft.player) : foundry.key(key, minecraft.player);
         return used || super.keyPressed(key, scan, modifiers);

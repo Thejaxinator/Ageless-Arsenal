@@ -8,27 +8,36 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
-/** Draws the four character bindings in the active ammo HUD's coordinate system.
- * All skins use the same ability definition, rebound key and server cooldown.
- * The settings preview can supply example slots without changing the live character. */
+/**
+ * Draws the four generic active character bindings in the active ammo HUD's coordinate system.
+ * All abilities (including Supers up to 80s base cooldown) use pure cooldown recovery,
+ * lighting up with a Masterwork gold bezel when a Super cooldown finishes.
+ */
 public final class AbilityHudStyles {
     public record Slot(BinderAbility ability, String key, int remainingTicks) {
         public Slot {
             remainingTicks = Math.max(0, remainingTicks);
         }
         boolean empty() { return ability == null; }
-        boolean available() { return !empty() && remainingTicks == 0; }
+        boolean isSuper() { return ability != null && "super".equalsIgnoreCase(ability.category()); }
+        float ratio() {
+            if (empty()) return 0f;
+            return remainingTicks == 0 ? 1.0f
+                    : Math.clamp(1.0f - (remainingTicks / (float) Math.max(1, ability.cooldownTicks())), 0f, 1f);
+        }
+        boolean available() {
+            return !empty() && remainingTicks == 0;
+        }
         String id() { return empty() ? "" : ability.id(); }
         int charge(int pixels) {
             if (empty()) return 0;
-            if (remainingTicks == 0) return pixels;
-            long filled = pixels - (long) Math.ceil((double) pixels * remainingTicks / Math.max(1, ability.cooldownTicks()));
-            return (int) Math.clamp(filled, 0, pixels);
+            return Math.clamp(Math.round(pixels * ratio()), 0, pixels);
         }
     }
 
     private static final int WHITE = 0xfff7f7ef;
     private static final int MUTED = 0xffa0a9ad;
+    private static final int SUPER_GOLD = 0xfff5dc56;
     private static final ResourceLocation HOTBAR = ResourceLocation.withDefaultNamespace("hud/hotbar");
     private static final ResourceLocation BL2_READY = plate("bl2_ready");
     private static final ResourceLocation BL2_SPENT = plate("bl2_spent");
@@ -64,11 +73,14 @@ public final class AbilityHudStyles {
     }
 
     private static int elementInk(Slot slot) {
-        return slot.empty() ? MUTED : BinderGraphics.color(slot.ability.element());
+        if (slot.empty()) return MUTED;
+        if (slot.isSuper() && slot.available()) return SUPER_GOLD;
+        return BinderGraphics.color(slot.ability.element());
     }
 
     private static int subclassTile(Slot slot) {
         if (slot.empty()) return 0x92212932;
+        if (slot.isSuper() && slot.available()) return 0xeb9e7b1c;
         return switch (slot.ability.element()) {
             case "arc" -> 0xe345829f;
             case "solar" -> 0xe3b46235;
@@ -83,10 +95,8 @@ public final class AbilityHudStyles {
         AbilityGlyph.draw(g, slot.id(), x, y, size, argb);
     }
 
-    /** Short key names keep left/right modifiers and mouse button numbers distinguishable.
-     * Localized labels still have the full width of the slot and may shrink before eliding. */
     private static String compactKey(String key) {
-        if (key == null || key.isBlank()) return "–";
+        if (key == null || key.isBlank()) return "-";
         return switch (key.toLowerCase(Locale.ROOT)) {
             case "left shift" -> "LSh";
             case "right shift" -> "RSh";
@@ -97,7 +107,7 @@ public final class AbilityHudStyles {
             case "left button" -> "M1";
             case "right button" -> "M2";
             case "middle button" -> "M3";
-            case "not bound" -> "–";
+            case "not bound" -> "-";
             default -> key.startsWith("Button ") ? "M" + key.substring(7) :
                 key.startsWith("Mouse Button ") ? "M" + key.substring(13) : key;
         };
@@ -115,35 +125,32 @@ public final class AbilityHudStyles {
         pose.popPose();
     }
 
-    /** The remaining seconds stay readable while the technique symbol remains visible. */
     private static void timer(GuiGraphics g, Font font, Slot slot, int right, int y, int ink) {
-        if (slot.empty() || slot.remainingTicks == 0) return;
-        String seconds = Long.toString((slot.remainingTicks + 19L) / 20L);
-        int x = right - font.width(seconds);
-        // Cooldowns cross both the stencil and the world. A tight outline preserves the
-        // counterform of each numeral against pale glyphs without boxing the Tenno row.
+        if (slot.empty() || slot.remainingTicks <= 0) return;
+        String readout = Long.toString((slot.remainingTicks + 19L) / 20L);
+        int x = right - font.width(readout);
         int outline = 0xff202328;
-        g.drawString(font, seconds, x - 1, y, outline, false);
-        g.drawString(font, seconds, x + 1, y, outline, false);
-        g.drawString(font, seconds, x, y - 1, outline, false);
-        g.drawString(font, seconds, x, y + 1, outline, false);
-        g.drawString(font, seconds, x, y, ink, false);
+        g.drawString(font, readout, x - 1, y, outline, false);
+        g.drawString(font, readout, x + 1, y, outline, false);
+        g.drawString(font, readout, x, y - 1, outline, false);
+        g.drawString(font, readout, x, y + 1, outline, false);
+        g.drawString(font, readout, x, y, ink, false);
     }
 
     private static void destiny(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        g.fill(x, y, x + 24, y + 24, slot.empty() ? 0x788a9198 : 0xe4cbd5d9);
+        int rim = slot.empty() ? 0x788a9198 : (slot.isSuper() && slot.available() ? SUPER_GOLD : 0xe4cbd5d9);
+        g.fill(x, y, x + 24, y + 24, rim);
         g.fill(x + 1, y + 1, x + 23, y + 23, subclassTile(slot));
         int charge = slot.charge(22);
         if (charge < 22 && !slot.empty()) g.fill(x + 1, y + 1, x + 23, y + 23 - charge, 0xce22252d);
         glyph(g, slot, x + 4, y + 3, 16, slot.empty() ? 0x9086949b : WHITE);
         int line = slot.charge(20);
-        if (line > 0) g.fill(x + 2, y + 21, x + 2 + line, y + 22, elementInk(slot));
+        if (line > 0) g.fill(x + 2, y + 21, x + 2 + line, y + 22, slot.isSuper() ? SUPER_GOLD : elementInk(slot));
         timer(g, font, slot, x + 22, y + 13, WHITE);
-        label(g, font, slot, x + 12, y + 25, 23, slot.empty() ? MUTED : WHITE);
+        label(g, font, slot, x + 12, y + 25, 23, slot.empty() ? MUTED : (slot.isSuper() && slot.available() ? SUPER_GOLD : WHITE));
     }
 
     private static void minecraftTray(GuiGraphics g, int x, int y) {
-        // Preserve vanilla/resource-pack hotbar corners and two intact interior separators.
         g.blitSprite(HOTBAR, 182, 22, 0, 0, x, y, 21, 22);
         g.blitSprite(HOTBAR, 182, 22, 21, 0, x + 21, y, 20, 22);
         g.blitSprite(HOTBAR, 182, 22, 21, 0, x + 41, y, 20, 22);
@@ -164,7 +171,7 @@ public final class AbilityHudStyles {
         glyph(g, slot, x + 4, y, 13, slot.empty() ? 0x787e919b : ink);
         g.fill(x + 1, y + 14, x + 22, y + 15, 0x99414a50);
         int fill = slot.charge(21);
-        if (fill > 0) g.fill(x + 1, y + 14, x + 1 + fill, y + 15, ink);
+        if (fill > 0) g.fill(x + 1, y + 14, x + 1 + fill, y + 15, slot.isSuper() ? SUPER_GOLD : ink);
         timer(g, font, slot, x + 22, y + 5, WHITE);
         label(g, font, slot, x + 11, y + 16, 23, slot.empty() ? MUTED : WHITE);
     }
@@ -173,16 +180,16 @@ public final class AbilityHudStyles {
         ResourceLocation badge = slot.available() ? BL2_READY : BL2_SPENT;
         g.blit(badge, x, y, 0, 0, 30, 25, 30, 25);
         glyph(g, slot, x + 8, y + 5, 16, 0xff122025);
-        glyph(g, slot, x + 7, y + 4, 16, slot.available() ? 0xffefffb3 : 0xff9ca5a3);
+        glyph(g, slot, x + 7, y + 4, 16, slot.available() ? (slot.isSuper() ? SUPER_GOLD : 0xffefffb3) : 0xff9ca5a3);
         int charge = slot.charge(18);
-        if (charge > 0) g.fill(x + 5, y + 21, x + 5 + charge, y + 22, 0xffa6ee62);
+        if (charge > 0) g.fill(x + 5, y + 21, x + 5 + charge, y + 22, slot.isSuper() ? SUPER_GOLD : 0xffa6ee62);
         timer(g, font, slot, x + 26, y + 12, 0xfffffac6);
         label(g, font, slot, x + 15, y + 25, 27, slot.available() ? 0xffd6ffa4 : MUTED);
     }
 
-    /** Three role inks echo the action-skill artwork. Newly added abilities default to offense. */
     private static int actionInk(Slot slot) {
         if (!slot.available()) return 0xffaab1ac;
+        if (slot.isSuper()) return SUPER_GOLD;
         return switch (slot.id()) {
             case "healing_rift", "healing_grenade", "empowering_rift", "rally_barricade",
                 "gamblers_dodge", "marksmans_dodge", "towering_barricade" -> 0xffb4de82;
@@ -200,17 +207,15 @@ public final class AbilityHudStyles {
         g.fill(x + 3, y + 1, x + 11, y + 3, ink);
         glyph(g, slot, x + 7, y + 4, 17, 0xff17181d);
         glyph(g, slot, x + 6, y + 3, 17, slot.empty() ? 0xff718082 : ink);
-        // The three threshold marks remain dark until that third of the skill has recovered.
         int litSegments = slot.charge(3);
         for (int i = 0; i < 3; i++)
-            g.fill(x + 4 + 7*i, y + 22, x + 10 + 7*i, y + 24, i < litSegments ? ink : 0xff3c4849);
+            g.fill(x + 4 + 7 * i, y + 22, x + 10 + 7 * i, y + 24, i < litSegments ? ink : 0xff3c4849);
         timer(g, font, slot, x + 27, y + 13, WHITE);
         label(g, font, slot, x + 14, y + 25, 27, slot.empty() ? MUTED : 0xfff3ead6);
     }
 
     private static void tenno(GuiGraphics g, Font font, int x, int y, Slot slot) {
-        // Only the silhouette, its one-pixel shadow and its own binding occupy this channel.
-        int ink = slot.empty() ? 0xaa8e989f : slot.available() ? WHITE : 0xff8597a6;
+        int ink = slot.empty() ? 0xaa8e989f : slot.available() ? (slot.isSuper() ? SUPER_GOLD : WHITE) : 0xff8597a6;
         glyph(g, slot, x + 4, y + 1, 18, 0xd21c2732);
         glyph(g, slot, x + 3, y, 18, ink);
         timer(g, font, slot, x + 24, y + 10, 0xffa5e9ff);

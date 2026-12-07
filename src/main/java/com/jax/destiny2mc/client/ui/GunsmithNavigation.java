@@ -1,10 +1,10 @@
 package com.jax.destiny2mc.client.ui;
 
 /**
- * Persistent header for the Unified Armory Foundry & Vanguard Vendor Workstation (800 x 450 space):
- * - Group 0: FOUNDRY (Engram Crafting | Mod & Column Reroll)
- * - Group 1: TENNO (Blueprints | Weapon Mods)
- * - Group 2: VENDOR (Bounties & Parts)
+ * Station-isolated header for Armory Foundry (Foundry + Tenno) and Vanguard Bounty Board (Vendor only)
+ * on an 800 x 450 virtual canvas:
+ * - Foundry Station: Group 0 = FOUNDRY (Engram Crafting | Mod & Column Reroll), Group 1 = TENNO (Blueprints | Weapon Mods)
+ * - Bounty Board Station: Dedicated VENDOR header (Bounties & Requisitions) with zero Foundry cross-links
  */
 public final class GunsmithNavigation {
     public static final int DESTINY = 0, WARFRAME = 1, VENDOR = 2, FIRST_TOOL = 0, SECOND_TOOL = 1;
@@ -15,8 +15,7 @@ public final class GunsmithNavigation {
         }
     }
 
-    private static final Tab[] FRANCHISES = {
-            new Tab(330, 5, 144, 28),
+    private static final Tab[] FOUNDRY_FRANCHISES = {
             new Tab(480, 5, 144, 28),
             new Tab(630, 5, 144, 28)
     };
@@ -34,7 +33,10 @@ public final class GunsmithNavigation {
 
     private GunsmithNavigation() {}
 
-    public static int franchiseAt(double x, double y) { return hit(FRANCHISES, x, y); }
+    public static int franchiseAt(double x, double y, boolean vendorOnly) {
+        if (vendorOnly) return -1;
+        return hit(FOUNDRY_FRANCHISES, x, y);
+    }
 
     public static int toolAt(double x, double y) {
         return hit(TOOLS, x, y);
@@ -51,12 +53,28 @@ public final class GunsmithNavigation {
         return FRANCHISE_NAMES[f] + ", " + TOOL_NAMES[f][t];
     }
 
-    public static void draw(UiCanvas c, int franchise, int tool, double mx, double my) {
-        if (franchise == WARFRAME) {
+    public static void draw(UiCanvas c, int franchise, int tool, boolean vendorOnly, double mx, double my) {
+        if (vendorOnly || franchise == VENDOR) {
+            drawVendorOnlyHeader(c);
+        } else if (franchise == WARFRAME) {
             drawTenno(c, franchise, tool, mx, my);
         } else {
-            drawDestinyOrVendor(c, franchise, tool, mx, my);
+            drawDestinyFoundry(c, franchise, tool, mx, my);
         }
+    }
+
+    private static void drawVendorOnlyHeader(UiCanvas c) {
+        int headerGlass = 0x880B1015;
+        int hairline = 0x48ffffff;
+        int muted = 0xffb8c4ce;
+        int gold = 0xffceae33;
+
+        c.fill(0, 0, 800, 38, headerGlass);
+        c.fill(0, 38, 800, 1, hairline);
+        c.guiTexture("destiny/emblem_vanguard.png", 24, 9, 20, 20, gold);
+        c.text(50, 10, "VANGUARD TERMINAL", IVORY, 1.25f);
+        c.text(204, 14, "BOUNTIES & REQUISITIONS", muted, 0.82f);
+        c.text(566, 14, "[TAB] SWITCH BOUNTIES / REQUISITIONS", muted, 0.78f);
     }
 
     private static void drawTenno(UiCanvas c, int franchise, int tool, double mx, double my) {
@@ -70,8 +88,8 @@ public final class GunsmithNavigation {
         c.text(28, 39, "TENNO FOUNDRY  /  MOD BENCH", text, .85f);
         c.fill(27, 64, 747, 1, edge);
 
-        for (int i = 0; i < FRANCHISES.length; i++) {
-            Tab box = FRANCHISES[i];
+        for (int i = 0; i < FOUNDRY_FRANCHISES.length; i++) {
+            Tab box = FOUNDRY_FRANCHISES[i];
             boolean current = franchise == i;
             boolean hovered = box.contains(mx, my);
             int color = current ? ink : (hovered ? 0xffebe8db : text);
@@ -94,30 +112,23 @@ public final class GunsmithNavigation {
         }
     }
 
-    private static void drawDestinyOrVendor(UiCanvas c, int franchise, int tool, double mx, double my) {
-        int headerGlass = franchise == VENDOR ? 0x880B1015 : 0xB80B1015;
+    private static void drawDestinyFoundry(UiCanvas c, int franchise, int tool, double mx, double my) {
+        int headerGlass = 0xB80B1015;
         int hairline = 0x48ffffff;
         int hairlineSoft = 0x24ffffff;
         int muted = 0xffb8c4ce;
         int gold = 0xffceae33;
         int d1Blue = 0x554684b8;
 
-        int barH = franchise == VENDOR ? 38 : 65;
-        c.fill(0, 0, 800, barH, headerGlass);
-        c.fill(0, barH, 800, 1, hairline);
+        c.fill(0, 0, 800, 65, headerGlass);
+        c.fill(0, 65, 800, 1, hairline);
 
-        if (franchise == VENDOR) {
-            c.guiTexture("destiny/emblem_vanguard.png", 24, 9, 20, 20, gold);
-            c.text(50, 10, "VANGUARD TERMINAL", IVORY, 1.25f);
-            c.text(204, 14, "BOUNTIES & REQUISITIONS", muted, 0.82f);
-        } else {
-            c.guiTexture("destiny/emblem_tricorn.png", 26, 12, 22, 22, 0xddffffff);
-            c.text(54, 11, "ARMORY FOUNDRY", IVORY, 1.65f);
-            c.text(55, 40, "ENGRAM SYNTHESIS  •  SINGLE-COLUMN PERK REROLLING", muted, .84f);
-        }
+        c.guiTexture("destiny/emblem_tricorn.png", 26, 12, 22, 22, 0xddffffff);
+        c.text(54, 11, "ARMORY FOUNDRY", IVORY, 1.65f);
+        c.text(55, 40, "ENGRAM SYNTHESIS  •  SINGLE-COLUMN PERK REROLLING", muted, .84f);
 
-        for (int i = 0; i < FRANCHISES.length; i++) {
-            Tab box = FRANCHISES[i];
+        for (int i = 0; i < FOUNDRY_FRANCHISES.length; i++) {
+            Tab box = FOUNDRY_FRANCHISES[i];
             boolean current = franchise == i;
             boolean hovered = box.contains(mx, my);
             int bg = current ? d1Blue : (hovered ? 0x26ffffff : 0x120d1013);

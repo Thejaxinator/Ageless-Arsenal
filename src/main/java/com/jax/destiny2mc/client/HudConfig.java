@@ -12,7 +12,7 @@ public class HudConfig {
     public static boolean customCrosshair;
     public static boolean showDamageNums;
     public static boolean showAbilities = true;
-    public static boolean inventoryDrawerOpen = true;
+    public static boolean inventoryDrawerOpen = false;
     public static boolean pixelArtIcons = false;
     public static boolean loaded = false;
 
@@ -24,7 +24,7 @@ public class HudConfig {
         showPerks = true;
         customCrosshair = true;
         showDamageNums = true;
-        inventoryDrawerOpen = true;
+        inventoryDrawerOpen = false;
         pixelArtIcons = false;
     }
 
@@ -119,7 +119,7 @@ public class HudConfig {
             recoilPreset = getPropInt(properties, "recoilPreset", 1, 3);
             showIcon = getPropInt(properties, "showIcon", 1, 1) != 0;
             showAbilities = getPropInt(properties, "showAbilities", 1, 1) != 0;
-            inventoryDrawerOpen = getPropInt(properties, "inventoryDrawerOpen", 1, 1) != 0;
+            inventoryDrawerOpen = getPropInt(properties, "inventoryDrawerOpen", 0, 1) != 0;
             showPerks = getPropInt(properties, "showPerks", 1, 1) != 0;
             customCrosshair = getPropInt(properties, "customCrosshair", 1, 1) != 0;
             showDamageNums = getPropInt(properties, "showDamageNums", 1, 1) != 0;

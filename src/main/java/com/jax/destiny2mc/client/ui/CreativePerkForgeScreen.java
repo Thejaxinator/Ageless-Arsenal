@@ -152,8 +152,8 @@ public final class CreativePerkForgeScreen extends Screen {
             boolean match = switch (perkFilter) {
                 case 1 -> p >= 101 && p <= 112;
                 case 2 -> p >= 201 && p <= 214;
-                case 3 -> p >= 301 && p <= 320;
-                case 4 -> p >= 401 && p <= 422;
+                case 3 -> p >= 301 && p <= 326;
+                case 4 -> p >= 401 && p <= 430;
                 case 5 -> p >= 501 && p <= 507;
                 case 6 -> p >= 601 && p <= 608;
                 default -> true;
@@ -171,8 +171,8 @@ public final class CreativePerkForgeScreen extends Screen {
     private static String categoryShort(int p) {
         if (p >= 101 && p <= 112) return "BARREL";
         if (p >= 201 && p <= 214) return "MAGAZINE";
-        if (p >= 301 && p <= 320) return isMinorExoticPerk(p) ? "★ TRAIT 1" : "TRAIT 1";
-        if (p >= 401 && p <= 422) return isMinorExoticPerk(p) ? "★ TRAIT 2" : "TRAIT 2";
+        if (p >= 301 && p <= 326) return isMinorExoticPerk(p) ? "★ TRAIT 1" : "TRAIT 1";
+        if (p >= 401 && p <= 430) return isMinorExoticPerk(p) ? "★ TRAIT 2" : "TRAIT 2";
         if (p >= 501 && p <= 507) return "MASTERWORK";
         return isMinorExoticPerk(p) ? "★ ADEPT MOD" : "MOD";
     }
@@ -181,8 +181,8 @@ public final class CreativePerkForgeScreen extends Screen {
         if (isMinorExoticPerk(p)) return D1_EXOTIC_GOLD;
         if (p >= 101 && p <= 112) return 0xFF90B4CE;
         if (p >= 201 && p <= 214) return 0xFF68A6D4;
-        if (p >= 301 && p <= 320) return D1_PERK_BLUE;
-        if (p >= 401 && p <= 422) return 0xFFB57EDC;
+        if (p >= 301 && p <= 326) return D1_PERK_BLUE;
+        if (p >= 401 && p <= 430) return 0xFFB57EDC;
         if (p >= 501 && p <= 507) return D1_EXOTIC_GOLD;
         return D1_UPGRADE_GREEN;
     }

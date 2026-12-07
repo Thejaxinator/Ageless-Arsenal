@@ -152,6 +152,7 @@ public final class MeleeCombat {
                     bleed.putLong("next",hit.tick()+20);
                     bleed.putUUID("source",p.getUUID());
                     target.getPersistentData().put(BLEED,bleed);
+                    com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.SLASH_BLEED, 2, 120);
                 }
             }
             case resonance -> {
@@ -235,7 +236,27 @@ public final class MeleeCombat {
         }
         if (mods.getOrDefault(ModStat.CORROSIVE, 0d) > 0) {
             target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1), p);
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.CORROSIVE, 2, 140);
         }
+        if (heat > 0 && MeleeModEffects.acceptsHeat(target))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.HEAT, 1, 120);
+        if (cold > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.COLD, 2, 120);
+        if (toxin > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.TOXIN, 1, 120);
+        if (elec > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.ELECTRICITY, 1, 120);
+        if (mods.getOrDefault(ModStat.MAGNETIC, 0d) > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.MAGNETIC, 2, 120);
+        if (mods.getOrDefault(ModStat.VIRAL, 0d) > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.VIRAL, 2, 120);
+        if (mods.getOrDefault(ModStat.RADIATION, 0d) > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.RADIATION, 2, 140);
+        if (mods.getOrDefault(ModStat.GAS, 0d) > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.GAS, 1, 120);
+        if (mods.getOrDefault(ModStat.BLAST, 0d) > 0)
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(p, target, com.jax.destiny2mc.status.StatusType.BLAST, 3, 120);
+        WeaponMods.triggerExoticMeleeMods(p, p.getMainHandItem(), target, hit.heavy(), n, event.getNewDamage());
     }
     @SubscribeEvent public static void bleed(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof LivingEntity victim) || !(victim.level() instanceof ServerLevel level)

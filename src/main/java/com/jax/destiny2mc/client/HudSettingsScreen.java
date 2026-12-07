@@ -4,6 +4,7 @@ import com.jax.destiny2mc.ModRegistries;
 import com.jax.destiny2mc.binder.client.BinderHud;
 import com.jax.destiny2mc.binder.difficulty.DifficultyScreen;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.status.client.StatusHudRenderer;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -203,7 +204,11 @@ public class HudSettingsScreen extends Screen {
         ItemStack stack = held.getItem() instanceof DestinyGunItem ? held : sampleGun;
         WeaponSpec spec = ((DestinyGunItem) stack.getItem()).spec;
         int insetTop = withLabel ? 14 : 3;
-        BinderHud.renderPreview(graphics, stack, spec, partial, contentLeft + 5, previewTop + insetTop,
-                contentWidth - 10, previewHeight - insetTop - 3);
+        int px = contentLeft + 5;
+        int py = previewTop + insetTop;
+        int pw = contentWidth - 10;
+        int ph = previewHeight - insetTop - 3;
+        BinderHud.renderPreview(graphics, stack, spec, partial, px, py, pw, ph);
+        StatusHudRenderer.renderPreviewInViewport(graphics, px, py, pw, ph);
     }
 }

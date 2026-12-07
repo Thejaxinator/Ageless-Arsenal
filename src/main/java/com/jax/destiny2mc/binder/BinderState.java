@@ -4,6 +4,8 @@ import com.jax.destiny2mc.ageless.materials.FactionComponents;
 import com.jax.destiny2mc.binder.progression.CareerProgress;
 import com.jax.destiny2mc.gunsmith.GunsmithRecipes;
 import com.jax.destiny2mc.progression.PlayerWallet;
+import com.jax.destiny2mc.tenno.abilities.WarframeAbilityId;
+import com.jax.destiny2mc.tenno.abilities.WarframeAbilityState;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -34,11 +36,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Character ability ledger with Tiered Paracausal Level gating (Tiers 1..5),
- * Ability Upgrades (Rank I..III), 4 Swappable Loadout Sets (Set A..D),
- * and a Creative-Only Cost-Bypass Toggle (`CreativeNoCost`) strictly gated by `p.isCreative()`.
+ * pure cooldown-based casting (max 80s base cooldown on Supers, no separate Super Energy meter),
+ * 4 generic active slots (slot 0..3) + 2 passive Aspect/Glide slots (slot 4..5),
+ * Ability Upgrades (Rank I..III), and 4 Swappable Loadout Sets (Set A..D).
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class BinderState {
+    public static final int MAX_SUPER_ENERGY = 1000;
     private static final String LEDGER = "AgelessEnergyBinder", OWNED = "Unlocked", CLOCKS = "ReadyAt",
             RANKS = "AbilityRanks", PRESETS = "LoadoutPresets", ACTIVE_PRESET = "ActivePreset",
             CREATIVE_FREE = "CreativeNoCost";
@@ -85,6 +89,76 @@ public final class BinderState {
         return ledger.getCompound(OWNED).getBoolean(id);
     }
 
+    /** Retained at MAX_SUPER_ENERGY for wire compatibility; Supers use pure cooldowns (<= 80s). */
+    public static int getSuperEnergy(Player p) {
+        return MAX_SUPER_ENERGY;
+    }
+
+    public static void setSuperEnergy(ServerPlayer p, int value) {
+        if (p != null && value >= MAX_SUPER_ENERGY) {
+            resetAllCooldowns(p);
+        }
+    }
+
+    /**
+     * Converts former Super-energy combat hooks (Orbs of Power, Celestial Nighthawk kills,
+     * Knock 'Em Down, Ignitions, Thresh, and final blows) directly into cooldown tick reduction
+     * across equipped Supers and active abilities.
+     */
+    public static void addSuperEnergy(ServerPlayer p, int delta) {
+        if (p == null || delta < 20) return;
+        CompoundTag d = ledger(p);
+        CompoundTag clocks = section(d, CLOCKS);
+        long tick = now(p);
+        boolean shavedSuper = false;
+        boolean changed = false;
+
+        int superTicks = Math.max(8, delta / 2);
+        for (int i = 0; i < 4; i++) {
+            BinderAbility a = BinderCatalog.get(equipped(d, i));
+            if (a != null && AbilityTierSystem.isSuper(a)) {
+                long readyAt = clocks.getLong(a.id());
+                if (readyAt > tick) {
+                    long nextReady = Math.max(tick, readyAt - superTicks);
+                    if (nextReady <= tick) clocks.remove(a.id());
+                    else clocks.putLong(a.id(), nextReady);
+                    shavedSuper = true;
+                    changed = true;
+                }
+            }
+        }
+        if (!shavedSuper) {
+            int abTicks = Math.max(4, delta / 5);
+            for (int i = 0; i < 4; i++) {
+                BinderAbility a = BinderCatalog.get(equipped(d, i));
+                if (a != null) {
+                    long readyAt = clocks.getLong(a.id());
+                    if (readyAt > tick) {
+                        long nextReady = Math.max(tick, readyAt - abTicks);
+                        if (nextReady <= tick) clocks.remove(a.id());
+                        else clocks.putLong(a.id(), nextReady);
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if (changed) {
+            syncPlayer(p);
+        }
+    }
+
+    public static void resetAllCooldowns(ServerPlayer p) {
+        if (p == null) return;
+        CompoundTag d = ledger(p);
+        d.put(CLOCKS, new CompoundTag());
+        WarframeAbilityState wf = WarframeAbilityState.get(p.getUUID());
+        for (WarframeAbilityId id : WarframeAbilityId.values()) {
+            wf.setCooldown(id, 0);
+        }
+        wf.addEnergy(1000f);
+        syncPlayer(p);
+    }
+
     public static boolean isCreativeFreeCosts(Player p) {
         return p != null && p.isCreative() && ledger(p).getBoolean(CREATIVE_FREE);
     }
@@ -99,7 +173,7 @@ public final class BinderState {
         ServerBallisticsEngine.playSound(p.level(), p.getX(), p.getY(), p.getZ(),
                 "ui.button.click", 0.75f, next ? 1.45f : 0.95f);
         return next
-                ? "Free Costs ON: All Unlock, Upgrade & Tier Requirements Disabled."
+                ? "Free Costs ON: All Unlock, Upgrade & Tier Gates Disabled."
                 : "Free Costs OFF: Standard Progression Costs & Tier Gates Active.";
     }
 
@@ -171,7 +245,15 @@ public final class BinderState {
         var clocks = section(d, CLOCKS);
         for (int i = 0; i < 4; i++) {
             var a = BinderCatalog.get(equipped(d, i));
-            if (a != null && (a.category().equals("melee") || i == 1) && clocks.getLong(a.id()) > now(p)) {
+            if (a != null && a.category().equalsIgnoreCase("melee") && clocks.getLong(a.id()) > now(p)) {
+                clocks.remove(a.id());
+                syncPlayer(p);
+                return true;
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            var a = BinderCatalog.get(equipped(d, i));
+            if (a != null && i == 1 && clocks.getLong(a.id()) > now(p)) {
                 clocks.remove(a.id());
                 syncPlayer(p);
                 return true;
@@ -247,24 +329,50 @@ public final class BinderState {
     }
 
     private static boolean permitted(ServerPlayer p, GlobalPos bench) {
-        if (bench == null || !p.isAlive() || p.isSpectator()
-                || !bench.dimension().equals(p.level().dimension())
-                || !p.canInteractWithBlock(bench.pos(), 1.5)) {
-            return false;
+        if (bench != null && p.isAlive() && !p.isSpectator()
+                && bench.dimension().equals(p.level().dimension())
+                && p.canInteractWithBlock(bench.pos(), 2.5)) {
+            ResourceLocation blockKey = BuiltInRegistries.BLOCK.getKey(p.level().getBlockState(bench.pos()).getBlock());
+            if (BINDER.equals(blockKey) || DECODER.equals(blockKey) || FOUNDRY_FUI.equals(blockKey) || FOUNDRY_MC.equals(blockKey)) {
+                return true;
+            }
         }
-        ResourceLocation blockKey = BuiltInRegistries.BLOCK.getKey(p.level().getBlockState(bench.pos()).getBlock());
-        return BINDER.equals(blockKey) || DECODER.equals(blockKey) || FOUNDRY_FUI.equals(blockKey) || FOUNDRY_MC.equals(blockKey);
+        BlockPos origin = p.blockPosition();
+        for (BlockPos check : BlockPos.betweenClosed(origin.offset(-4, -2, -4), origin.offset(4, 2, 4))) {
+            ResourceLocation key = BuiltInRegistries.BLOCK.getKey(p.level().getBlockState(check).getBlock());
+            if (BINDER.equals(key) || DECODER.equals(key) || FOUNDRY_FUI.equals(key) || FOUNDRY_MC.equals(key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void open(ServerPlayer p, BlockPos pos) {
         var bench = GlobalPos.of(p.level().dimension(), pos.immutable());
         if (!permitted(p, bench)) return;
         session(p).station = bench;
-        send(p, "", true);
+        send(p, "Conduit Linked: Bind any unlocked active ability across the 4 Active Sockets.", true);
     }
 
     public static void openAtAnyStation(ServerPlayer p, BlockPos pos) {
         open(p, pos);
+    }
+
+    public static void grantUnlockDirect(ServerPlayer p, String id) {
+        CompoundTag d = ledger(p);
+        if ("all".equalsIgnoreCase(id)) {
+            for (BinderAbility ab : BinderCatalog.all()) {
+                section(d, OWNED).putBoolean(ab.id(), true);
+                if (section(d, RANKS).getInt(ab.id()) == 0) section(d, RANKS).putInt(ab.id(), 1);
+            }
+        } else {
+            BinderAbility ab = BinderCatalog.get(id);
+            if (ab != null) {
+                section(d, OWNED).putBoolean(ab.id(), true);
+                if (section(d, RANKS).getInt(ab.id()) == 0) section(d, RANKS).putInt(ab.id(), 1);
+            }
+        }
+        syncPlayer(p);
     }
 
     public static boolean unlockAltarAbilityWithSalvage(ServerPlayer p, String siteId) {
@@ -315,7 +423,7 @@ public final class BinderState {
         var s = session(p);
         long tick = now(p);
         if (s.window != tick) { s.window = tick; s.budget = 0; }
-        if (s.budget++ >= 10) return;
+        if (s.budget++ >= 12) return;
         if (r.op() == BinderNetwork.CLOSE) { s.station = null; return; }
         if (r.op() == BinderNetwork.REFRESH) {
             if (tick - s.lastRefresh >= 5) { s.lastRefresh = tick; send(p, "", false); }
@@ -336,7 +444,7 @@ public final class BinderState {
     }
 
     public static String purchase(ServerPlayer p, String id) {
-        if (!permitted(p, session(p).station) && !p.isCreative()) return "Return to the Energy Binder.";
+        if (!permitted(p, session(p).station) && !p.isCreative()) return "Stand near an Energy Binder or Foundry to unlock abilities.";
         var a = BinderCatalog.get(id);
         var d = ledger(p);
         if (a == null) return "Unknown ability.";
@@ -373,7 +481,7 @@ public final class BinderState {
     }
 
     public static String upgrade(ServerPlayer p, String id) {
-        if (!permitted(p, session(p).station) && !p.isCreative()) return "Return to the Energy Binder to upgrade abilities.";
+        if (!permitted(p, session(p).station) && !p.isCreative()) return "Stand near an Energy Binder or Foundry to upgrade abilities.";
         var a = BinderCatalog.get(id);
         var d = ledger(p);
         if (a == null || !owns(d, id)) return "Unlock this ability before upgrading it.";
@@ -405,7 +513,6 @@ public final class BinderState {
     }
 
     public static String equip(ServerPlayer p, String id, int slot) {
-        if (!permitted(p, session(p).station) && !p.isCreative()) return "Return to the Energy Binder.";
         if (slot < 0 || slot >= 6) return "Invalid slot.";
         var d = ledger(p);
         ensurePresetsInitialized(d);
@@ -418,10 +525,18 @@ public final class BinderState {
         var a = BinderCatalog.get(id);
         if (a == null || !owns(d, id)) return "Unlock this ability first.";
         if (a.isPassive() != (slot >= 4)) return "Choose a matching slot.";
-        if (a.isPassive() && id.equals(d.getString(key(slot == 4 ? 5 : 4)))) d.remove(key(slot == 4 ? 5 : 4));
+        if (a.isPassive()) {
+            if (id.equals(d.getString(key(slot == 4 ? 5 : 4)))) d.remove(key(slot == 4 ? 5 : 4));
+        } else {
+            for (int other = 0; other < 4; other++) {
+                if (other != slot && id.equals(d.getString(key(other)))) {
+                    d.remove(key(other));
+                }
+            }
+        }
         d.putString(key(slot), id);
         mirrorEquippedIntoPreset(d, activePreset);
-        return a.name() + " bound to " + AbilityTierSystem.presetName(activePreset) + ".";
+        return a.name() + " bound to Socket " + (slot + 1) + " (" + AbilityTierSystem.presetName(activePreset) + ").";
     }
 
     public static String savePreset(ServerPlayer p, int presetIndex) {
@@ -486,7 +601,7 @@ public final class BinderState {
 
         int rank = rankOf(p, a.id());
         p.getPersistentData().putFloat("aa_cast_potency_mult", AbilityTierSystem.potencyMultiplier(rank));
-        if (!ActiveAbilities.cast(p, a.id())) return "No valid target or space.";
+        if (!ActiveAbilities.cast(p, a.id())) return "Cannot cast right now.";
         boolean usedReserve = com.jax.destiny2mc.armor.ArmorEffects.afterCast(p, a);
         if (!usedReserve) {
             int baseCd = AbilityTierSystem.effectiveCooldownTicks(a, rank);
@@ -498,7 +613,8 @@ public final class BinderState {
 
     @SubscribeEvent
     public static void tick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || p.tickCount % 10 != 0) return;
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        if (p.tickCount % 10 != 0) return;
         var s = SESSIONS.get(p.getUUID());
         if (s == null || s.station == null) return;
         if (!permitted(p, s.station)) { s.station = null; return; }

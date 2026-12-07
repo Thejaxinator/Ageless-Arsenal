@@ -131,7 +131,36 @@ public record TennoGunStats(TennoGunSpec spec, double powerFactor, double rateFa
         if (corrosive > 0 && rng.nextDouble() < Math.min(0.85, corrosive)) {
             victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1, false, true), owner);
         }
+        pushEngineStatuses(owner, victim);
+        ItemStack held = owner.getMainHandItem();
+        if (held.getItem() instanceof TennoGunItem) {
+            WeaponMods.triggerExoticGunMods(owner, held, victim, victim.getBoundingBox().getCenter(), dealt, false, !victim.isAlive());
+        }
         return true;
+    }
+
+    private void pushEngineStatuses(ServerPlayer owner, LivingEntity victim) {
+        var rng = owner.getRandom();
+        if (heat > 0 && rng.nextDouble() < Math.min(0.90, heat + 0.15))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.HEAT, 1, 120);
+        if (cold > 0 && rng.nextDouble() < Math.min(0.90, cold + 0.15))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.COLD, 2, 120);
+        if (element(ModStat.ELECTRICITY) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.ELECTRICITY) + 0.15))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.ELECTRICITY, 1, 120);
+        if (element(ModStat.TOXIN) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.TOXIN) + 0.15))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.TOXIN, 1, 120);
+        if (element(ModStat.MAGNETIC) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.MAGNETIC)))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.MAGNETIC, 2, 120);
+        if (element(ModStat.VIRAL) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.VIRAL)))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.VIRAL, 2, 120);
+        if (element(ModStat.RADIATION) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.RADIATION)))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.RADIATION, 2, 140);
+        if (element(ModStat.GAS) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.GAS)))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.GAS, 1, 120);
+        if (element(ModStat.BLAST) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.BLAST)))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.BLAST, 3, 120);
+        if (element(ModStat.CORROSIVE) > 0 && rng.nextDouble() < Math.min(0.90, element(ModStat.CORROSIVE)))
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(owner, victim, com.jax.destiny2mc.status.StatusType.CORROSIVE, 2, 140);
     }
 
     public void applyModStatuses(ServerPlayer owner, LivingEntity victim, float dealtDamage) {
@@ -187,5 +216,6 @@ public record TennoGunStats(TennoGunSpec spec, double powerFactor, double rateFa
         if (corrosive > 0 && rng.nextDouble() < Math.min(0.85, corrosive)) {
             victim.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 1, false, true), owner);
         }
+        pushEngineStatuses(owner, victim);
     }
 }

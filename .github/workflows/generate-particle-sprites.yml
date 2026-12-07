@@ -12,6 +12,7 @@ on:
     paths:
       - 'tools/generate_particle_sprites.py'
       - 'tools/generate_mod_icon.py'
+      - 'tools/generate_status_perk_ability_assets.py'
       - '.github/workflows/generate-particle-sprites.yml'
   workflow_dispatch:
 
@@ -32,11 +33,12 @@ jobs:
         run: |
           python3 tools/generate_particle_sprites.py
           python3 tools/generate_mod_icon.py
+          python3 tools/generate_status_perk_ability_assets.py
       - name: Commit generated VFX sprites and 8.0 mod icon
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/main/resources/assets/destiny2mc/textures/fx/*.png src/main/resources/ageless_arsenal_8_0.png
+          git add src/main/resources/assets/destiny2mc/textures/fx/*.png src/main/resources/ageless_arsenal_8_0.png src/main/resources/assets/destiny2mc/textures/gui/
           if ! git diff --cached --quiet; then
             git commit -m "chore(fx): bake 8.0 mod icon and pixel-art VFX sprite sheets"
             git push

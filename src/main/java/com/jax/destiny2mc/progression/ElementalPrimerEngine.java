@@ -6,6 +6,8 @@ import com.jax.destiny2mc.ageless.fx.VoxelEffects;
 import com.jax.destiny2mc.armor.ArmorEffects;
 import com.jax.destiny2mc.armor.ArmorPiece;
 import com.jax.destiny2mc.frontier.CombatRules;
+import com.jax.destiny2mc.status.ActiveStatusEngine;
+import com.jax.destiny2mc.status.StatusType;
 import com.jax.destiny2mc.weapon.ServerBallisticsEngine;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -37,12 +39,54 @@ public final class ElementalPrimerEngine {
 
     private ElementalPrimerEngine() {}
 
+    public static StatusType mapVerbToStatus(StatusVerb verb) {
+        if (verb == null) return null;
+        return switch (verb) {
+            case SCORCH -> StatusType.SCORCH;
+            case JOLT -> StatusType.JOLT;
+            case VOLATILE -> StatusType.VOLATILE;
+            case WEAKEN -> StatusType.WEAKEN;
+            case SUPPRESS -> StatusType.SUPPRESS;
+            case SLOW_FREEZE -> StatusType.STASIS_SLOW;
+            case UNRAVEL -> StatusType.UNRAVEL;
+            case SEVER -> StatusType.SEVER;
+            case NECROTIC -> StatusType.NECROTIC;
+            case SLASH -> StatusType.SLASH_BLEED;
+            case IMPACT -> StatusType.IMPACT;
+            case PUNCTURE -> StatusType.PUNCTURE;
+            case HEAT -> StatusType.HEAT;
+            case COLD -> StatusType.COLD;
+            case ELECTRICITY -> StatusType.ELECTRICITY;
+            case TOXIN -> StatusType.TOXIN;
+            case VIRAL -> StatusType.VIRAL;
+            case CORROSIVE -> StatusType.CORROSIVE;
+            case RADIATION -> StatusType.RADIATION;
+            case MAGNETIC -> StatusType.MAGNETIC;
+        };
+    }
+
+    public static int defaultStacksForVerb(StatusVerb verb) {
+        return switch (verb) {
+            case SCORCH -> 30;
+            case SLOW_FREEZE -> 35;
+            case COLD -> 3;
+            case HEAT, SLASH, TOXIN, VIRAL, CORROSIVE -> 2;
+            default -> 1;
+        };
+    }
+
     public static void applyStatus(ServerPlayer source, LivingEntity target, StatusVerb verb, int durationTicks) {
         if (target == null || !target.isAlive() || target.level().isClientSide()) return;
         long now = target.level().getGameTime();
         int dur = durationTicks;
         if (source != null && ArmorEffects.hasSetPieces(source, ArmorPiece.Suit.OROKIN_VANGUARD, 3)) {
             dur = Math.round(dur * 1.30f); // Set #7 Orokin Vanguard 3pc: +30% Warframe status duration
+        }
+
+        // Delegate directly into the unified ActiveStatusEngine so real combat ticks, thresholds, HUD, and Vanguard Bars work 1-to-1
+        StatusType mapped = mapVerbToStatus(verb);
+        if (mapped != null) {
+            ActiveStatusEngine.apply(source, target, mapped, defaultStacksForVerb(verb), Math.max(20, dur));
         }
 
         CompoundTag pdata = target.getPersistentData();
@@ -65,6 +109,10 @@ public final class ElementalPrimerEngine {
 
     public static boolean hasStatus(LivingEntity target, StatusVerb verb, long now) {
         if (target == null) return false;
+        StatusType mapped = mapVerbToStatus(verb);
+        if (mapped != null && ActiveStatusEngine.has(target, mapped, now)) {
+            return true;
+        }
         CompoundTag pdata = target.getPersistentData();
         if (!pdata.contains(TAG_STATUSES, Tag.TAG_COMPOUND)) return false;
         return pdata.getCompound(TAG_STATUSES).getLong(verb.name()) > now;
@@ -72,20 +120,19 @@ public final class ElementalPrimerEngine {
 
     public static int countActiveStatuses(LivingEntity target, long now) {
         if (target == null) return 0;
+        int engineCount = ActiveStatusEngine.countHostileStatuses(target, now);
         CompoundTag pdata = target.getPersistentData();
-        int count = 0;
+        int nbtCount = 0;
         if (pdata.contains(TAG_STATUSES, Tag.TAG_COMPOUND)) {
             CompoundTag map = pdata.getCompound(TAG_STATUSES);
             for (String key : map.getAllKeys()) {
-                if (map.getLong(key) > now) count++;
+                if (map.getLong(key) > now) nbtCount++;
             }
         }
-        if (target.isOnFire()) count++;
-        if (target.getTicksFrozen() > 20) count++;
-        if (target.hasEffect(MobEffects.POISON)) count++;
-        if (target.hasEffect(MobEffects.WITHER)) count++;
-        if (target.hasEffect(MobEffects.WEAKNESS)) count++;
-        return count;
+        int base = Math.max(engineCount, nbtCount);
+        if (target.hasEffect(MobEffects.POISON)) base++;
+        if (target.hasEffect(MobEffects.WITHER)) base++;
+        return base;
     }
 
     public static boolean isPrimed(LivingEntity target, long now) {
@@ -94,7 +141,7 @@ public final class ElementalPrimerEngine {
 
     /**
      * Called when an Energy Binder ability strikes a target.
-     * If the target has 4+ cumulative statuses (PRIMED), detonates all stacks in a radial elemental cascade!
+     * If the target has 4+ cumulative statuses (PRIMED), detonates all stacks in a radial elemental cascade.
      */
     public static float tryDetonatePrimedTarget(ServerPlayer caster, LivingEntity target, String abilityId, String element) {
         if (caster == null || target == null || !(target.level() instanceof ServerLevel sl)) return 0.0f;
@@ -102,8 +149,11 @@ public final class ElementalPrimerEngine {
         int stacks = countActiveStatuses(target, now);
         if (stacks < 4) return 0.0f;
 
-        boolean hasViral = hasStatus(target, StatusVerb.VIRAL, now) || target.hasEffect(MobEffects.WITHER);
+        boolean hasViral = hasStatus(target, StatusVerb.VIRAL, now)
+                || ActiveStatusEngine.has(target, StatusType.VIRAL, now)
+                || target.hasEffect(MobEffects.WITHER);
         // Consume all primed status stacks
+        ActiveStatusEngine.cleanseNegativeStatuses(target);
         target.getPersistentData().remove(TAG_STATUSES);
         target.getPersistentData().remove("aa_is_primed");
 

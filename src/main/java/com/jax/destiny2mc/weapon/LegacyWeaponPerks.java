@@ -206,8 +206,14 @@ public class LegacyWeaponPerks {
             case 318 -> "Strategist";
             case 319 -> "Scout's Compass";
             case 320 -> "Transmat Siphon";
+            case 321 -> "Discord";
+            case 322 -> "Attrition Orbs";
+            case 323 -> "Repulsor Brace";
+            case 324 -> "Loose Change";
+            case 325 -> "Eddy Current";
+            case 326 -> "Auto-Loading Holster";
 
-            // Trait 2 (401-422)
+            // Trait 2 (401-430)
             case 401 -> "Kill Clip";
             case 402 -> "Rampage";
             case 403 -> "Vorpal Weapon";
@@ -230,6 +236,14 @@ public class LegacyWeaponPerks {
             case 420 -> "Wolfpack Micro-Darts";
             case 421 -> "Nanite Swarmlet";
             case 422 -> "Necrotic Flechette";
+            case 423 -> "Desperate Measures";
+            case 424 -> "Golden Tricorn";
+            case 425 -> "Cascade Point";
+            case 426 -> "Precision Instrument";
+            case 427 -> "Surrounded";
+            case 428 -> "Killing Tally";
+            case 429 -> "Explosive Light";
+            case 430 -> "Controlled Burst";
 
             // Masterworks (500-507)
             case 500 -> "Factory Finish";
@@ -308,6 +322,12 @@ public class LegacyWeaponPerks {
             case 318 -> "Kills accelerate Class Ability cooldowns and grant -15% recoil for 5s.";
             case 319 -> "[Minor MIDA] Grants Speed I while held & highlights targets on precision hits.";
             case 320 -> "[Minor Bad Juju] Kills refund 25% mag from thin air & grant bonus Super/Weapon XP.";
+            case 321 -> "Kills with other weapons grant Discord (7s): kills refund 1 round & -25% ADS spread.";
+            case 322 -> "Sustained weapon hits synthesize an Orb of Power (+15% Super & Explosive Light).";
+            case 323 -> "Defeating any debuffed target grants Void Overshield (+6 Absorption & 45% DR).";
+            case 324 -> "Applying any elemental debuff grants +35% reload speed & -25% ADS spread for 6s.";
+            case 325 -> "Sprinting or Amplified charges Eddy Current (-35% reload time & -20% recoil).";
+            case 326 -> "Stowing this weapon for 2.5s automatically refills its magazine to full capacity.";
 
             // Trait 2
             case 401 -> "Reloading after a kill grants +25% damage for 5s.";
@@ -332,6 +352,14 @@ public class LegacyWeaponPerks {
             case 420 -> "[Minor Gjallarhorn] Kills or heavy hits release 2 mini tracking Wolfpack darts.";
             case 421 -> "[Minor Outbreak] Precision kills or 5 crits release 2 SIVA seeker mites.";
             case 422 -> "[Minor Thorn/Osteo] Precision & rapid hits inflict Soulfire Toxin & Necrotic stacks.";
+            case 423 -> "Weapon kills grant +10% dmg; ability & melee kills stack up to +30% dmg (7s).";
+            case 424 -> "Kills grant +15% dmg (8s); casting or scoring an ability surges to +50% dmg.";
+            case 425 -> "Kills or rapid precision hits with another weapon grant +35% Rate of Fire on swap.";
+            case 426 -> "Sustained hits stack Precision Instrument x1-x6 (+5% to +30% precision damage).";
+            case 427 -> "+35% weapon damage & -15% reload time when 3 or more hostiles are within 8m.";
+            case 428 -> "Kills stack Killing Tally x1-x3 (+10% / +20% / +30% dmg) until stowed or reloaded.";
+            case 429 -> "Orbs of Power store up to x6 charges (+25% damage & elemental impact blast).";
+            case 430 -> "Landing 3 rapid hits grants +20% damage, +12% ROF & -15% charge time (4s).";
 
             // Masterworks & Mods
             case 500, 600 -> "No additional modifier.";
@@ -419,6 +447,12 @@ public class LegacyWeaponPerks {
                 case 315 -> {
                     if (GunDataHelper.getLong(st, "d2_ka_close") <= now) sp *= 0.80f;
                 }
+                case 321 -> {
+                    if (ads != 0 && GunDataHelper.getLong(st, "d2_disc_exp") > now) sp *= 0.75f;
+                }
+                case 324 -> {
+                    if (ads != 0 && GunDataHelper.getLong(st, "d2_lc_exp") > now) sp *= 0.75f;
+                }
                 default -> {}
             }
         }
@@ -448,6 +482,9 @@ public class LegacyWeaponPerks {
                 }
                 case 318 -> {
                     if (GunDataHelper.getInt(st, "d2_strat_rdy", 0) > 0) m *= 0.85f;
+                }
+                case 325 -> {
+                    if (GunDataHelper.getInt(st, "d2_ec_chg", 0) >= 3) m *= 0.80f;
                 }
                 default -> {}
             }
@@ -503,6 +540,15 @@ public class LegacyWeaponPerks {
                 }
                 case 315 -> {
                     if (st != null && GunDataHelper.getLong(st, "d2_ka_close") <= now) rel *= 0.80f;
+                }
+                case 324 -> {
+                    if (st != null && GunDataHelper.getLong(st, "d2_lc_exp") > now) rel *= 0.65f;
+                }
+                case 325 -> {
+                    if (st != null && GunDataHelper.getLong(st, "d2_ec_exp") > now) rel *= 0.65f;
+                }
+                case 427 -> {
+                    if (st != null && GunDataHelper.getLong(st, "d2_surr_exp") > now) rel *= 0.85f;
                 }
                 case 404 -> {
                     if (st != null && GunDataHelper.getLong(st, "d2_frz_exp") > now
@@ -573,6 +619,37 @@ public class LegacyWeaponPerks {
                         mult *= (tier >= 3 ? 1.35f : (tier == 2 ? 1.26f : 1.15f));
                     }
                 }
+                case 423 -> {
+                    if (GunDataHelper.getLong(st, "d2_dm_exp") > now) {
+                        int stk = Math.clamp(GunDataHelper.getInt(st, "d2_dm_stk", 1), 1, 3);
+                        mult *= (1.0f + 0.10f * stk);
+                    }
+                }
+                case 424 -> {
+                    if (GunDataHelper.getLong(st, "d2_gt_exp") > now) {
+                        int tier = GunDataHelper.getInt(st, "d2_gt_tier", 1);
+                        mult *= (tier >= 2 ? 1.50f : 1.15f);
+                    }
+                }
+                case 426 -> {
+                    if (crit != 0 && GunDataHelper.getLong(st, "d2_pi_exp") > now) {
+                        int stk = Math.clamp(GunDataHelper.getInt(st, "d2_pi_stk", 0), 0, 6);
+                        mult *= (1.0f + 0.05f * stk);
+                    }
+                }
+                case 427 -> {
+                    if (GunDataHelper.getLong(st, "d2_surr_exp") > now) mult *= 1.35f;
+                }
+                case 428 -> {
+                    int stk = Math.clamp(GunDataHelper.getInt(st, "d2_ktally_stk", 0), 0, 3);
+                    if (stk > 0) mult *= (1.0f + 0.10f * stk);
+                }
+                case 429 -> {
+                    if (GunDataHelper.getInt(st, "d2_explight_stk", 0) > 0) mult *= 1.25f;
+                }
+                case 430 -> {
+                    if (GunDataHelper.getLong(st, "d2_cb_exp") > now) mult *= 1.20f;
+                }
                 default -> {}
             }
         }
@@ -581,6 +658,7 @@ public class LegacyWeaponPerks {
 
     public static void onSwappableReloadComplete(ServerPlayer shooter, ItemStack st, WeaponSpec w, long now) {
         GunDataHelper.setInt(st, "d2_rw_hits", 0);
+        GunDataHelper.setInt(st, "d2_ktally_stk", 0);
         Set<Integer> active = uniqueActivePerks(st, w);
 
         if (active.contains(309)) {
@@ -596,6 +674,7 @@ public class LegacyWeaponPerks {
         if (active.contains(310) && GunDataHelper.getLong(st, "d2_hc_arm") > now && shooter != null) {
             GunDataHelper.setLong(st, "d2_hc_arm", 0L);
             shooter.heal(4.0f);
+            com.jax.destiny2mc.status.ActiveStatusEngine.apply(shooter, shooter, com.jax.destiny2mc.status.StatusType.CURE, 1, 50);
             shooter.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 60, 0, false, false, true));
             if (shooter.level() instanceof ServerLevel sl) {
                 Vec3 pt = shooter.position().add(0, 0.75, 0);
@@ -651,6 +730,23 @@ public class LegacyWeaponPerks {
         }
         player.getPersistentData().putInt("aa_bns_last_slot", curSlot);
         player.getPersistentData().putLong("aa_bns_last_tick", now);
+
+        if (killed != 0) {
+            player.getPersistentData().putLong("aa_discord_until", now + 140L);
+            player.getPersistentData().putInt("aa_discord_slot", curSlot);
+            player.getPersistentData().putLong("aa_cp_ready_until", now + 100L);
+            player.getPersistentData().putInt("aa_cp_source_slot", curSlot);
+        } else if (crit != 0) {
+            int cpCrits = (player.getPersistentData().getLong("aa_cp_crit_exp") <= now ? 0 : player.getPersistentData().getInt("aa_cp_crits")) + 1;
+            player.getPersistentData().putLong("aa_cp_crit_exp", now + 50L);
+            if (cpCrits >= 3) {
+                player.getPersistentData().putInt("aa_cp_crits", 0);
+                player.getPersistentData().putLong("aa_cp_ready_until", now + 100L);
+                player.getPersistentData().putInt("aa_cp_source_slot", curSlot);
+            } else {
+                player.getPersistentData().putInt("aa_cp_crits", cpCrits);
+            }
+        }
 
         if (active.contains(205)) {
             victim.knockback(0.32, player.getX() - victim.getX(), player.getZ() - victim.getZ());
@@ -729,7 +825,7 @@ public class LegacyWeaponPerks {
                 case 314 -> {
                     boolean chilled = victim.getTicksFrozen() > 0 || victim.hasEffect(MobEffects.MOVEMENT_SLOWDOWN);
                     if (chilled && (crit != 0 || killed != 0)) {
-                        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 120, 0, false, false, true));
+                        com.jax.destiny2mc.status.ActiveStatusEngine.apply(player, player, com.jax.destiny2mc.status.StatusType.FROST_ARMOR, 1, 160);
                         player.setAbsorptionAmount(Math.min(10.0f, player.getAbsorptionAmount() + 2.0f));
                     }
                 }
@@ -925,6 +1021,81 @@ public class LegacyWeaponPerks {
                         ElementalPrimerEngine.applyStatus(player, victim, ElementalPrimerEngine.StatusVerb.NECROTIC, 110);
                     } else {
                         GunDataHelper.setInt(st, "d2_nf_cnt", nf);
+                    }
+                }
+                case 321 -> {
+                    if (killed != 0 && GunDataHelper.getLong(st, "d2_disc_exp") > now) {
+                        WeaponPerkRegistry.topUpMagazine(player, st, w, 1, cap);
+                    }
+                }
+                case 322 -> {
+                    int thresh = w.usesSpecialAmmo ? 4 : 8;
+                    int hits = (GunDataHelper.getLong(st, "d2_ao_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_ao_cnt", 0)) + 1;
+                    GunDataHelper.setLong(st, "d2_ao_exp", now + 80L);
+                    if (hits >= thresh) {
+                        GunDataHelper.setInt(st, "d2_ao_cnt", 0);
+                        com.jax.destiny2mc.binder.BinderState.addSuperEnergy(player, 150);
+                        VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.RESONANCE, hitPos, hitPos, 1.8f);
+                        for (int s = 0; s < 9; s++) {
+                            ItemStack hs = player.getInventory().getItem(s);
+                            if (hs.getItem() instanceof com.jax.destiny2mc.item.DestinyGunItem dg2
+                                    && WeaponPerkRegistry.hasActivePerkAnywhere(hs, dg2.spec, 429)) {
+                                GunDataHelper.setInt(hs, "d2_explight_stk", Math.min(6, GunDataHelper.getInt(hs, "d2_explight_stk", 0) + 1));
+                            }
+                        }
+                    } else {
+                        GunDataHelper.setInt(st, "d2_ao_cnt", hits);
+                    }
+                }
+                case 323 -> {
+                    if (killed != 0 && (!victim.getPersistentData().getCompound("aa_primer_verbs").isEmpty()
+                            || victim.hasEffect(MobEffects.WEAKNESS) || victim.getTicksFrozen() > 0 || victim.isOnFire())) {
+                        com.jax.destiny2mc.status.ActiveStatusEngine.apply(player, player, com.jax.destiny2mc.status.StatusType.VOID_OVERSHIELD, 1, 160);
+                        VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.VOID, player.position().add(0, 0.9, 0), player.position().add(0, 0.9, 0), 2.2f);
+                    }
+                }
+                case 423 -> {
+                    if (killed != 0) {
+                        int cur = GunDataHelper.getLong(st, "d2_dm_exp") > now ? GunDataHelper.getInt(st, "d2_dm_stk", 0) : 0;
+                        boolean recentAbility = player.getPersistentData().getLong("aa_slice_until") > now;
+                        GunDataHelper.setInt(st, "d2_dm_stk", Math.min(3, Math.max(cur, recentAbility ? 3 : 1)));
+                        GunDataHelper.setLong(st, "d2_dm_exp", now + 140L);
+                    }
+                }
+                case 424 -> {
+                    if (killed != 0) {
+                        boolean recentAbility = player.getPersistentData().getLong("aa_slice_until") > now;
+                        int nextTier = (GunDataHelper.getLong(st, "d2_gt_exp") > now && recentAbility) ? 2 : 1;
+                        GunDataHelper.setInt(st, "d2_gt_tier", nextTier);
+                        GunDataHelper.setLong(st, "d2_gt_exp", now + (nextTier == 2 ? 200L : 160L));
+                    }
+                }
+                case 426 -> {
+                    int stk = (GunDataHelper.getLong(st, "d2_pi_exp") <= now ? 0 : GunDataHelper.getInt(st, "d2_pi_stk", 0)) + 1;
+                    GunDataHelper.setInt(st, "d2_pi_stk", Math.min(6, stk));
+                    GunDataHelper.setLong(st, "d2_pi_exp", now + 70L);
+                }
+                case 428 -> {
+                    if (killed != 0) {
+                        GunDataHelper.setInt(st, "d2_ktally_stk", Math.min(3, GunDataHelper.getInt(st, "d2_ktally_stk", 0) + 1));
+                    }
+                }
+                case 429 -> {
+                    int el = GunDataHelper.getInt(st, "d2_explight_stk", 0);
+                    if (el > 0) {
+                        GunDataHelper.setInt(st, "d2_explight_stk", el - 1);
+                        VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.RESONANCE, hitPos, hitPos, 2.8f);
+                        ServerBallisticsEngine.triggerAoE(level, player, hitPos.x, hitPos.y, hitPos.z, 3.2, w.baseDamage * 0.35f, w.element);
+                    }
+                }
+                case 430 -> {
+                    int cb = (GunDataHelper.getLong(st, "d2_cb_win") <= now ? 0 : GunDataHelper.getInt(st, "d2_cb_cnt", 0)) + 1;
+                    GunDataHelper.setLong(st, "d2_cb_win", now + 35L);
+                    if (cb >= 3) {
+                        GunDataHelper.setInt(st, "d2_cb_cnt", 0);
+                        GunDataHelper.setLong(st, "d2_cb_exp", now + 80L);
+                    } else {
+                        GunDataHelper.setInt(st, "d2_cb_cnt", cb);
                     }
                 }
                 default -> {}

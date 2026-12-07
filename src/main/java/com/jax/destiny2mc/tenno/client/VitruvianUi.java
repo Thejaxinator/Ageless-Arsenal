@@ -95,6 +95,7 @@ public final class VitruvianUi {
             case 1 -> SILVER;
             case 2 -> RARE_GOLD;
             case 3 -> PRIMED_PLATINUM;
+            case 5 -> 0xFFF2CC4B;
             default -> RIVEN_PURPLE;
         };
     }
@@ -105,6 +106,7 @@ public final class VitruvianUi {
             case 1 -> 0xF0262D38;
             case 2 -> 0xF0362D18;
             case 3 -> 0xF02A3440;
+            case 5 -> 0xF03D3114;
             default -> 0xF02C1B3A;
         };
     }
@@ -115,6 +117,7 @@ public final class VitruvianUi {
             case 1 -> 0xF513171F;
             case 2 -> 0xF518150D;
             case 3 -> 0xF5151A22;
+            case 5 -> 0xF51A1509;
             default -> 0xF5150E1D;
         };
     }
@@ -125,6 +128,7 @@ public final class VitruvianUi {
             case 1 -> "UNCOMMON";
             case 2 -> "RARE";
             case 3 -> "LEGENDARY";
+            case 5 -> "EXOTIC";
             default -> "RIVEN";
         };
     }

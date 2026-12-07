@@ -9,7 +9,7 @@ import net.neoforged.neoforge.network.handling.IPayloadHandler;
 public final class ServerCraftPayloadHandler implements IPayloadHandler<GunsmithCraftPayload> {
     @Override public void handle(GunsmithCraftPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer p && BenchAccess.permits(p)) {
+            if (context.player() instanceof ServerPlayer p && BenchAccess.permitsFoundry(p)) {
                 GunsmithRecipes.tryCraftOnServer(p, payload.recipeIndex);
             }
         });

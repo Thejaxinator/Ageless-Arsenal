@@ -18,18 +18,25 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 /**
- * Tracks live reach to Armory Foundry, Cryptarch Decoder, and Vanguard Bounty Board workstations.
+ * Tracks live server reach to Armory Foundry workbenches and Vanguard Bounty Boards separately,
+ * preventing cross-station packet access between Foundry and Bounty Board blocks.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class BenchAccess {
     private static final Map<UUID, GlobalPos> OPENED = new HashMap<>();
-    private static final ResourceLocation DECODER_ID = ResourceLocation.fromNamespaceAndPath("destiny2mc", "cryptarch_decoder");
     private static final ResourceLocation VENDOR_ID = ResourceLocation.fromNamespaceAndPath("destiny2mc", "vanguard_bounty_board");
 
-    public static boolean isFoundryOrTerminalBlock(Block block) {
-        if (block instanceof GunsmithBlock) return true;
+    public static boolean isFoundryBlock(Block block) {
+        return block instanceof GunsmithBlock;
+    }
+
+    public static boolean isBountyBoardBlock(Block block) {
         ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
-        return DECODER_ID.equals(key) || VENDOR_ID.equals(key);
+        return VENDOR_ID.equals(key);
+    }
+
+    public static boolean isFoundryOrTerminalBlock(Block block) {
+        return isFoundryBlock(block) || isBountyBoardBlock(block);
     }
 
     public static void markOpened(ServerPlayer p, BlockPos pos) {
@@ -46,12 +53,27 @@ public final class BenchAccess {
         }
     }
 
-    public static boolean permits(ServerPlayer p) {
+    /** Permits Armory Foundry, Perk Reroll, Tenno Foundry, and Weapon Mod Bench operations only at a GunsmithBlock. */
+    public static boolean permitsFoundry(ServerPlayer p) {
         GlobalPos bench = OPENED.get(p.getUUID());
         return bench != null && p.isAlive() && !p.isSpectator()
                 && p.level().dimension().equals(bench.dimension())
                 && p.canInteractWithBlock(bench.pos(), 1.5)
-                && isFoundryOrTerminalBlock(p.level().getBlockState(bench.pos()).getBlock());
+                && isFoundryBlock(p.level().getBlockState(bench.pos()).getBlock());
+    }
+
+    /** Permits Vanguard Bounty Board and Quartermaster Requisition operations only at a Vanguard Bounty Board block. */
+    public static boolean permitsBountyBoard(ServerPlayer p) {
+        GlobalPos bench = OPENED.get(p.getUUID());
+        return bench != null && p.isAlive() && !p.isSpectator()
+                && p.level().dimension().equals(bench.dimension())
+                && p.canInteractWithBlock(bench.pos(), 1.5)
+                && isBountyBoardBlock(p.level().getBlockState(bench.pos()).getBlock());
+    }
+
+    /** Legacy Foundry alias kept strictly scoped to Armory Foundry workbenches. */
+    public static boolean permits(ServerPlayer p) {
+        return permitsFoundry(p);
     }
 
     @SubscribeEvent

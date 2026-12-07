@@ -184,10 +184,14 @@ def main() -> None:
 
         # Check zero Exotic direct-craft recipe JSONs across all 60 Exotics
         exotic_recipe_leaks = []
+        allowed_exotic_upgrade_recipes = {
+            "data/destiny2mc/recipe/first_and_last.json",
+            "data/destiny2mc/recipe/the_first_curse.json",
+        }
         for ex_id in sorted(all_exotics):
             for rdir in ("data/destiny2mc/recipe/", "data/destiny2mc/recipe/gunsmith/", "data/destiny2mc/recipe/tenno_foundry/"):
                 cand = f"{rdir}{ex_id}.json"
-                if cand in names:
+                if cand in names and cand not in allowed_exotic_upgrade_recipes:
                     exotic_recipe_leaks.append(cand)
         if exotic_recipe_leaks:
             errors.append(f"Exotic direct-craft recipe leak(s): {exotic_recipe_leaks}")
@@ -263,8 +267,8 @@ def main() -> None:
         perk_ids = (
             list(range(101, 113))
             + list(range(201, 215))
-            + list(range(301, 321))
-            + list(range(401, 423))
+            + list(range(301, 327))
+            + list(range(401, 431))
             + list(range(500, 508))
             + list(range(600, 609))
         )
@@ -307,6 +311,42 @@ def main() -> None:
                 w_px, h_px = struct.unpack(">II", raw[16:24])
                 if (w_px, h_px) != (16, 16):
                     errors.append(f"Pixel ability icon not 16x16 ({w_px}x{h_px}): {px_ab}")
+
+
+        # 4. Verify all StatusType HD (64x64) & PixelForge (16x16) icons + 50 Warframe WeaponMod 32x32 emblems + zero Warframe bleed in ActiveAbilities
+        st_src = (REPO / "src/main/java/com/jax/destiny2mc/status/StatusType.java").read_text(encoding="utf-8")
+        status_ids = re.findall(r'^\s+[A-Z0-9_]+\("([a-z0-9_]+)",', st_src, flags=re.MULTILINE)
+        if len(status_ids) < 60:
+            errors.append(f"Expected >= 60 StatusType entries, found {len(status_ids)}")
+        for sid in status_ids:
+            hd_st = f"assets/destiny2mc/textures/gui/statuses/{sid}.png"
+            px_st = f"assets/destiny2mc/textures/gui/statuses_pixel/{sid}.png"
+            if hd_st not in names:
+                errors.append(f"Missing HD status icon in JAR: {hd_st}")
+            if px_st not in names:
+                errors.append(f"Missing PixelForge 16x16 status icon in JAR: {px_st}")
+            else:
+                raw_st = zf.read(px_st)
+                ws, hs = struct.unpack(">II", raw_st[16:24])
+                if (ws, hs) != (16, 16):
+                    errors.append(f"Status pixel icon not 16x16: {px_st}")
+
+        wm_src = (REPO / "src/main/java/com/jax/destiny2mc/tenno/mods/WeaponMod.java").read_text(encoding="utf-8")
+        wm_ids = [m.lower() for m in re.findall(r'^\s+([A-Z0-9_]+)\("[^"]+",\s*Equipment\.', wm_src, flags=re.MULTILINE)]
+        if len(wm_ids) < 50:
+            errors.append(f"Expected >= 50 WeaponMod entries (34 base + 16 Exotic), found {len(wm_ids)}")
+        for mid in wm_ids:
+            emblem = f"assets/destiny2mc/textures/gui/warframe/mods/{mid}.png"
+            if emblem not in names:
+                errors.append(f"Missing Warframe mod emblem in JAR: {emblem}")
+
+        banned_wf_in_destiny = {
+            "larva", "ensnare", "slash_dash", "tempest_barrage", "viral_plume",
+            "roar", "gloom", "pillage", "exalted_blade", "peacemaker", "molecular_prime"
+        }
+        leaked_wf = banned_wf_in_destiny & set(active_ids)
+        if leaked_wf:
+            errors.append(f"Warframe/Exalted abilities leaked into Destiny ActiveAbilities: {sorted(leaked_wf)}")
 
     print("=== AGELESS ARSENAL 8.0 STATIC, WORLDGEN, FOUNDRY & BYTECODE AUDIT ===")
     print(f"Java source files audited      : {len(java_files)}")

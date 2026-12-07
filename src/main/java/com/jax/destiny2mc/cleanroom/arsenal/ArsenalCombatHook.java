@@ -479,6 +479,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
         if (stack.getItem() instanceof TennoGunItem tenno) {
             TennoGunStats stats = TennoGunStats.of(shooter, stack);
             stats.applyModStatuses(shooter, target, dealtDamage);
+            com.jax.destiny2mc.tenno.mods.WeaponMods.triggerExoticGunMods(shooter, stack, target, hitPos, dealtDamage, headshot, killed);
             TennoGunSpec spec = tenno.profile();
             String id = spec.id();
             boolean r20 = GearProgressionEngine.isRank20Awakened(shooter, stack);

@@ -54,7 +54,7 @@ public final class FoundryNetwork {
                 if (message.serial() <= last) return;
                 LAST_REQUEST.put(player.getUUID(), message.serial());
                 Item item = BuiltInRegistries.ITEM.get(message.item());
-                boolean ok = player.containerMenu == player.inventoryMenu && BenchAccess.permits(player)
+                boolean ok = player.containerMenu == player.inventoryMenu && BenchAccess.permitsFoundry(player)
                     && TennoBlueprints.isTenno(item)
                     && TennoBlueprints.craft(player,item);
                 PacketDistributor.sendToPlayer(player,new Result(message.serial(),ok));

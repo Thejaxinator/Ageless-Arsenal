@@ -174,6 +174,9 @@ public class FallenMobEntity extends Monster {
 
          if (this.maxShield > 0.0F) {
             float var3 = this.getShieldHp();
+            this.getPersistentData().putFloat("VanguardShieldCurrent", Math.max(0.0F, var3));
+            this.getPersistentData().putFloat("VanguardShieldMax", this.maxShield);
+            this.getPersistentData().putString("VanguardShieldElement", this.unitKind == 6 ? "void" : (this.unitKind >= 21 && this.unitKind < 32 ? "solar" : "arc"));
             if (var3 > 0.0F && super.tickCount % 5 == 0) {
                ((ServerLevel)var1)
                   .sendParticles(

@@ -62,7 +62,7 @@ public final class ModBenchNetwork {
     /** The item ID is descriptive. Lookup and mutation always use the inventory's actual stack. */
     public static Reply handle(ServerPlayer player,Command c) {
         Session s=SESSIONS.get(player.getUUID());
-        if(s==null||player.isSpectator()||!player.isAlive()||player.containerMenu!=player.inventoryMenu||!BenchAccess.permits(player))
+        if(s==null||player.isSpectator()||!player.isAlive()||player.containerMenu!=player.inventoryMenu||!BenchAccess.permitsFoundry(player))
             return answer(c,null,NO_STATION);
         if(c.serial<=s.serial)return answer(c,s,STALE);
         s.serial=c.serial;

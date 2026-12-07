@@ -14,6 +14,9 @@ def bake(project, output):
     ic = project / 'tools/generate_mod_icon.py'
     if ic.is_file():
         runpy.run_path(str(ic), run_name="__main__")
+    spa = project / 'tools/generate_status_perk_ability_assets.py'
+    if spa.is_file():
+        runpy.run_path(str(spa), run_name="__main__")
     seen = set()
     for path in sorted((project / "models/rigs").glob("*.json")):
         rig = json.loads(path.read_text(encoding="utf-8"))

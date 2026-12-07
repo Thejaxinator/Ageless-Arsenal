@@ -5,6 +5,7 @@ import com.jax.destiny2mc.binder.BinderAbility;
 import com.jax.destiny2mc.binder.BinderCatalog;
 import com.jax.destiny2mc.binder.BinderClientState;
 import com.jax.destiny2mc.binder.BinderContent;
+import com.jax.destiny2mc.binder.BinderSnapshot;
 import com.jax.destiny2mc.client.HudConfig;
 import com.jax.destiny2mc.client.ui.WeaponExamineScreen;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
@@ -38,8 +39,9 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Paracausal inventory side drawer styled with native Minecraft container & widget sprites,
- * housing active/passive abilities, preset tabs, Paracausal XP, and Weapon Inspection.
+ * Optional quick-access Paracausal & Void-Bound Inventory Drawer.
+ * Supports generic 4-slot active cycling (Left/Right-Click), Rank upgrading (Middle-Click / [U]),
+ * Codex unlocking ([+] button), Set A..D presets, and Weapon Inspection.
  */
 @EventBusSubscriber(modid = "destiny2mc", value = Dist.CLIENT)
 public final class BinderInventory {
@@ -50,7 +52,7 @@ public final class BinderInventory {
     private static final int TAB_HEIGHT = 22;
     private static final int INSPECT_Y = 143;
     private static final int INSPECT_H = 18;
-    private static final int INK = 0xff404040;
+    private static final int INK = 0xff303030;
     private static final int MUTED = 0xff484848;
     private static final ResourceLocation SLOT = ResourceLocation.withDefaultNamespace("container/slot");
     private static final ResourceLocation BUTTON = ResourceLocation.withDefaultNamespace("widget/button");
@@ -58,6 +60,8 @@ public final class BinderInventory {
     private static final ResourceLocation BUTTON_DISABLED = ResourceLocation.withDefaultNamespace("widget/button_disabled");
     private static final ResourceLocation XP_BASE = ResourceLocation.withDefaultNamespace("hud/experience_bar_background");
     private static final ResourceLocation XP_FILL = ResourceLocation.withDefaultNamespace("hud/experience_bar_progress");
+
+    private static int unlockPreviewCursor = 0;
 
     @SubscribeEvent
     public static void initialize(ScreenEvent.Init.Post event) {
@@ -95,17 +99,18 @@ public final class BinderInventory {
         drawer.layout();
         double x = event.getMouseX(), y = event.getMouseY();
         if (!drawer.isMouseOver(x, y) && !drawer.onPaper(x, y)) return;
-        if (event.getButton() == 0) {
-            if (drawer.isMouseOver(x, y)) {
+        int btn = event.getButton();
+        if (btn == 0 || btn == 1 || btn == 2) {
+            if (drawer.isMouseOver(x, y) && btn == 0) {
                 drawer.keyFocusItem = 0;
                 drawer.mouseClicked(x, y, 0);
                 event.getScreen().setFocused(drawer);
             } else if (drawer.onPaper(x, y)) {
-                drawer.clickPaper(x, y);
+                drawer.clickPaper(x, y, btn);
                 event.getScreen().setFocused(drawer);
             }
         }
-        drawer.pressButton = event.getButton();
+        drawer.pressButton = btn;
         event.setCanceled(true);
     }
 
@@ -204,23 +209,106 @@ public final class BinderInventory {
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         }
 
-        private void clickPaper(double mx, double my) {
+        private static List<BinderAbility> ownedPoolForSlot(BinderSnapshot snap, int slot) {
+            boolean passiveSlot = slot >= 4;
+            List<BinderAbility> out = new ArrayList<>();
+            for (BinderAbility ab : BinderCatalog.all()) {
+                if (snap.unlocked().contains(ab.id()) && ab.isPassive() == passiveSlot) {
+                    out.add(ab);
+                }
+            }
+            return out;
+        }
+
+        private static List<BinderAbility> unlockablePool(BinderSnapshot snap) {
+            List<BinderAbility> out = new ArrayList<>();
+            for (BinderAbility ab : BinderCatalog.all()) {
+                if (!snap.unlocked().contains(ab.id())) out.add(ab);
+            }
+            return out;
+        }
+
+        private void cycleSlot(int slot, int dir, boolean clearSlot) {
+            playClickSound();
+            if (clearSlot) {
+                BinderClientState.equip("", slot);
+                return;
+            }
+            BinderSnapshot snap = BinderClientState.snapshot();
+            List<BinderAbility> pool = ownedPoolForSlot(snap, slot);
+            if (pool.isEmpty()) return;
+            String curId = slot < 4 ? snap.active().get(slot) : snap.passive().get(slot - 4);
+            int curIdx = -1;
+            for (int i = 0; i < pool.size(); i++) {
+                if (pool.get(i).id().equals(curId)) {
+                    curIdx = i;
+                    break;
+                }
+            }
+            int nextIdx = curIdx < 0 ? (dir >= 0 ? 0 : pool.size() - 1)
+                    : Math.floorMod(curIdx + dir, pool.size());
+            BinderClientState.equip(pool.get(nextIdx).id(), slot);
+        }
+
+        private void handleUnlockButton(int mouseButton) {
+            playClickSound();
+            BinderSnapshot snap = BinderClientState.snapshot();
+            if (Screen.hasShiftDown() && Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative()) {
+                BinderClientState.toggleCreativeFree();
+                return;
+            }
+            List<BinderAbility> unowned = unlockablePool(snap);
+            if (unowned.isEmpty()) return;
+            if (mouseButton == 1) {
+                unlockPreviewCursor = Math.floorMod(unlockPreviewCursor + 1, unowned.size());
+            } else {
+                BinderAbility target = unowned.get(Math.floorMod(unlockPreviewCursor, unowned.size()));
+                BinderClientState.purchase(target.id());
+            }
+        }
+
+        private void clickPaper(double mx, double my, int btn) {
             int x = (int) (mx - paperLeft);
             int y = (int) (my - paperTop);
             if (!compact() && y >= 5 && y < 16) {
-                int startX = 52;
+                int startX = 46;
                 for (int p = 0; p < AbilityTierSystem.PRESET_COUNT; p++) {
-                    int px = startX + p * 14;
-                    if (x >= px && x < px + 12) {
+                    int px = startX + p * 13;
+                    if (x >= px && x < px + 11) {
                         keyFocusItem = p + 1;
                         playClickSound();
-                        BinderClientState.loadPreset(p);
+                        if (btn == 1) BinderClientState.savePreset(p);
+                        else BinderClientState.loadPreset(p);
                         return;
                     }
                 }
+                if (x >= 100 && x < 114) {
+                    keyFocusItem = 5;
+                    handleUnlockButton(btn);
+                    return;
+                }
+            }
+            for (int i = 0; i < 6; i++) {
+                int lx = compact() ? compactX(i) : 7, ly = compact() ? compactY(i) : rowY(i);
+                int width = compact() ? Math.max(17, (paperWidth - 13) / 2) : paperWidth - 14;
+                if (x >= lx && x < lx + width && y >= ly && y < ly + (compact() ? 23 : 16)) {
+                    keyFocusItem = 6 + i;
+                    if (btn == 2) {
+                        var ab = ability(i);
+                        if (ab != null) {
+                            playClickSound();
+                            BinderClientState.upgrade(ab.id());
+                        }
+                    } else if (btn == 1) {
+                        cycleSlot(i, -1, Screen.hasShiftDown());
+                    } else {
+                        cycleSlot(i, 1, false);
+                    }
+                    return;
+                }
             }
             if (y >= INSPECT_Y && y < INSPECT_Y + INSPECT_H && x >= 7 && x < paperWidth - 7) {
-                keyFocusItem = 5;
+                keyFocusItem = 12;
                 int slot = inspectWeaponSlot();
                 if (slot >= 0) {
                     playClickSound();
@@ -234,16 +322,20 @@ public final class BinderInventory {
             boolean expanded = HudConfig.inventoryDrawerOpen && !tucked && shown > 0;
             if (expanded) {
                 if (keyCode == GLFW.GLFW_KEY_DOWN || keyCode == GLFW.GLFW_KEY_RIGHT) {
-                    keyFocusItem = compact()
-                            ? (keyFocusItem == 0 ? 5 : 0)
-                            : ((keyFocusItem + 1) % 6);
+                    keyFocusItem = (keyFocusItem + 1) % 13;
                     return true;
                 }
                 if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_LEFT) {
-                    keyFocusItem = compact()
-                            ? (keyFocusItem == 0 ? 5 : 0)
-                            : Math.floorMod(keyFocusItem - 1, 6);
+                    keyFocusItem = Math.floorMod(keyFocusItem - 1, 13);
                     return true;
+                }
+                if (keyCode == GLFW.GLFW_KEY_U && keyFocusItem >= 6 && keyFocusItem <= 11) {
+                    var ab = ability(keyFocusItem - 6);
+                    if (ab != null) {
+                        playClickSound();
+                        BinderClientState.upgrade(ab.id());
+                        return true;
+                    }
                 }
                 if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER || keyCode == GLFW.GLFW_KEY_SPACE) {
                     if (keyFocusItem >= 1 && keyFocusItem <= 4 && !compact()) {
@@ -251,7 +343,15 @@ public final class BinderInventory {
                         BinderClientState.loadPreset(keyFocusItem - 1);
                         return true;
                     }
-                    if (keyFocusItem == 5) {
+                    if (keyFocusItem == 5 && !compact()) {
+                        handleUnlockButton(Screen.hasShiftDown() ? 1 : 0);
+                        return true;
+                    }
+                    if (keyFocusItem >= 6 && keyFocusItem <= 11) {
+                        cycleSlot(keyFocusItem - 6, Screen.hasShiftDown() ? -1 : 1, false);
+                        return true;
+                    }
+                    if (keyFocusItem == 12) {
                         int slot = inspectWeaponSlot();
                         if (slot >= 0) {
                             playClickSound();
@@ -338,25 +438,29 @@ public final class BinderInventory {
                     g.blit(sheet, x, y, 96, 54, Math.min(72, w - 4 - x), Math.min(24, h - 4 - y));
                 }
             }
-            text(g, "Abilities", 7, 6, INK);
+            text(g, "Loadout", 7, 6, INK);
             var snapshot = BinderClientState.snapshot();
             if (!compact()) {
-                int startX = 52;
+                int startX = 46;
                 for (int p = 0; p < AbilityTierSystem.PRESET_COUNT; p++) {
-                    int px = startX + p * 14;
+                    int px = startX + p * 13;
                     boolean sel = snapshot.activePreset() == p;
-                    boolean overPreset = (localMx >= px && localMx < px + 12 && localMy >= 5 && localMy < 16)
+                    boolean overPreset = (localMx >= px && localMx < px + 11 && localMy >= 5 && localMy < 16)
                             || (kbFocus && keyFocusItem == p + 1);
-                    g.blitSprite(sel || overPreset ? BUTTON_HIGHLIGHTED : BUTTON, px, 5, 12, 11);
+                    g.blitSprite(sel || overPreset ? BUTTON_HIGHLIGHTED : BUTTON, px, 5, 11, 11);
                     String ch = Character.toString((char) ('A' + p));
-                    int pyText = (pressButton == 0 && overPreset) ? 8 : 7;
-                    g.drawString(font(), ch, px + 3, pyText, sel ? 0xFFFFFFA0 : 0xFFFFFFFF, true);
+                    g.drawString(font(), ch, px + 3, 7, sel ? 0xFFFFFFA0 : 0xFFFFFFFF, true);
                 }
+                boolean overUnlock = (localMx >= 100 && localMx < 114 && localMy >= 5 && localMy < 16)
+                        || (kbFocus && keyFocusItem == 5);
+                g.blitSprite(overUnlock ? BUTTON_HIGHLIGHTED : BUTTON, 100, 5, 14, 11);
+                g.drawString(font(), "+", 104, 7, overUnlock ? 0xFFFFFFA0 : 0xFF8CFFAA, true);
+
                 String balance = Integer.toString(snapshot.motes());
-                int x = w - 7 - font().width(balance);
+                int x = w - 6 - font().width(balance);
                 g.pose().pushPose();
-                g.pose().translate(x - 12, 4, 0);
-                g.pose().scale(.68f, .68f, 1);
+                g.pose().translate(x - 11, 4, 0);
+                g.pose().scale(.65f, .65f, 1);
                 g.renderItem(mote, 0, 0);
                 g.pose().popPose();
                 text(g, balance, x, 6, MUTED);
@@ -368,6 +472,13 @@ public final class BinderInventory {
             for (int i = 0; i < 6; i++) {
                 boolean small = compact();
                 int x = small ? compactX(i) : 7, y = small ? compactY(i) : rowY(i);
+                int rowW = small ? Math.max(17, (w - 13) / 2) : (w - 14);
+                boolean rowHover = (localMx >= x && localMx < x + rowW && localMy >= y && localMy < y + (small ? 23 : 16))
+                        || (kbFocus && keyFocusItem == 6 + i);
+                if (rowHover && !small) {
+                    g.fill(x, y, x + rowW, y + 16, 0x30ffffff);
+                    g.renderOutline(x, y, rowW, 16, 0xff6b562e);
+                }
                 var ability = ability(i);
                 int size = small ? 17 : 16;
                 g.blitSprite(SLOT, x, y, size, size);
@@ -380,9 +491,9 @@ public final class BinderInventory {
                     String k = key(i);
                     int keySpace = Math.min(24, font().width(k));
                     fit(g, k, w - 7 - keySpace, y + 4, keySpace, MUTED);
-                    String nm = ability == null ? "Empty"
+                    String nm = ability == null ? "Click to Equip"
                             : (ability.name() + " [" + AbilityTierSystem.rankRoman(snapshot.rankOf(ability.id())) + "]");
-                    fit(g, nm, 27, y + 4, w - 37 - keySpace, ability == null ? MUTED : INK);
+                    fit(g, nm, 26, y + 4, w - 36 - keySpace, ability == null ? MUTED : INK);
                 }
             }
             if (!compact()) {
@@ -394,10 +505,8 @@ public final class BinderInventory {
             g.fill(7, line + 1, w - 7, line + 2, 0xffeeeeee);
             var stats = BinderProgressView.read();
             if (stats != null) {
-                String level = "Paracausal Lvl " + stats.level();
-                text(g, level, 7, 120, INK);
-                String xp = stats.needed() == 0 ? "MAX" : stats.xp() + "/" + stats.needed();
-                if (!compact()) text(g, xp, w - 7 - font().width(xp), 120, MUTED);
+                String level = "Lvl " + stats.level() + "  •  " + AbilityTierSystem.presetName(snapshot.activePreset());
+                fit(g, level, 7, 120, w - 14, INK);
                 int bar = w - 14, fill = stats.needed() <= 0 ? bar : (int) Math.clamp((long) bar * stats.xp() / stats.needed(), 0, bar);
                 g.blitSprite(XP_BASE, 7, 129, bar, 5);
                 if (fill > 0) g.blitSprite(XP_FILL, bar, 5, 0, 0, 7, 129, fill, 5);
@@ -405,10 +514,10 @@ public final class BinderInventory {
                     fit(g, "+" + number(stats.healthBonus() / 2) + " hearts   +" + number(stats.armorBonus()) + " armor", 7, 135, w - 14, MUTED);
                 }
             } else {
-                fit(g, snapshot.motes() + " motes  •  " + snapshot.levels() + " XP lvls", 7, 125, w - 14, INK);
+                fit(g, snapshot.motes() + " motes  •  " + snapshot.unlocked().size() + " unlocked", 7, 125, w - 14, INK);
             }
 
-            drawWeaponInspectSection(g, w, localMx, localMy, kbFocus && keyFocusItem == 5);
+            drawWeaponInspectSection(g, w, localMx, localMy, kbFocus && keyFocusItem == 12);
         }
 
         private void drawWeaponInspectSection(GuiGraphics g, int w, int localMx, int localMy, boolean kbFocused) {
@@ -429,7 +538,6 @@ public final class BinderInventory {
                     int cx = 16, cy = INSPECT_Y + 9;
                     g.fill(cx - 3, cy, cx + 4, cy + 1, 0xff707070);
                     g.fill(cx, cy - 3, cx + 1, cy + 4, 0xff707070);
-                    g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xff8b8b8b);
                 }
 
                 int btnX = 27;
@@ -471,13 +579,40 @@ public final class BinderInventory {
             if (!onPaper(mx, my)) return;
             int x = mx - paperLeft, y = my - paperTop;
             List<Component> lines = new ArrayList<>();
-            if (!compact() && y >= 5 && y < 16 && x >= 52 && x < 108) {
-                int p = (x - 52) / 14;
-                lines.add(Component.literal("Swap to " + AbilityTierSystem.presetName(p)).withStyle(ChatFormatting.AQUA));
-                lines.add(Component.literal("Swaps 4 Active + 2 Passive abilities ([G] in combat).").withStyle(ChatFormatting.GRAY));
-                g.renderComponentTooltip(font(), lines, mx, my);
-                return;
+            var snap = BinderClientState.snapshot();
+
+            if (!compact() && y >= 5 && y < 16) {
+                if (x >= 46 && x < 98) {
+                    int p = (x - 46) / 13;
+                    lines.add(Component.literal(AbilityTierSystem.presetName(p)).withStyle(ChatFormatting.AQUA));
+                    lines.add(Component.literal("Left-Click: Load Set  |  Right-Click: Save Set").withStyle(ChatFormatting.GRAY));
+                    g.renderComponentTooltip(font(), lines, mx, my);
+                    return;
+                }
+                if (x >= 100 && x < 114) {
+                    List<BinderAbility> unowned = unlockablePool(snap);
+                    lines.add(Component.literal("Codex Ability Unlock").withStyle(ChatFormatting.GOLD));
+                    if (unowned.isEmpty()) {
+                        lines.add(Component.literal("All " + BinderCatalog.all().size() + " abilities unlocked!").withStyle(ChatFormatting.GREEN));
+                    } else {
+                        BinderAbility next = unowned.get(Math.floorMod(unlockPreviewCursor, unowned.size()));
+                        lines.add(Component.literal("Selected: " + next.name() + " (Tier " + AbilityTierSystem.tierRoman(AbilityTierSystem.tierOf(next)) + ")")
+                                .withStyle(ChatFormatting.AQUA));
+                        lines.add(Component.literal("Cost: " + next.motes() + " Motes & " + next.levels() + " XP Lvls (Req Lvl "
+                                + AbilityTierSystem.requiredCareerLevelForUnlock(next) + ")").withStyle(ChatFormatting.YELLOW));
+                        lines.add(Component.literal(next.description()).withStyle(ChatFormatting.GRAY));
+                        lines.add(Component.literal("Left-Click: Unlock (near Station/Creative)  |  Right-Click: Cycle ("
+                                + unowned.size() + " left)").withStyle(ChatFormatting.DARK_GRAY));
+                    }
+                    if (Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative()) {
+                        lines.add(Component.literal("Shift+Left-Click: Toggle Creative Free Costs ("
+                                + (snap.creativeNoCost() ? "ON" : "OFF") + ")").withStyle(ChatFormatting.LIGHT_PURPLE));
+                    }
+                    g.renderComponentTooltip(font(), lines, mx, my);
+                    return;
+                }
             }
+
             if (y >= INSPECT_Y && y < INSPECT_Y + INSPECT_H && x >= 7 && x < paperWidth - 7) {
                 int slot = inspectWeaponSlot();
                 ItemStack weapon = inspectWeaponStack(slot);
@@ -501,31 +636,39 @@ public final class BinderInventory {
                 g.renderComponentTooltip(font(), lines, mx, my);
                 return;
             }
+
             for (int i = 0; i < 6; i++) {
                 int lx = compact() ? compactX(i) : 7, ly = compact() ? compactY(i) : rowY(i);
                 int width = compact() ? Math.max(17, (paperWidth - 13) / 2) : paperWidth - 14;
                 if (x < lx || x >= lx + width || y < ly || y >= ly + (compact() ? 23 : 16)) continue;
                 var a = ability(i);
                 if (a != null) {
-                    GearHoverCard.drawAbility(g, a, mx, my);
+                    lines.add(Component.literal(a.name() + " [Rank " + AbilityTierSystem.rankRoman(snap.rankOf(a.id())) + "]")
+                            .withStyle(ChatFormatting.GOLD));
+                    lines.add(Component.literal(a.description()).withStyle(ChatFormatting.GRAY));
+                    lines.add(Component.literal("Left/Right-Click: Cycle Owned  |  Shift+Right-Click: Clear  |  Middle-Click / [U]: Upgrade")
+                            .withStyle(ChatFormatting.DARK_AQUA));
+                    g.renderComponentTooltip(font(), lines, mx, my);
                     return;
                 }
-                lines.add(Component.literal("Empty slot"));
-                lines.add(Component.literal(i < 4 ? "Active " + (i + 1) + "  ·  " + key(i) : "Passive " + (i - 3)).withStyle(ChatFormatting.GRAY));
-                break;
+                lines.add(Component.literal(i < 4 ? "Active Slot " + (i + 1) + " (" + key(i) + ")" : "Passive Slot " + (i - 3))
+                        .withStyle(ChatFormatting.WHITE));
+                lines.add(Component.literal("Left-Click to equip any unlocked ability (or use the Energy Binder block).")
+                        .withStyle(ChatFormatting.GRAY));
+                g.renderComponentTooltip(font(), lines, mx, my);
+                return;
             }
-            var s = BinderClientState.snapshot();
+
             if (lines.isEmpty() && y >= 119 && y < INSPECT_Y) {
                 var stats = BinderProgressView.read();
                 if (stats != null) {
                     lines.add(Component.literal("Paracausal Level " + stats.level() + " (Unlocks Ability Tiers I-V)"));
                     lines.add(Component.literal(stats.xp() + " / " + stats.needed() + " Paracausal XP").withStyle(ChatFormatting.GRAY));
-                    lines.add(Component.literal("Tiers: T1=Lvl 1, T2=Lvl 8, T3=Lvl 16, T4=Lvl 26, T5=Lvl 36").withStyle(ChatFormatting.AQUA));
                 }
-            }
-            if ((lines.isEmpty() && y < 16) || (y >= 119 && y < INSPECT_Y)) {
-                lines.add(Component.literal(s.motes() + " Motes of Light").withStyle(ChatFormatting.YELLOW));
-                lines.add(Component.literal(s.levels() + " Minecraft XP levels").withStyle(ChatFormatting.GREEN));
+                lines.add(Component.literal(snap.unlocked().size() + " / " + BinderCatalog.all().size() + " Codex Abilities Unlocked")
+                        .withStyle(ChatFormatting.GOLD));
+                lines.add(Component.literal(snap.motes() + " Motes of Light  •  " + snap.levels() + " XP levels")
+                        .withStyle(ChatFormatting.YELLOW));
             }
             if (!lines.isEmpty()) g.renderComponentTooltip(font(), lines, mx, my);
         }
@@ -534,13 +677,8 @@ public final class BinderInventory {
         public void updateWidgetNarration(NarrationElementOutput out) {
             super.updateWidgetNarration(out);
             if (HudConfig.inventoryDrawerOpen && !tucked) {
-                List<String> slots = new ArrayList<>();
-                for (int i = 0; i < 6; i++) {
-                    var a = ability(i);
-                    slots.add((i < 4 ? "Active " + (i + 1) + ", " + key(i) : "Passive " + (i - 3)) + ", " + (a == null ? "Empty" : a.name()));
-                }
-                slots.add("Arrow keys focus Set A through D or Inspect Weapon, Enter activates");
-                out.add(NarratedElementType.HINT, Component.literal(String.join(". ", slots)));
+                out.add(NarratedElementType.HINT, Component.literal(
+                        "Arrow keys navigate Presets A to D, Codex Unlock, 6 Ability Slots, and Weapon Inspect. Enter cycles or activates; U upgrades rank."));
             }
         }
     }

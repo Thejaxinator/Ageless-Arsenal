@@ -33,6 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Server-authoritative Vanguard Bounty & Quartermaster ledger with pure-Java client sync mirror.
+ * Strictly requires proximity to a Vanguard Bounty Board block (or Creative Mode) for terminal actions.
  */
 @EventBusSubscriber(modid = "destiny2mc")
 public final class VendorBountyState {
@@ -45,7 +46,6 @@ public final class VendorBountyState {
     private static final String KEY_PROGRESS = "Progress";
     private static final String KEY_CLAIMED = "ClaimedIds";
 
-    // Pure-Java client mirror (zero client class references)
     private static volatile int clientRep = 0;
     private static volatile long clientDay = 0L;
     private static volatile int clientSalt = 0;
@@ -74,7 +74,6 @@ public final class VendorBountyState {
         if (prev != day) {
             r.putLong(KEY_DAY, day);
             r.putInt(KEY_SALT, 0);
-            // Clear daily claimed flags on new Minecraft day (keep active in-progress bounties!)
             ListTag claimed = r.getList(KEY_CLAIMED, Tag.TAG_STRING);
             ListTag keptWeekly = new ListTag();
             if (prev / 7L == day / 7L) {
@@ -140,6 +139,11 @@ public final class VendorBountyState {
 
     public static void handleAction(ServerPlayer sp, VendorBountyPayloads.VendorActionPayload payload) {
         if (sp == null || sp.isSpectator()) return;
+        if (!BenchAccess.permitsBountyBoard(sp) && !sp.isCreative()) {
+            sp.displayClientMessage(Component.literal("Visit a Vanguard Bounty Board to access Bounties and Quartermaster Requisitions.")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
         ensureDayCurrent(sp);
         switch (payload.action()) {
             case VendorBountyPayloads.ACT_ACCEPT_BOUNTY -> acceptBounty(sp, payload.bountyId());
@@ -238,8 +242,8 @@ public final class VendorBountyState {
     }
 
     private static void buyOffer(ServerPlayer sp, int offerId) {
-        if (!BenchAccess.permits(sp) && !sp.isCreative()) {
-            sp.displayClientMessage(Component.literal("Visit a Vanguard Bounty Board or Armory Foundry to purchase supplies.")
+        if (!BenchAccess.permitsBountyBoard(sp) && !sp.isCreative()) {
+            sp.displayClientMessage(Component.literal("Visit a Vanguard Bounty Board to purchase Quartermaster supplies.")
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
@@ -256,7 +260,6 @@ public final class VendorBountyState {
         }
 
         if (offer.id() == 5) {
-            // Enhancement Core goes directly to Unified Wallet!
             PlayerWallet.addEnhancementCores(sp, 1);
         } else {
             Item item = BuiltInRegistries.ITEM.get(offer.resultItem());

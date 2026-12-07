@@ -24,13 +24,9 @@ import static com.jax.destiny2mc.client.ui.DestinyUiTextures.*;
 
 /**
  * Destiny 1-Styled Vanguard Quartermaster & Bounty Tracker Page (800x450 virtual canvas):
- * - Matches WeaponExamineScreen's slate-teal atmospheric studio backdrop, concentric SPECTRAL DUST
- *   technical HUD rings, Banshee-44 / Vanguard watermarks, #58FFFFFF horizontal dividers,
- *   sharp 0px #0D1013/#16191D hover tooltip cards, and #000000 solid black control footer.
- * - Left stage: 3x2 D1 Square Bounty Tile Grid (4 Daily Tactical + 2 Weekly Pinnacle) with live
- *   progress bars + full D1 briefing & Accept/Claim button.
- * - Right stage: 5x2 D1 Square Material & Engram Requisition Grid (all 10 Quartermaster offers
- *   visible at once) + inspection readout & Requisition button.
+ * - Strictly standalone to the Vanguard Bounty Board block (zero Foundry cross-access).
+ * - Full keyboard accessibility: [Tab] toggles between Bounties (left) and Quartermaster Requisitions (right),
+ *   Arrow keys navigate tiles, [Enter]/[Space] accepts/claims/purchases, [R] rotates daily bounties.
  */
 @OnlyIn(Dist.CLIENT)
 public final class VanguardVendorPage {
@@ -38,9 +34,7 @@ public final class VanguardVendorPage {
     private int selectedOffer = 0;
     private boolean focusStore = false;
 
-    // Bounty 3x2 tile geometry (x=42, y=148)
     private static final int B_START_X = 42, B_START_Y = 148, B_SIZE = 56, B_STEP_X = 68, B_STEP_Y = 68;
-    // Quartermaster 5x2 tile geometry (x=422, y=148)
     private static final int Q_START_X = 422, Q_START_Y = 148, Q_SIZE = 54, Q_STEP_X = 68, Q_STEP_Y = 68;
 
     public void draw(GuiGraphics g, Font font, Player player, double vx, double vy) {
@@ -52,12 +46,10 @@ public final class VanguardVendorPage {
         int vRep = VendorBountyState.vanguardRep(player);
         int careerLvl = BinderClientState.snapshot().careerLevel();
 
-        // 1. D1 Studio Backdrop + Concentric Technical Rings + Vanguard/Gunsmith Watermarks
         drawStudioCanvas800x450(g, 560, 226, 0x2C4659);
         drawTinted(g, tex("destiny/crest_vanguard.png"), 640, 286, 120, 120, 0x16DCE8F2);
         drawTinted(g, tex("destiny/crest_gunsmith.png"), 276, 152, 92, 92, 0x12DCE8F2);
 
-        // 2. D1 Vendor Identity Header (x=42, y=50..118), mirroring WeaponExamineScreen
         g.fill(42, 50, 82, 90, D1_EXOTIC_GOLD);
         g.fill(44, 52, 80, 88, 0xDD121820);
         drawSharpOutline(g, 42, 50, 40, 40, 0xFFEAEAEA);
@@ -68,10 +60,9 @@ public final class VanguardVendorPage {
         g.pose().scale(1.65f, 1.65f, 1.0f);
         g.drawString(font, "VANGUARD QUARTERMASTER", 0, 0, TEXT_BRIGHT, false);
         g.pose().popPose();
-        g.drawString(font, "TOWER BOUNTY TRACKER & FOUNDRY REQUISITIONS  •  PARACAUSAL LEVEL " + careerLvl,
+        g.drawString(font, "TOWER BOUNTY TRACKER & QUARTERMASTER REQUISITIONS  •  PARACAUSAL LEVEL " + careerLvl,
                 92, 72, TEXT_SUB, false);
 
-        // Iconic D1 Rotated 45° Vanguard Reputation Diamond + Circular Progress Ring (x=540, y=70)
         int repCx = 532, repCy = 70;
         drawCircleRing(g, repCx, repCy, 20, 0x38FFFFFF, 40);
         drawProgressArc(g, repCx, repCy, 20, (vRep % 500) / 500.0f, D1_PERK_BLUE);
@@ -80,7 +71,6 @@ public final class VanguardVendorPage {
         g.drawString(font, "VANGUARD RANK " + vRank, 560, 58, TEXT_BRIGHT, false);
         g.drawString(font, (vRep % 500) + " / 500 REP", 560, 71, D1_PERK_BLUE, false);
 
-        // Sharp 0px D1 Rotate Bounties Button (x=654..768, y=56..84)
         boolean overRefresh = vx >= 654 && vx < 768 && vy >= 56 && vy < 84;
         g.fill(654, 56, 768, 84, overRefresh ? 0x664684B8 : 0x3016222C);
         g.fill(654, 56, 657, 84, D1_PERK_BLUE);
@@ -88,17 +78,13 @@ public final class VanguardVendorPage {
         String rotLbl = "ROTATE [250G]";
         g.drawString(font, rotLbl, 654 + (114 - font.width(rotLbl)) / 2, 66, TEXT_BRIGHT, false);
 
-        // Full-width D1 Top Divider (OMOLON TEST FR1 rule)
         g.fill(42, 102, 768, 103, DIVIDER);
 
-        // =========================================================================
-        // 3. LEFT STAGE: D1 SQUARE BOUNTY TILE GRID (x=42..386)
-        // =========================================================================
         drawTinted(g, tex("destiny/emblem_pursuits.png"), 42, 114, 16, 16, D1_EXOTIC_GOLD);
-        g.drawString(font, "TACTICAL & PINNACLE BOUNTIES", 62, 118, TEXT_BRIGHT, false);
+        g.drawString(font, "TACTICAL & PINNACLE BOUNTIES", 62, 118, !focusStore ? TEXT_BRIGHT : TEXT_SUB, false);
         String actTag = active.size() + " / 6 ACTIVE";
         g.drawString(font, actTag, 382 - font.width(actTag), 118, active.size() >= 6 ? D1_EXOTIC_GOLD : TEXT_SUB, false);
-        g.drawString(font, "Dailies reset every MC Day (20m)  •  Weeklies every 7 Days", 42, 132, TEXT_MUTED, false);
+        g.drawString(font, "Dailies reset every MC Day (20m)  •  Weeklies every 7 Days", 42, 132, TEXT_SUB, false);
 
         selectedBounty = Mth.clamp(selectedBounty, 0, Math.max(0, board.size() - 1));
         for (int i = 0; i < board.size(); i++) {
@@ -117,11 +103,9 @@ public final class VanguardVendorPage {
             g.fill(tx, ty, tx + B_SIZE, ty + B_SIZE, bg);
             g.fill(tx, ty, tx + B_SIZE, ty + 3, accent);
 
-            // Official Bungie Daily/Weekly Bounty Crest inside tile
             drawTinted(g, tex(b.weekly() ? "destiny/bounty_weekly.png" : "destiny/bounty_daily.png"),
                     tx + 6, ty + 6, 44, 44, isClm ? 0x66B8C4CE : 0xEEFFFFFF);
 
-            // Bonus part mini-icon in bottom-right corner of tile
             ItemStack bonus = VendorCatalog.bonusStack(b);
             if (!bonus.isEmpty()) {
                 g.pose().pushPose();
@@ -131,13 +115,11 @@ public final class VanguardVendorPage {
                 g.pose().popPose();
             }
 
-            // Sharp D1 tile border + active outer selection reticle
             drawSharpOutline(g, tx, ty, B_SIZE, B_SIZE, (sel || over) ? TEXT_BRIGHT : accent);
             if (sel) {
-                drawSharpOutline(g, tx - 2, ty - 2, B_SIZE + 4, B_SIZE + 4, TEXT_BRIGHT);
+                drawSharpOutline(g, tx - 2, ty - 2, B_SIZE + 4, B_SIZE + 4, D1_EXOTIC_GOLD);
             }
 
-            // Status pill top-left ("W" or "✓" or "!")
             String corner = isClm ? "✓" : (ready ? "!" : (isAct ? (prog + "/" + b.goal()) : (b.weekly() ? "WK" : "DL")));
             g.pose().pushPose();
             g.pose().translate(tx + 4, ty + 6, 20);
@@ -145,7 +127,6 @@ public final class VanguardVendorPage {
             g.drawString(font, corner, 0, 0, ready ? D1_EXOTIC_GOLD : (isAct ? D1_UPGRADE_GREEN : TEXT_BRIGHT), true);
             g.pose().popPose();
 
-            // Thin D1 progress bar right under each square tile
             g.fill(tx, ty + B_SIZE + 3, tx + B_SIZE, ty + B_SIZE + 7, RULE_SOFT);
             float frac = isClm ? 1f : (isAct ? Mth.clamp(prog / (float) b.goal(), 0f, 1f) : 0f);
             if (frac > 0f) {
@@ -154,7 +135,6 @@ public final class VanguardVendorPage {
             }
         }
 
-        // Left Stage Divider + Selected Bounty Inspection Block (y=288..410)
         g.fill(42, 288, 386, 289, DIVIDER);
         if (!board.isEmpty()) {
             VendorCatalog.BountySpec b = board.get(selectedBounty);
@@ -191,18 +171,14 @@ public final class VanguardVendorPage {
             g.fill(42, 380, 248, 408, btnFill);
             g.fill(42, 380, 45, 408, ready ? D1_EXOTIC_GOLD : (btnEnabled ? D1_PERK_BLUE : RULE_SOFT));
             drawSharpOutline(g, 42, 380, 206, 28, btnEnabled ? TEXT_BRIGHT : RULE_SOFT);
-            g.drawString(font, btnLbl, 42 + (206 - font.width(btnLbl)) / 2, 390, btnEnabled ? TEXT_BRIGHT : TEXT_MUTED, false);
+            g.drawString(font, btnLbl, 42 + (206 - font.width(btnLbl)) / 2, 390, btnEnabled ? TEXT_BRIGHT : TEXT_SUB, false);
         }
 
-        // Vertical Center Hairline
         g.fill(402, 114, 403, 408, RULE_SOFT);
 
-        // =========================================================================
-        // 4. RIGHT STAGE: 5x2 D1 SQUARE QUARTERMASTER REQUISITION GRID (x=422..768)
-        // =========================================================================
         drawTinted(g, tex("destiny/emblem_strike.png"), 422, 114, 16, 16, D1_PERK_BLUE);
-        g.drawString(font, "QUARTERMASTER REQUISITIONS", 442, 118, TEXT_BRIGHT, false);
-        g.drawString(font, "Foundry Calibration, Engrams, Cores & Field Munitions", 422, 132, TEXT_MUTED, false);
+        g.drawString(font, "QUARTERMASTER REQUISITIONS", 442, 118, focusStore ? TEXT_BRIGHT : TEXT_SUB, false);
+        g.drawString(font, "Calibration Data, Engrams, Cores & Field Munitions", 422, 132, TEXT_SUB, false);
 
         List<VendorCatalog.ShopOffer> offers = VendorCatalog.SHOP_OFFERS;
         selectedOffer = Mth.clamp(selectedOffer, 0, offers.size() - 1);
@@ -243,7 +219,6 @@ public final class VanguardVendorPage {
             }
         }
 
-        // Right Stage Divider + Selected Requisition Inspection Block (y=288..410)
         g.fill(422, 288, 768, 289, DIVIDER);
         VendorCatalog.ShopOffer selOff = offers.get(selectedOffer);
         boolean rankOk = player.isCreative() || vRank >= selOff.requiredVanguardRank();
@@ -271,9 +246,8 @@ public final class VanguardVendorPage {
         g.fill(422, 380, 425, 408, canBuy ? D1_UPGRADE_GREEN : RULE_SOFT);
         drawSharpOutline(g, 422, 380, 206, 28, canBuy ? TEXT_BRIGHT : RULE_SOFT);
         String buyLbl = !rankOk ? ("REQUIRES RANK " + selOff.requiredVanguardRank()) : (canBuy ? "REQUISITION SUPPLY" : "INSUFFICIENT WALLET");
-        g.drawString(font, buyLbl, 422 + (206 - font.width(buyLbl)) / 2, 390, canBuy ? TEXT_BRIGHT : TEXT_MUTED, false);
+        g.drawString(font, buyLbl, 422 + (206 - font.width(buyLbl)) / 2, 390, canBuy ? TEXT_BRIGHT : TEXT_SUB, false);
 
-        // Watermark bottom-right above black footer (matches OMOLON watermark in WeaponExamineScreen)
         g.pose().pushPose();
         String wm = "VANGUARD";
         g.pose().translate(768 - font.width(wm) * 1.35f, 392, 0);
@@ -281,17 +255,15 @@ public final class VanguardVendorPage {
         g.drawString(font, wm, 0, 0, 0x30DCE8F2, false);
         g.pose().popPose();
 
-        // 5. Solid #000000 D1 Bottom Control Bar (y=424..450)
         g.fill(0, 424, 800, 450, FOOTER_BLACK);
         String wallet = String.format("GLIMMER %d   •   MOD COMP %d   •   SHARDS %d   •   CORES %d",
                 PlayerWallet.glimmer(player), PlayerWallet.modComponents(player),
                 PlayerWallet.legendaryShards(player), PlayerWallet.enhancementCores(player));
         g.drawString(font, wallet, 20, 433, D1_EXOTIC_GOLD, false);
-        String prompts = "[Click] Inspect   [Enter] Accept/Claim/Buy   [R] Rotate   [Tab] Foundry   [Esc] Dismiss";
+        String prompts = "[Arrows/Tab] Navigate   [Enter] Accept/Claim/Buy   [R] Rotate   [Esc] Dismiss";
         g.drawString(font, prompts, 784 - font.width(prompts), 433, TEXT_BRIGHT, false);
     }
 
-    /** Renders sharp 0px D1 hover tooltip card when hovering any Bounty or Quartermaster tile! */
     public void drawTooltips(GuiGraphics g, Font font, Player player, double vx, double vy) {
         if (player == null) return;
         List<VendorCatalog.BountySpec> board = VendorBountyState.currentBoard(player);
@@ -388,12 +360,30 @@ public final class VanguardVendorPage {
     }
 
     public boolean key(int key, Player player) {
+        if (key == GLFW.GLFW_KEY_TAB) {
+            focusStore = !focusStore;
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_R) {
             PacketDistributor.sendToServer(new VendorBountyPayloads.VendorActionPayload(
                     VendorBountyPayloads.ACT_REFRESH_DAILY, 0, ""));
             return true;
         }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+            if (!focusStore) {
+                int cols = 3;
+                int count = Math.max(1, VendorBountyState.currentBoard(player).size());
+                int delta = key == GLFW.GLFW_KEY_LEFT ? -1 : (key == GLFW.GLFW_KEY_RIGHT ? 1 : (key == GLFW.GLFW_KEY_UP ? -cols : cols));
+                selectedBounty = Math.floorMod(selectedBounty + delta, count);
+            } else {
+                int cols = 5;
+                int count = Math.min(10, VendorCatalog.SHOP_OFFERS.size());
+                int delta = key == GLFW.GLFW_KEY_LEFT ? -1 : (key == GLFW.GLFW_KEY_RIGHT ? 1 : (key == GLFW.GLFW_KEY_UP ? -cols : cols));
+                selectedOffer = Math.floorMod(selectedOffer + delta, count);
+            }
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE) {
             if (focusStore) {
                 PacketDistributor.sendToServer(new VendorBountyPayloads.VendorActionPayload(
                         VendorBountyPayloads.ACT_BUY_OFFER, VendorCatalog.SHOP_OFFERS.get(selectedOffer).id(), ""));

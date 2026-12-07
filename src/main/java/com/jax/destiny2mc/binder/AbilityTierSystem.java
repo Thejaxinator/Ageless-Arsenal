@@ -3,8 +3,9 @@ package com.jax.destiny2mc.binder;
 import java.util.Locale;
 
 /**
- * Authoritative Tiered Ability Leveling & Rank I-III Upgrade curves across all 98 Destiny & Warframe abilities.
+ * Authoritative Tiered Ability Leveling & Rank I-III Upgrade curves across Destiny & Warframe abilities.
  * - Tiers 1..5 unlock at Paracausal Career Levels 1, 8, 16, 26, and 36.
+ * - Supers (Tier V, 72s-80s base cooldown) require substantially higher Mote, Glimmer, Mod Component, and Level investment.
  * - Upgrades (Rank I -> II -> III) grant -12% / -24% cooldown reduction and +18% / +35% potency.
  */
 public final class AbilityTierSystem {
@@ -15,26 +16,25 @@ public final class AbilityTierSystem {
 
     private AbilityTierSystem() {}
 
+    public static boolean isSuper(BinderAbility a) {
+        return a != null && "super".equalsIgnoreCase(a.category());
+    }
+
     public static int tierOf(BinderAbility a) {
         if (a == null) return 1;
         String cat = a.category().toLowerCase(Locale.ROOT);
-        // Tier V (Paracausal Level 36): Pinnacle Supers & 17+ Mote Ultimate Capabilities
-        if ("super".equals(cat) || a.cooldownTicks() >= 3000 || a.motes() >= 17) {
+        if ("super".equals(cat) || a.cooldownTicks() >= 1400 || a.motes() >= 17) {
             return 5;
         }
-        // Tier I (Paracausal Level 1): Starter Grenades, Melees, Dodges, & Core Guardian/Tenno Jumps
         if ("movement".equals(cat) || "warframe_movement".equals(cat) || a.levels() <= 2 || a.motes() <= 9) {
             return 1;
         }
-        // Tier II (Paracausal Level 8): Core Elemental Grenades, Charged Melees & Class Abilities (10-11 Motes)
         if (a.motes() <= 11) {
             return 2;
         }
-        // Tier III (Paracausal Level 16): Rifts, Barricades, Strand Grapple, Helminth & Tenno Signatures (12-13 Motes)
         if (a.motes() <= 13) {
             return 3;
         }
-        // Tier IV (Paracausal Level 26): High-Impact Aspects, Subsumed Powers & Heavy Void-Bound Casts (14-16 Motes)
         return 4;
     }
 
@@ -53,30 +53,44 @@ public final class AbilityTierSystem {
 
     public static int requiredCareerLevelForUpgrade(BinderAbility a, int nextRank) {
         int base = requiredCareerLevelForUnlock(a);
+        if (isSuper(a)) {
+            if (nextRank == 2) return 42;
+            if (nextRank >= 3) return 48;
+            return base;
+        }
         if (nextRank == 2) return Math.min(50, Math.max(4, base + 4));
         if (nextRank >= 3) return Math.min(50, Math.max(10, base + 10));
         return base;
     }
 
     public static int upgradeMoteCost(BinderAbility a, int nextRank) {
+        if (isSuper(a)) {
+            return nextRank == 2 ? 18 : 30;
+        }
         int tier = tierOf(a);
         return nextRank == 2 ? (2 + tier * 2) : (4 + tier * 3);
     }
 
     public static int upgradeGlimmerCost(BinderAbility a, int nextRank) {
+        if (isSuper(a)) {
+            return nextRank == 2 ? 3600 : 7800;
+        }
         int tier = tierOf(a);
         return nextRank == 2 ? (400 * tier) : (900 * tier);
     }
 
     public static int upgradeModCompCost(BinderAbility a, int nextRank) {
+        if (isSuper(a)) {
+            return nextRank == 2 ? 2 : 5;
+        }
         return nextRank >= 3 ? 2 : 0;
     }
 
     public static float cooldownMultiplier(int rank) {
         int r = Math.clamp(rank, 1, MAX_RANK);
         return switch (r) {
-            case 2 -> 0.88f; // -12% cooldown
-            case 3 -> 0.76f; // -24% cooldown
+            case 2 -> 0.88f;
+            case 3 -> 0.76f;
             default -> 1.0f;
         };
     }
@@ -84,8 +98,8 @@ public final class AbilityTierSystem {
     public static float potencyMultiplier(int rank) {
         int r = Math.clamp(rank, 1, MAX_RANK);
         return switch (r) {
-            case 2 -> 1.18f; // +18% potency
-            case 3 -> 1.35f; // +35% potency
+            case 2 -> 1.18f;
+            case 3 -> 1.35f;
             default -> 1.0f;
         };
     }
@@ -95,12 +109,8 @@ public final class AbilityTierSystem {
         return Math.max(20, Math.round(a.cooldownTicks() * cooldownMultiplier(rank)));
     }
 
-    public static String presetName(int index) {
-        return switch (Math.clamp(index, 0, PRESET_COUNT - 1)) {
-            case 1 -> "SET B";
-            case 2 -> "SET C";
-            case 3 -> "SET D";
-            default -> "SET A";
-        };
+    public static String presetName(int idx) {
+        int clamped = Math.clamp(idx, 0, PRESET_COUNT - 1);
+        return "Set " + (char) ('A' + clamped);
     }
 }

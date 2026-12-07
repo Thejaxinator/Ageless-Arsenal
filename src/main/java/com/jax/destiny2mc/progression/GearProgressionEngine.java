@@ -193,7 +193,10 @@ public final class GearProgressionEngine {
     public static ProgressionComponents.SlotPolarity preferredPolarityForMod(WeaponMod mod) {
         return switch (mod) {
             case SERRATION, POINT_BLANK, HORNET_STRIKE, PRESSURE_POINT, LETHAL_TORRENT,
-                 SPEED_TRIGGER, SHOTGUN_BARRAGE, FURY, KILLING_BLOW, VIGILANTE_ARMAMENTS ->
+                 SPEED_TRIGGER, SHOTGUN_BARRAGE, FURY, KILLING_BLOW, VIGILANTE_ARMAMENTS,
+                 NANITE_SWARM, SUN_BLAST, GRAVITON_COSMOLOGY, PARACAUSAL_HONED_EDGE,
+                 REPULSOR_FORCE, RELEASE_THE_WOLVES, MEMENTO_CHAMBER, FAN_FIRE_GOVERNOR,
+                 BANSHEES_WAIL_CORE, HOWLING_FLAMES_CORE ->
                     ProgressionComponents.SlotPolarity.MADURAI;
             case CRYO_ROUNDS, CHILLING_GRASP, DEEP_FREEZE, NORTH_WIND, PARRY,
                  MAGAZINE_WARP, AMMO_STOCK, SLIP_MAGAZINE ->

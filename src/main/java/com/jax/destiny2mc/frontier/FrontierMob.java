@@ -62,6 +62,15 @@ public class FrontierMob extends Monster {
   super.aiStep();if(!(level() instanceof ServerLevel l)||!isAlive())return;
   if(home==null)home=position();if(cooldown>0)cooldown--;if(special>0)special--;if(shieldTicks>0)shieldTicks--;CorpusCombat.tick(this,l);
   bar.setProgress(Mth.clamp(getHealth()/getMaxHealth(),0,1));
+  boolean templarImmune = unit.move().equals("templar") && shieldTicks > 0 && orbsAlive();
+  getPersistentData().putBoolean("VanguardImmune", templarImmune);
+  if (shieldTicks > 0 && !unit.faction().equals("corpus")) {
+   getPersistentData().putFloat("VanguardShieldCurrent", shieldTicks);
+   getPersistentData().putFloat("VanguardShieldMax", 85.0f);
+   getPersistentData().putString("VanguardShieldElement", switch (unit.element()) { case 1 -> "solar"; case 2 -> "arc"; case 3 -> "void"; case 4 -> "stasis"; case 5 -> "strand"; default -> "kinetic"; });
+  } else if (getPersistentData().contains("VanguardShieldMax") && !unit.faction().equals("corpus")) {
+   getPersistentData().putFloat("VanguardShieldCurrent", 0.0f);
+  }
   if(com.jax.destiny2mc.atlas.DungeonEncounters.isDungeon(this)){com.jax.destiny2mc.atlas.DungeonEncounters.tick(this,l);return;}
   LivingEntity target=getTarget();
   setAggressive(target!=null);

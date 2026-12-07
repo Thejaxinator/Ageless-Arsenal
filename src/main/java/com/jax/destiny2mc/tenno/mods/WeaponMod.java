@@ -50,7 +50,24 @@ public enum WeaponMod {
     NORTH_WIND("North Wind", Equipment.MELEE, 5, "Adds Cold damage, chilling foes on strike and combining into Magnetic or Viral.", COLD, .08),
     SHOCKING_TOUCH("Shocking Touch", Equipment.MELEE, 5, "Adds Electricity damage that arcs to nearby foes and disrupts Corpus robotics.", ELECTRICITY, .08),
     FEVER_STRIKE("Fever Strike", Equipment.MELEE, 5, "Adds Toxin damage that poisons foes and bypasses Corpus Proto-Shields.", TOXIN, .08),
-    PARRY("Parry", Equipment.MELEE, 5, "A successful frontal melee guard can slow the attacker for two seconds.", ModStat.PARRY, .10);
+    PARRY("Parry", Equipment.MELEE, 5, "A successful frontal melee guard can slow the attacker for two seconds.", ModStat.PARRY, .10),
+    // --- 16 Destiny Exotic Perk Crossover Mods ---
+    NANITE_SWARM("Nanite Swarm", Equipment.RIFLE, 5, "Precision kills and sustained crits unleash seeking SIVA nanites that swarm targets.", new Step(DAMAGE, .06), new Step(FIRE_RATE, .04)),
+    SUN_BLAST("Sun Blast", Equipment.RIFLE, 5, "Rounds scorch targets on impact and detonate defeated foes in chaining Solar blasts.", new Step(HEAT, .08), new Step(DAMAGE, .05)),
+    GRAVITON_COSMOLOGY("Cosmology", Equipment.RIFLE, 5, "Final blows detonate a Void implosion that spawns Volatile axion seekers.", new Step(DAMAGE, .07), new Step(MAGAZINE, .05)),
+    CURSED_THRALL_CORE("Cursebringer", Equipment.RIFLE, 5, "Precision kills trigger a Cursed Thrall Soulfire explosion that spreads Toxin.", new Step(TOXIN, .08), new Step(FIRE_RATE, .05)),
+    PARACAUSAL_HONED_EDGE("Honed Edge", Equipment.RIFLE, 5, "Aimed precision shots condense hyper-velocity energy for heavy weakspot damage.", new Step(DAMAGE, .09), new Step(RELOAD_SPEED, .05)),
+    STORMBRINGER_CLOUD("Mortal Polarity", Equipment.RIFLE, 5, "Precision kills and 3 rapid crits call down Arc lightning storms that Jolt foes.", new Step(ELECTRICITY, .08), new Step(FIRE_RATE, .04)),
+    SPLIT_DECISION("Split Decision", Equipment.SHOTGUN, 5, "Alternating blasts flash-freeze targets in Stasis or trigger a Solar Ignition.", new Step(COLD, .07), new Step(HEAT, .07)),
+    REPULSOR_FORCE("Repulsor Force", Equipment.SHOTGUN, 5, "Blasts hurl foes backward and apply Void Suppress and Weaken (+30% damage taken).", new Step(DAMAGE, .06), new Step(MULTISHOT, .06)),
+    RELEASE_THE_WOLVES("Release the Wolves", Equipment.SHOTGUN, 5, "Unleashes scorching Eliksni shrapnel volleys that surge in lethality after kills.", new Step(MULTISHOT, .08), new Step(HEAT, .06)),
+    PRIMEVALS_TORMENT("Primeval's Torment", Equipment.PRIMARY, 5, "Impacts taint targets with Taken Blight pools that wither and Weaken nearby foes.", new Step(DAMAGE, .06), new Step(TOXIN, .06)),
+    MEMENTO_CHAMBER("Memento Mori", Equipment.PISTOL, 5, "Kills load 6 high-caliber Memento Mori rounds (+30% dmg) and trigger Solar Firefly.", new Step(DAMAGE, .08), new Step(RELOAD_SPEED, .06)),
+    SOUL_DEVOURER("Mark of the Devourer", Equipment.PISTOL, 5, "Rounds inflict Necrotic Soulfire; kills empower poison and return 3 rounds.", new Step(TOXIN, .08), new Step(MAGAZINE, .06)),
+    FAN_FIRE_GOVERNOR("Fan Fire", Equipment.PISTOL, 5, "Hip-fire attacks stack escalating precision lethality, fire rate, and reload speed.", new Step(FIRE_RATE, .09), new Step(RELOAD_SPEED, .06)),
+    BANSHEES_WAIL_CORE("Banshee's Wail", Equipment.MELEE, 5, "Strikes rev Banshee's Wail up to x9, cleaving defenses and healing on hit.", new Step(DAMAGE, .08), new Step(HEAVY_DAMAGE, .08)),
+    HOWLING_FLAMES_CORE("Howling Flames", Equipment.MELEE, 5, "Heavy strikes and combo finishers erupt in a Solar Iron Lord Scorch wave.", new Step(HEAT, .08), new Step(HEAVY_DAMAGE, .08)),
+    NECROTIC_GRASP_CORE("Grasp of the Devourer", Equipment.MELEE, 5, "Melee hits corrupt foes with escalating Necrotic toxin that spreads on death.", new Step(TOXIN, .08), new Step(MELEE_SPEED, .05));
 
     public record Step(ModStat stat, double increment) {}
     private enum Equipment {
@@ -90,7 +107,18 @@ public enum WeaponMod {
     public String category() { return equipment.title; }
     public String pack() { return equipment.pack; }
     /** Frame metal, from Warframe's exported mod rarity: bronze, silver or gold. */
+    public boolean isExoticPerkMod() {
+        return switch (this) {
+            case NANITE_SWARM, SUN_BLAST, GRAVITON_COSMOLOGY, CURSED_THRALL_CORE, PARACAUSAL_HONED_EDGE,
+                 STORMBRINGER_CLOUD, SPLIT_DECISION, REPULSOR_FORCE, RELEASE_THE_WOLVES, PRIMEVALS_TORMENT,
+                 MEMENTO_CHAMBER, SOUL_DEVOURER, FAN_FIRE_GOVERNOR, BANSHEES_WAIL_CORE, HOWLING_FLAMES_CORE,
+                 NECROTIC_GRASP_CORE -> true;
+            default -> false;
+        };
+    }
+
     public int rarity() {
+        if (isExoticPerkMod()) return 5;
         return switch (this) {
             case FAST_HANDS, MAGAZINE_WARP, VIGILANTE_ARMAMENTS, QUICKDRAW, SLIP_MAGAZINE,
                  PRESSURE_POINT, REACH, PARRY -> 0;

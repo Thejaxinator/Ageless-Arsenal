@@ -105,6 +105,7 @@ public class SepiksPrimeEntity extends FallenMobEntity {
                 this.tetherGuards.add(livingEntity2);
             }
         }
+        this.getPersistentData().putBoolean("VanguardImmune", this.shieldFailSafe > 0 && this.hasAliveTetherGuards());
         if ((n = this.shieldFailSafe) > 0) {
             this.shieldFailSafe = --n;
             if (!this.hasAliveTetherGuards()) {

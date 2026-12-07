@@ -84,8 +84,8 @@ public final class DestinyUiTextures {
         }
         if ((perkId >= 101 && perkId <= 112)
                 || (perkId >= 201 && perkId <= 214)
-                || (perkId >= 301 && perkId <= 320)
-                || (perkId >= 401 && perkId <= 422)
+                || (perkId >= 301 && perkId <= 326)
+                || (perkId >= 401 && perkId <= 430)
                 || (perkId >= 500 && perkId <= 507)
                 || (perkId >= 600 && perkId <= 608)) {
             return tex(dir + "perk_" + perkId + ".png");
