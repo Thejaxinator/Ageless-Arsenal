@@ -3,17 +3,21 @@ package com.jax.destiny2mc.client.ui;
 import java.util.List;
 
 public final class GunsmithLayout {
-    private static final int BACKDROP = 0xff131e27, PANE = 0xb0121b24, FOOTER = 0xff000000,
-            HAIRLINE = 0x48ffffff, HAIRLINE_SOFT = 0x22ffffff,
-            WHITE = 0xffffffff, TEXT = 0xfff5f5f5, MUTED = 0xffb8c4ce, DIM = 0xff8c9aa6,
-            PERK_BLUE = 0xff4684b8, UPGRADE_GREEN = 0xff68b868, EXOTIC_GOLD = 0xffceae33, EXOTIC_WASH = 0x48ceae33,
-            LEGENDARY_PURPLE = 0xff6e4387, LEGENDARY_WASH = 0x524f3264, RARE_BLUE = 0xff5076a3, DANGER = 0xffd9534f;
+    private static final int BACKDROP = 0xff0c1016, PANE = 0xa8111720, FOOTER = 0xd80a0e13,
+        HAIRLINE = 0x38ffffff, HAIRLINE_SOFT = 0x1effffff,
+        WHITE = 0xffffffff, TEXT = 0xfff2f4f7, MUTED = 0xff9aa7b6, DIM = 0xff707d8b,
+        PERK_BLUE = 0xff4f8cc9, MARATHON_LIME = 0xff92e82c,
+        EXOTIC_GOLD = 0xffceae33, EXOTIC_WASH = 0x42ceae33,
+        LEGENDARY_PURPLE = 0xff8452a6, LEGENDARY_WASH = 0x52522f65,
+        RARE_BLUE = 0xff3b82f6, RARE_WASH = 0x421e40af,
+        DANGER = 0xffe06c6c;
+    private static final String[] DEFAULT_TITLES = {"BARREL", "MAGAZINE", "TRAIT 1", "TRAIT 2", "MASTERWORK", "MOD"};
 
     public record Row(int id, String title, String subtitle) {}
     public record Cost(String name, int have, int need) {}
     public record State(int page, int selected, int scroll, List<Row> rows, String title, String subtitle, String intrinsic, int item,
-                        List<Cost> costs, boolean canApply, String[] sockets, int[] socketPerkIds, int socket,
-                        List<Row> options, int chosen, boolean columnPinned, String description, String status) {}
+        List<Cost> costs, boolean canApply, String[] sockets, String[] socketTitles, boolean marathonTheme,
+        int socket, List<Row> options, int chosen, String description, String status) {}
 
     public static int rowHit(double x, double y, int scroll, int count) {
         if (x < 26 || x > 224 || y < 115 || y >= 379) return -1;
@@ -29,156 +33,130 @@ public final class GunsmithLayout {
     }
 
     public static int optionHit(double x, double y, int count) {
-        int step = count > 4 ? 18 : 27;
-        if (x < 526 || x >= 772 || y < 114 || y >= 114 + count * step) return -1;
-        return (int) ((y - 114) / step);
+        if (x < 526 || x >= 772 || y < 117 || y >= 117 + count * 21) return -1;
+        return (int) ((y - 117) / 21);
+    }
+
+    private static int rarityBarColor(String subtitle) {
+        if (subtitle == null) return LEGENDARY_PURPLE;
+        String low = subtitle.toLowerCase();
+        if (low.contains("exotic")) return EXOTIC_GOLD;
+        if (low.contains("rare")) return RARE_BLUE;
+        return LEGENDARY_PURPLE;
+    }
+
+    private static int rarityWashColor(String subtitle) {
+        if (subtitle == null) return LEGENDARY_WASH;
+        String low = subtitle.toLowerCase();
+        if (low.contains("exotic")) return EXOTIC_WASH;
+        if (low.contains("rare")) return RARE_WASH;
+        return LEGENDARY_WASH;
     }
 
     public static void draw(UiCanvas c, State s) {
-        c.fill(0, 0, 800, 450, BACKDROP);
-        for (int i = 5; i >= 1; i--) {
-            c.fill(380 - i * 66, 224 - i * 42, i * 132, i * 84, 0x122c4659);
-        }
-        c.ring(380, 220, 148, 148, 0x16ffffff);
-        c.ring(380, 220, 108, 108, 0x20ffffff);
-        c.guiTexture("destiny/crest_gunsmith.png", 698, 344, 68, 68, 0x18dce8f2);
+        c.fill(0, 0, 800, 450, s.marathonTheme ? 0xff10141d : BACKDROP);
+        c.image("stars", 0, 0, 800, 450);
+        c.fill(0, 0, 800, 450, s.marathonTheme ? 0xc4121722 : 0xb80c1118);
 
-        c.fill(0, 422, 800, 28, FOOTER);
+        int accentNode = s.marathonTheme ? MARATHON_LIME : PERK_BLUE;
+        int accentFill = s.marathonTheme ? 0x3892e82c : 0x384f8cc9;
 
-        c.fill(26, 82, 200, 326, PANE);
-        c.fill(26, 82, 200, 1, HAIRLINE);
+        c.fill(0, 418, 800, 32, FOOTER);
+        c.fill(0, 418, 800, 1, HAIRLINE_SOFT);
+
+        // Left translucent weapon rail
+        c.fill(26, 84, 200, 318, PANE);
+        c.fill(26, 84, 200, 1, HAIRLINE);
         c.fill(26, 108, 200, 1, HAIRLINE_SOFT);
-        c.text(36, 92, s.page == 0 ? "ENGRAMS & FRAMES" : "CARRIED WEAPONS", MUTED, .85f);
+        String railHeader = s.page == 0
+                ? (s.marathonTheme ? "RUNNER SCHEMATICS" : "WEAPON PATTERNS")
+                : (s.marathonTheme ? "CARRIED RUNNER ARMS" : "CARRIED WEAPONS");
+        c.text(36, 93, railHeader, MUTED, .85f);
 
         int end = Math.min(s.rows.size(), s.scroll + 12);
         for (int i = s.scroll; i < end; i++) {
             Row r = s.rows.get(i);
             int y = 115 + (i - s.scroll) * 22;
             boolean sel = i == s.selected;
-            String subLow = r.subtitle != null ? r.subtitle.toLowerCase() : "";
-            int stripe = subLow.contains("exotic") || subLow.contains("pinnacle") ? EXOTIC_GOLD
-                    : (subLow.contains("rare") ? RARE_BLUE
-                    : (subLow.contains("starter") || subLow.contains("uncommon") ? UPGRADE_GREEN : LEGENDARY_PURPLE));
-            c.fill(29, y, 194, 21, sel ? 0x444684b8 : 0x12ffffff);
-            c.fill(29, y, 3, 21, stripe);
-            if (sel) c.outline(29, y, 194, 21, WHITE);
-            c.text(37, y + 7, r.title, sel ? WHITE : TEXT, .80f);
+            c.fill(29, y, 194, 21, sel ? 0x2effffff : 0x0effffff);
+            c.fill(29, y, 2, 21, rarityBarColor(r.subtitle));
+            if (sel) c.outline(29, y, 194, 21, s.marathonTheme ? MARATHON_LIME : WHITE);
+            c.text(37, y + 7, r.title, sel ? WHITE : TEXT, .85f);
         }
-        if (s.rows.isEmpty()) c.wrap(37, 140, "Carry an Arsenal weapon to reroll a perk column, pin sockets, or polarize.", 25, MUTED);
-        c.text(36, 390, s.rows.size() + " entries  •  SCROLL", DIM, .75f);
+        if (s.rows.isEmpty()) c.wrap(37, 140, "No matching firearms in inventory. Fabricate or acquire one first.", 25, MUTED);
+        c.text(36, 386, s.rows.size() + " weapons  /  SCROLL", DIM, .75f);
 
-        String subLow = s.subtitle != null ? s.subtitle.toLowerCase() : "";
-        boolean exotic = subLow.contains("exotic") || subLow.contains("pinnacle");
+        // Center rarity header wash
         int headerW = s.page == 0 ? 526 : 264;
-        c.fill(246, 82, headerW, 38, exotic ? EXOTIC_WASH : LEGENDARY_WASH);
-        c.fill(246, 82, 3, 38, exotic ? EXOTIC_GOLD : LEGENDARY_PURPLE);
+        c.fill(246, 82, headerW, 38, rarityWashColor(s.subtitle));
+        c.fill(246, 82, 3, 38, rarityBarColor(s.subtitle));
         c.fill(246, 82, headerW, 1, HAIRLINE);
-        c.text(256, 87, s.title, WHITE, 1.12f);
-        c.text(256, 106, s.subtitle, TEXT, .80f);
+        c.text(256, 87, s.title, WHITE, 1.15f);
+        c.text(256, 106, s.subtitle, TEXT, .82f);
 
         if (s.page == 0) {
-            c.ring(374, 224, 112, 94, 0x28ffffff);
+            c.ring(374, 224, 112, 94, s.marathonTheme ? 0x2892e82c : 0x26ffffff);
             c.ring(374, 224, 118, 100, 0x14ffffff);
             c.item(s.item, 272, 137, 202);
 
             c.fill(526, 128, 246, 224, PANE);
             c.fill(526, 128, 246, 1, HAIRLINE);
-            c.text(540, 139, "FOUNDRY REQUIREMENTS", MUTED, .85f);
+            c.text(540, 139, s.marathonTheme ? "FABRICATION SALVAGE" : "SHAPING MATERIALS", MUTED, .85f);
             c.line(540, 158, 757, 158, HAIRLINE_SOFT);
             int i = 0;
             for (Cost cost : s.costs) {
-                if (i >= 4) break;
-                int y = 168 + i++ * 42;
+                int y = 175 + i++ * 43;
                 boolean enough = cost.have >= cost.need;
-                c.text(540, y, cost.name, TEXT, .78f);
-                c.text(540, y + 12, cost.have + " / " + cost.need, enough ? WHITE : DANGER, .92f);
-                c.fill(540, y + 25, 217, 3, 0x26ffffff);
+                c.text(540, y, cost.name, TEXT, .8f);
+                c.text(540, y + 13, cost.have + " / " + cost.need, enough ? WHITE : DANGER, .95f);
+                c.fill(540, y + 27, 217, 2, 0x26ffffff);
                 int fillW = cost.need <= 0 ? 217 : Math.min(217, (int) Math.round(217.0 * cost.have / cost.need));
-                c.fill(540, y + 25, fillW, 3, enough ? UPGRADE_GREEN : DANGER);
+                c.fill(540, y + 27, fillW, 2, enough ? (s.marathonTheme ? MARATHON_LIME : WHITE) : DANGER);
             }
-            c.fill(246, 336, 266, 72, PANE);
+            c.fill(246, 336, 266, 66, PANE);
             c.fill(246, 336, 266, 1, HAIRLINE_SOFT);
             c.wrap(254, 344, s.intrinsic, 38, TEXT);
-            String actionLbl = s.item >= 2000
-                    ? (s.canApply ? "SYNTHESIZE / FOCUS ENGRAM" : "REQUIREMENTS MISSING")
-                    : (s.canApply ? "ASSEMBLE FRAME" : "MATERIALS MISSING");
-            button(c, 526, 363, 246, actionLbl, s.canApply, PERK_BLUE);
+            button(c, 526, 363, 246, s.canApply ? (s.marathonTheme ? "FABRICATE WEAPON" : "CRAFT WEAPON") : "MATERIALS MISSING", s.canApply);
         } else {
-            c.ring(375, 182, 70, 47, 0x28ffffff);
+            c.ring(375, 182, 70, 47, s.marathonTheme ? 0x2892e82c : 0x26ffffff);
             c.item(s.item, 297, 123, 155);
 
-            c.fill(520, 82, 253, 156, PANE);
+            c.fill(520, 82, 253, 154, PANE);
             c.fill(520, 82, 253, 1, HAIRLINE);
-            String[] titles = {"BARREL", "MAGAZINE", "TRAIT 1", "TRAIT 2", "MASTERWORK", "MOD"};
-            String colHdr = s.sockets.length == 6
-                    ? ("COLUMN: " + titles[s.socket] + " (" + s.options.size() + " ROLLED)")
-                    : "SELECT A WEAPON";
-            c.text(532, 92, colHdr, s.columnPinned ? EXOTIC_GOLD : MUTED, .80f);
-            c.line(532, 108, 761, 108, HAIRLINE_SOFT);
-
-            boolean compact = s.options.size() > 4;
-            int step = compact ? 18 : 27;
-            int boxH = compact ? 16 : 24;
+            String[] titles = (s.socketTitles != null && s.socketTitles.length == 6) ? s.socketTitles : DEFAULT_TITLES;
+            c.text(532, 94, s.sockets.length == 6 ? "SELECT " + titles[s.socket] : "SELECT A WEAPON", MUTED, .82f);
+            c.line(532, 110, 761, 110, HAIRLINE_SOFT);
             int oi = 0;
             for (Row r : s.options) {
-                int y = 114 + oi * step;
+                int y = 117 + oi++ * 21;
                 boolean sel = r.id == s.chosen;
-                boolean lockedOpt = r.subtitle != null && r.subtitle.contains("LOCKED");
-                c.fill(526, y, 240, boxH, sel ? 0x524684b8 : (lockedOpt ? 0x10ffffff : 0x241d2e3d));
-                c.outline(526, y, 240, boxH, sel ? WHITE : (lockedOpt ? HAIRLINE_SOFT : UPGRADE_GREEN));
-                int icSz = compact ? 12 : 16;
-                c.fill(530, y + 3, icSz + 2, icSz + 2, sel ? PERK_BLUE : (lockedOpt ? 0x331c2630 : 0x77243a4c));
-                c.perkIcon(r.id, 531, y + 4, icSz, lockedOpt ? 0x77b8c4ce : 0xffffffff);
-                c.text(536 + icSz, y + (compact ? 4 : 8), r.title, sel ? WHITE : (lockedOpt ? DIM : TEXT), compact ? .70f : .77f);
-                oi++;
+                c.fill(526, y, 240, 19, sel ? accentFill : 0x10ffffff);
+                c.outline(526, y, 240, 19, sel ? WHITE : HAIRLINE_SOFT);
+                c.fill(532, y + 6, 7, 7, sel ? accentNode : 0x38ffffff);
+                c.text(544, y + 6, r.title, sel ? WHITE : TEXT, .82f);
             }
 
             for (int slot = 0; slot < 6; slot++) {
                 int x = 246 + (slot % 3) * 176, y = 244 + (slot / 3) * 52;
                 boolean sel = slot == s.socket;
-                int pid = (s.socketPerkIds != null && slot < s.socketPerkIds.length) ? s.socketPerkIds[slot] : (101 + slot * 100);
-                boolean pinnedCard = s.sockets.length == 6 && s.sockets[slot] != null && s.sockets[slot].startsWith("★");
-                c.fill(x, y, 168, 44, sel ? 0x524684b8 : PANE);
-                c.outline(x, y, 168, 44, sel ? WHITE : (pinnedCard ? EXOTIC_GOLD : HAIRLINE_SOFT));
-                c.fill(x + 7, y + 7, 28, 28, sel ? PERK_BLUE : 0x881d2f3e);
-                c.outline(x + 7, y + 7, 28, 28, sel ? WHITE : (pinnedCard ? EXOTIC_GOLD : UPGRADE_GREEN));
-                c.perkIcon(pid, x + 11, y + 11, 20, 0xffffffff);
-                c.text(x + 41, y + 8, titles[slot] + (sel ? " [TARGET]" : ""), sel ? WHITE : (pinnedCard ? EXOTIC_GOLD : MUTED), .71f);
-                c.text(x + 41, y + 23, s.sockets.length == 6 ? s.sockets[slot] : "--", TEXT, .74f);
+                c.fill(x, y, 168, 44, sel ? accentFill : PANE);
+                c.outline(x, y, 168, 44, sel ? WHITE : HAIRLINE_SOFT);
+                c.fill(x + 8, y + 8, 8, 8, sel ? accentNode : (s.marathonTheme ? 0x6692e82c : 0x664f8cc9));
+                c.text(x + 21, y + 8, titles[slot], sel ? WHITE : MUTED, .72f);
+                c.text(x + 9, y + 25, s.sockets.length == 6 ? s.sockets[slot] : "--", TEXT, .8f);
             }
-            c.wrap(248, 349, s.description, 72, TEXT);
-            String colTarget = s.sockets.length == 6 ? titles[s.socket] : "COLUMN";
-            c.text(248, 375, s.columnPinned
-                    ? ("★ Column [" + colTarget + "] is Pinned: press [F] to unpin or [R] to switch columns.")
-                    : ("Target Column: [" + colTarget + "]. Rerolls this column while preserving the other five."),
-                    s.columnPinned ? EXOTIC_GOLD : UPGRADE_GREEN, .70f);
-
-            boolean hasGun = s.item >= 1000;
-            button(c, 246, 391, 96, "EXAMINE", hasGun, PERK_BLUE);
-            button(c, 348, 391, 130, "[R] NEXT COL: " + shortCol(s.socket), hasGun, UPGRADE_GREEN);
-            button(c, 484, 391, 158, "REROLL " + colTarget, hasGun && !s.columnPinned, LEGENDARY_PURPLE);
-            button(c, 648, 391, 124, s.columnPinned ? "UNPIN COL [F]" : "PIN COL [F]", hasGun, EXOTIC_GOLD);
+            c.wrap(248, 356, s.description, 72, TEXT);
+            c.text(248, 391, "Slots 1-4: Pin for Polarization | Slots 5-6: Calibrate (500G + 2 MC)", MUTED, .75f);
+            button(c, 631, 411, 141, s.socket < 4 ? "PIN / UNPIN" : (s.canApply ? "CALIBRATE" : "NO CHANGE"), s.socket < 4 || s.canApply);
         }
 
-        if (!s.status.isEmpty()) c.text(476, 431, s.status, 0xff8fd0ff, .74f);
-        c.text(20, 431, "[Click] Inspect   [R] Next Column   [F] Pin Col   [P] Polarize   [K] Awaken   [L] Lock   [Shift+X] Dismantle", TEXT, .69f);
+        if (!s.status.isEmpty()) c.text(246, 429, s.status, s.marathonTheme ? MARATHON_LIME : 0xff8fd0ff, .82f);
+        c.text(26, 429, "[TAB] Franchise  [P] Polarize  [K] Awaken/Catalyst  [Shift+X] Dismantle", MUTED, .76f);
     }
 
-    private static String shortCol(int sock) {
-        return switch (sock) {
-            case 0 -> "BRL";
-            case 1 -> "MAG";
-            case 2 -> "TRT 1";
-            case 3 -> "TRT 2";
-            case 4 -> "MW";
-            default -> "MOD";
-        };
-    }
-
-    private static void button(UiCanvas c, int x, int y, int w, String label, boolean enabled, int accent) {
-        c.fill(x, y, w, 25, enabled ? ((0x58 << 24) | (accent & 0x00ffffff)) : 0x10ffffff);
-        c.fill(x, y, 3, 25, enabled ? accent : HAIRLINE_SOFT);
-        c.outline(x, y, w, 25, enabled ? WHITE : HAIRLINE_SOFT);
-        c.text(x + 9, y + 9, label, enabled ? WHITE : DIM, .74f);
+    private static void button(UiCanvas c, int x, int y, int w, String label, boolean enabled) {
+        c.fill(x, y, w, 26, enabled ? 0x26ffffff : 0x0cffffff);
+        c.outline(x, y, w, 26, enabled ? WHITE : HAIRLINE_SOFT);
+        c.text(x + 12, y + 9, label, enabled ? WHITE : DIM, .85f);
     }
 }

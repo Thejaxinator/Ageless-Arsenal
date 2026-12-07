@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:gunsmith",
+  "result": "destiny2mc:copperhead_rf",
+  "costs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 8
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 10
+    },
+    {
+      "item": "destiny2mc:fieldron_cell",
+      "count": 4
+    }
+  ]
+}

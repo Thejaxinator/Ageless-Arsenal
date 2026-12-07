@@ -9,7 +9,6 @@ import com.jax.destiny2mc.ageless.fx.VoxelCue;
 import com.jax.destiny2mc.ageless.fx.VoxelEffects;
 import com.jax.destiny2mc.armor.ArmorEffects;
 import com.jax.destiny2mc.armor.ArmorPiece;
-import com.jax.destiny2mc.binder.BinderState;
 import com.jax.destiny2mc.cleanroom.ammo.AmmoTier;
 import com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver;
 import com.jax.destiny2mc.cleanroom.api.WeaponCombatHook;
@@ -17,6 +16,7 @@ import com.jax.destiny2mc.cleanroom.component.GunStateAccess;
 import com.jax.destiny2mc.cleanroom.component.GunStateComponent;
 import com.jax.destiny2mc.cleanroom.spec.CleanroomGunProfile;
 import com.jax.destiny2mc.cleanroom.spec.FireMechanism;
+import com.jax.destiny2mc.cleanroom.spec.RecoilEnvelope;
 import com.jax.destiny2mc.cleanroom.spec.ShotPattern;
 import com.jax.destiny2mc.cleanroom.spec.SpreadStance;
 import com.jax.destiny2mc.cleanroom.state.CleanroomServerEngine;
@@ -25,6 +25,7 @@ import com.jax.destiny2mc.frontier.CombatRules;
 import com.jax.destiny2mc.frontier.FrontierHazard;
 import com.jax.destiny2mc.frontier.FrontierProjectile;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.marathon.MarathonWeapons;
 import com.jax.destiny2mc.progression.ElementalPrimerEngine;
 import com.jax.destiny2mc.progression.FoulingAndAcoustics;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
@@ -59,7 +60,8 @@ import net.minecraft.world.phys.Vec3;
  * Authoritative Ageless Arsenal 8.0 WeaponCombatHook:
  * Layers Rank 0-30 combat XP, Aim-Glide precision hover, 4-Status Primer verbs,
  * all 38 Appendix A Rank 0 / Rank 20 / Rank 30 Exotic Weapon Retrofits, SIVA Nanite Replication,
- * Phase 2 Faction weapon signatures, and Phase 3 Flagship Destiny + Warframe Exotics
+ * Phase 2 Faction weapon signatures, Phase 3 Flagship Destiny + Warframe Exotics,
+ * and the 16-weapon Marathon (Tau Ceti IV) Runner Arsenal & Chip Perks
  * onto the Cleanroom ballistics engine with zero net.minecraft.client.* imports.
  */
 public final class ArsenalCombatHook implements WeaponCombatHook {
@@ -89,7 +91,22 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             int pellets = base.pelletsPerShot();
             ShotPattern pattern = base.shotPattern();
             int visualElem = base.visualElement();
+            RecoilEnvelope recoil = base.recoilEnvelope();
             EnumMap<SpreadStance, Float> spread = new EnumMap<>(base.stanceSpreadDeg());
+
+            // Conquest LMG [Foundation Bracing]: crouching halves vertical & horizontal recoil kick!
+            if ("conquest_lmg".equals(id) && shooter.isCrouching()) {
+                recoil = RecoilEnvelope.fromPitchYaw(
+                        spec.recoilPitch * WeaponPerkRegistry.getRecoilPitchMult(stack, spec) * 0.50f,
+                        spec.recoilYaw * WeaponPerkRegistry.getRecoilYawMult(stack, spec) * 0.50f,
+                        WeaponSpec.getRecoilYawTendency(spec),
+                        Math.min(0.96f, WeaponSpec.getStabilityDamping(spec) + 0.12f)
+                );
+            }
+            // Actium War Rig Exotic Chest also accelerates Conquest LMG initial ramp
+            if ("conquest_lmg".equals(id) && ArmorEffects.isWearingExotic(shooter, ArmorPiece.ACTIUM_WAR_RIG)) {
+                rpm = Math.max(rpm, 560);
+            }
 
             // Vex Mythoclast (perkId == 36): Hold [R] swaps to Overcharge Linear Fusion Railgun Mode (requires R20 or Overcharge)
             if (spec.perkId == 36 && gs.altModeFlag() > 0) {
@@ -162,8 +179,8 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             // Murmur (Solar <-> Arc) & Chroniton Trace Carbine (Solar <-> Void) Hold [R] toggle
             if ("murmur".equals(id)) {
                 visualElem = gs.altModeFlag() > 0 ? 2 : 1;
-                if (gs.altModeFlag() > 0) chargeMs = Math.round(chargeMs * 0.80f); // Faster Arc mode
-                else baseDmg *= 1.12f; // Higher-impact Solar mode
+                if (gs.altModeFlag() > 0) chargeMs = Math.round(chargeMs * 0.80f);
+                else baseDmg *= 1.12f;
             } else if ("chroniton_trace_carbine".equals(id)) {
                 visualElem = gs.altModeFlag() > 0 ? 3 : 1;
             }
@@ -191,7 +208,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     base.muzzleVelocityBpt(), base.gravityPerTick(), base.airDrag(), base.pierceCount(),
                     pellets, pattern, base.patternHalfAngleDeg(),
                     base.explosionRadiusBlocks(), base.splashDamageRatio(), visualElem,
-                    spread, base.stabilityRating(), base.recoilEnvelope(),
+                    spread, base.stabilityRating(), recoil,
                     base.fireSoundRadiusBlocks(), base.suppressed(), base.supportsHoldRAltMode()
             );
         }
@@ -233,6 +250,10 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
         WeaponSpec spec = dg.spec;
         String id = spec.id;
         boolean r20 = GearProgressionEngine.isRank20Awakened(shooter, stack);
+
+        if (MarathonWeapons.toggleHoldRMode(shooter, stack, spec)) {
+            return true;
+        }
 
         if (spec.perkId == 5) {
             return false; // Handled by CleanroomServerEngine#tryLoadIzanagiHonedEdge
@@ -279,6 +300,10 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             WeaponSpec spec = dg.spec;
             String id = spec.id;
             dmg *= WeaponPerkRegistry.computeSwappableDamageMult(stack, spec, target, headshot ? 1 : 0, now);
+
+            if (MarathonWeapons.isMarathon(spec)) {
+                dmg *= MarathonWeapons.computeIntrinsicDamageMult(shooter, stack, spec, target, headshot, st.validatedCharge, st.aimProgress, now);
+            }
 
             WeaponProgram prog = WeaponPrograms.server(spec);
             if (prog != null) {
@@ -423,13 +448,11 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             if (spec.family == TennoGunSpec.Family.AX && headshot && st.aimProgress >= 0.55f) {
                 dmg *= 1.25f;
             }
-            // Nataruk R20 [Perfect Shot]: 70%-85% draw release grants guaranteed Crit + Heat!
             if ("nataruk".equals(id) && r20 && st.validatedCharge >= 0.70f && st.validatedCharge <= 0.88f) {
                 dmg *= 1.65f;
                 target.igniteForSeconds(4);
                 ElementalPrimerEngine.applyStatus(shooter, target, ElementalPrimerEngine.StatusVerb.HEAT, 120);
             }
-            // Epitaph Prime R20 [Primer & Executioner]: charged slab deals 2.0x crit to Primed/Frozen targets!
             if ("epitaph_prime".equals(id)) {
                 if (st.validatedCharge >= 0.75f && r20 && (ElementalPrimerEngine.isPrimed(target, now) || target.getTicksFrozen() > 0)) {
                     dmg *= 2.0f;
@@ -452,12 +475,10 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
         long now = level.getGameTime();
         ShooterRuntimeState st = CleanroomServerEngine.stateOf(shooter);
 
-        // Award 8.0 Combat XP & trigger Parkour Aim-Glide precision hover!
         GearProgressionEngine.awardCombatXp(shooter, stack, target, headshot, killed);
         if (headshot) {
             VoidBoundCombatEngine.triggerAimGlidePrecisionHover(shooter);
         }
-        // Ice Breaker R0 [No Backpack]: kills with OTHER weapons regenerate 1 Ice Breaker battery round!
         if (killed && !"ice_breaker".equals(WeaponTierClassifier.itemId(stack))) {
             topUpStowedIceBreaker(shooter);
         }
@@ -471,6 +492,10 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                 ProgramTraits.hit(prog, shooter, stack, spec, target, hitPos, headshot);
             }
 
+            if ("biotoxic_disinjector".equals(spec.id) && GunStateAccess.getOrInit(stack, shooter).altModeFlag() > 0) {
+                FrontierHazard.spawn(level, shooter, hitPos, 3.0f, 100, 2.5f, 5, 0);
+            }
+
             applyDestinyElementStatus(level, shooter, stack, spec, target, hitPos, killed);
             handleDestinyExoticEntityHit(level, shooter, stack, spec, profile, st, target, hitPos, dealtDamage, headshot, killed, now);
             return;
@@ -479,13 +504,11 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
         if (stack.getItem() instanceof TennoGunItem tenno) {
             TennoGunStats stats = TennoGunStats.of(shooter, stack);
             stats.applyModStatuses(shooter, target, dealtDamage);
-            com.jax.destiny2mc.tenno.mods.WeaponMods.triggerExoticGunMods(shooter, stack, target, hitPos, dealtDamage, headshot, killed);
             TennoGunSpec spec = tenno.profile();
             String id = spec.id();
             boolean r20 = GearProgressionEngine.isRank20Awakened(shooter, stack);
 
             if ("epitaph_prime".equals(id) && st.validatedCharge < 0.75f) {
-                // Tap-fire: 8-block Cold freeze + multi-status priming wave!
                 VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.STASIS, hitPos, hitPos, 3.6f);
                 for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(8.0),
                         e -> e != shooter && e.isAlive() && CombatRules.canDamage(shooter, e))) {
@@ -550,6 +573,11 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             WeaponSpec spec = dg.spec;
             String id = spec.id;
             WeaponPerkRegistry.onSwappableWallHit(level, shooter, stack, spec, hitPos);
+            if ("biotoxic_disinjector".equals(id) && GunStateAccess.getOrInit(stack, shooter).altModeFlag() > 0) {
+                FrontierHazard.spawn(level, shooter, hitPos, 3.2f, 110, 2.6f, 5, 0);
+                VoxelEffects.emit(level, VoxelCue.Kind.CLOUD, EffectProfile.STRAND, hitPos, hitPos, 2.4f);
+                return;
+            }
             if (spec.index == 41) {
                 FrontierHazard.spawn(level, shooter, hitPos, 2.2f, 60, 2.0f, 1, 0);
             } else if (spec.index == 50) {
@@ -559,7 +587,6 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             } else if (spec.index == 44) {
                 VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.SOLAR, hitPos, hitPos, 1.4f);
                 if (r20) {
-                    // Sleeper Simulant R20 [Refraction Core]: splits into 5 Solar ricochet lasers!
                     for (int i = 0; i < 5; i++) {
                         double ang = i * (2.0 * Math.PI / 5.0);
                         Vec3 dir = new Vec3(Math.cos(ang), 0.35, Math.sin(ang)).normalize();
@@ -567,7 +594,6 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     }
                 }
             } else if ("tusk_of_the_boar".equals(id)) {
-                // Wave-Frame GL: projects a Strand energy wave forward along the ground!
                 Vec3 flatLook = new Vec3(shooter.getLookAngle().x, 0, shooter.getLookAngle().z).normalize();
                 for (int step = 1; step <= 4; step++) {
                     Vec3 p = hitPos.add(flatLook.scale(step * 1.8));
@@ -600,24 +626,25 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
         if (stack.getItem() instanceof DestinyGunItem dg) {
             WeaponSpec spec = dg.spec;
             String id = spec.id;
-            WeaponPerkRegistry.onSwappableReloadComplete(shooter, stack, spec, now);
+            if (MarathonWeapons.isMarathon(spec)) {
+                MarathonWeapons.onReloadFinished(shooter, stack, spec, profile, emptyReload, now);
+                return;
+            }
+            WeaponPerkRegistry.onSwappableReloadComplete(stack, spec, now);
 
             if ("the_first_curse".equals(id)) {
                 GunDataHelper.setInt(stack, "d2_fc_active", 0);
                 GunDataHelper.setInt(stack, "d2_pstack", 0);
             }
-            // Ex Machina~ [Wait For It]: reloading when empty overfills magazine to 4 rounds!
             if ("ex_machina".equals(id) && emptyReload) {
                 GunStateAccess.updateHeld(shooter, stack, p -> p.withMagazine(4, true));
             }
-            // Merciless R20 [Impetus]: reloading after kill grants +50% damage for 6s & clears fouling heat!
             if ("merciless".equals(id) && r20 && GunDataHelper.getInt(stack, "d2_merc_kill", 0) > 0) {
                 GunDataHelper.setInt(stack, "d2_merc_kill", 0);
                 GunDataHelper.setLong(stack, "d2_impetus_until", now + 120L);
                 ProgressionComponents.mutateCopy(stack, ProgressionComponents.DURABILITY_STATE.get(),
                         Math.min(1.0f, ProgressionComponents.getDurabilityState(stack) + 0.25f));
             }
-            // Necrochasm R20 [Desperation]: reloading after precision kill activates 900 RPM
             if ("necrochasm".equals(id) && r20 && GunDataHelper.getInt(stack, "d2_necro_arm", 0) > 0) {
                 GunDataHelper.setInt(stack, "d2_necro_arm", 0);
                 GunDataHelper.setLong(stack, "d2_desp_exp", now + 140L);
@@ -701,7 +728,6 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
         String id = spec.id;
         boolean r20 = GearProgressionEngine.isRank20Awakened(shooter, stack);
 
-        // SIVA Nanite Replication intrinsic on all SIVA Splice weapons & Outbreak Perfected!
         if (WeaponTierClassifier.isSivaWeapon(stack)) {
             if ((killed && headshot) || ("outbreak_perfected".equals(id) && GunDataHelper.getInt(stack, "cr_shot_seq", 0) % 6 == 0)
                     || (headshot && GunDataHelper.getInt(stack, "cr_shot_seq", 0) % 4 == 0)) {
@@ -709,7 +735,6 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             }
         }
 
-        // Phase 2/3 Bespoke Destiny Weapon Signatures
         switch (id) {
             case "genesis_chain" -> {
                 if (killed && headshot) ServerBallisticsEngine.triggerAoE(level, shooter, hitPos.x, hitPos.y, hitPos.z, 3.6, 8.5f, 1);
@@ -720,7 +745,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     int td = GunDataHelper.getInt(stack, "d2_dogma_n", 0) + 1;
                     if (td >= 3) {
                         GunDataHelper.setInt(stack, "d2_dogma_n", 0);
-                        refundMagazineRounds(shooter, stack, profile, 2); // Triple Double returns 2 rounds!
+                        refundMagazineRounds(shooter, stack, profile, 2);
                     } else {
                         GunDataHelper.setInt(stack, "d2_dogma_n", td);
                     }
@@ -841,7 +866,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
         }
 
         switch (spec.perkId) {
-            case 1 -> { // Khvostov 7G-0X R20 [The Right Choice]: 7th shot ricochets up to 4 targets
+            case 1 -> {
                 if (r20 && GunDataHelper.getInt(stack, "cr_shot_seq", 0) % 7 == 0) {
                     chainMulti(level, shooter, target, hitPos, 7.0, dealtDamage * 0.70f, EffectProfile.KINETIC, 4);
                 }
@@ -856,7 +881,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     GunDataHelper.setLong(stack, "d2_outlaw", now + 100L);
                 }
             }
-            case 4 -> { // Sunshot R20 [Sunblast]: combustion + 40 Scorch stacks to neighbors
+            case 4 -> {
                 if (killed && r20) {
                     ServerBallisticsEngine.triggerAoE(level, shooter, hitPos.x, hitPos.y, hitPos.z, 4.2, 9.5f, 1);
                     for (LivingEntity near : level.getEntitiesOfClass(LivingEntity.class, new AABB(hitPos, hitPos).inflate(4.2),
@@ -866,14 +891,14 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     }
                 }
             }
-            case 17 -> { // Ice Breaker R20: instant Ignition on Scorched/Frozen targets + combustion on kill
+            case 17 -> {
                 boolean primed = target.isOnFire() || target.getTicksFrozen() > 0
                         || ElementalPrimerEngine.hasStatus(target, ElementalPrimerEngine.StatusVerb.SCORCH, now);
                 if (killed || (r20 && primed)) {
                     ServerBallisticsEngine.triggerAoE(level, shooter, hitPos.x, hitPos.y, hitPos.z, 3.8, 9.0f, 1);
                 }
             }
-            case 6 -> { // Cloudstrike R0 bolt on crit kill; R20 3 rapid crits thunderstorm + Ionic Trace
+            case 6 -> {
                 if (headshot) {
                     int c = (now - GunDataHelper.getLong(stack, "d2_cs_t") <= 50L)
                             ? GunDataHelper.getInt(stack, "d2_cs_n", 0) + 1 : 1;
@@ -893,7 +918,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
             case 7 -> {
                 if (r20 && killed && headshot) GunDataHelper.setLong(stack, "d2_pexp", now + 160L);
             }
-            case 10 -> { // Monte Carlo R0 Slot 2 shave + R20 Markov Chain
+            case 10 -> {
                 VoidBoundCombatEngine.siphonBinderCooldowns(shooter, 15);
                 if (killed && r20) {
                     int mc = Math.min(5, GunDataHelper.getInt(stack, "d2_pstack", 0) + 1);
@@ -901,7 +926,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     GunDataHelper.setLong(stack, "d2_pexp", now + 120L);
                 }
             }
-            case 12 -> { // Thorn R0 Toxin DoT + R20 Soul Devourer 2x overflow & Slot 2 melee energy
+            case 12 -> {
                 target.addEffect(new MobEffectInstance(MobEffects.WITHER, 80, r20 ? 2 : 1), shooter);
                 ElementalPrimerEngine.applyStatus(shooter, target, ElementalPrimerEngine.StatusVerb.TOXIN, 120);
                 ElementalPrimerEngine.applyStatus(shooter, target, ElementalPrimerEngine.StatusVerb.NECROTIC, 120);
@@ -911,7 +936,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     VoidBoundCombatEngine.siphonBinderCooldowns(shooter, 40);
                 }
             }
-            case 13 -> { // Crimson R20 [Cruel Remedy]: 2.5 Hearts heal + precision kill full refill
+            case 13 -> {
                 if (killed && r20) {
                     shooter.heal(5.0f);
                     if (headshot) {
@@ -919,14 +944,14 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     }
                 }
             }
-            case 14 -> { // The Last Word R20 [Hip-Fire Grip Supreme]
+            case 14 -> {
                 if (r20 && headshot && st.aimProgress < 0.45f) {
                     int stk = Math.min(4, GunDataHelper.getInt(stack, "d2_tlw_stk", 0) + 1);
                     GunDataHelper.setInt(stack, "d2_tlw_stk", stk);
                     GunDataHelper.setLong(stack, "d2_tlw_exp", now + 100L);
                 }
             }
-            case 15 -> { // Whisper of the Worm R20 [White Nail]
+            case 15 -> {
                 if (r20 && headshot) {
                     int wn = (now - GunDataHelper.getLong(stack, "d2_wn_t") <= 70L)
                             ? GunDataHelper.getInt(stack, "d2_wn_n", 0) + 1 : 1;
@@ -941,13 +966,13 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     GunDataHelper.setInt(stack, "d2_wn_n", 0);
                 }
             }
-            case 16 -> { // D.A.R.C.I. R20 [Target Acquired]: Jolt every 2nd locked crit
+            case 16 -> {
                 if (r20 && headshot && st.aimProgress >= 0.68f && GunDataHelper.getInt(stack, "cr_shot_seq", 0) % 2 == 0) {
                     ElementalPrimerEngine.applyStatus(shooter, target, ElementalPrimerEngine.StatusVerb.JOLT, 100);
                     chainToNearest(level, shooter, target, hitPos, 5.5, 6.0f, EffectProfile.ARC);
                 }
             }
-            case 18 -> { // Conditional Finality R20 [Paracausal Pellets]
+            case 18 -> {
                 GunStateComponent gs = GunStateAccess.getOrInit(stack, shooter);
                 if (gs.magazineAmmo() >= 1) {
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 3), shooter);
@@ -957,7 +982,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     ServerBallisticsEngine.triggerAoE(level, shooter, hitPos.x, hitPos.y, hitPos.z, 3.8, 9.5f, 1);
                 }
             }
-            case 19 -> { // Tractor Cannon R0 Repulsor + R20 30% universal vulnerability & +35% speed
+            case 19 -> {
                 Vec3 knock = target.position().subtract(shooter.position()).normalize().scale(1.45);
                 target.push(knock.x, 0.42, knock.z);
                 target.hurtMarked = true;
@@ -979,7 +1004,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     chainToNearest(level, shooter, target, hitPos, 6.0, 6.0f, EffectProfile.ARC);
                 }
             }
-            case 29 -> { // Necrochasm Cursebringer + Desperation arming
+            case 29 -> {
                 if (killed && headshot) {
                     VoxelEffects.emit(level, VoxelCue.Kind.BURST, EffectProfile.SOULFIRE, hitPos, hitPos, 3.2f);
                     ServerBallisticsEngine.triggerAoE(level, shooter, hitPos.x, hitPos.y, hitPos.z, 3.8, 9.5f, 5);
@@ -987,19 +1012,19 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     if (r20) GunDataHelper.setLong(stack, "d2_desp_exp", now + 140L);
                 }
             }
-            case 35 -> { // Song of Ir Yut (Special Ammo!)
+            case 35 -> {
                 if (killed) {
                     VoxelEffects.emit(level, VoxelCue.Kind.RING, EffectProfile.ARC, hitPos, hitPos, 2.8f);
                     refundMagazineRounds(shooter, stack, profile, 8);
                 }
             }
-            case 140 -> { // Telesto R20 [Harbinger's Pulse]: multikill reloads Telesto & Primary!
+            case 140 -> {
                 if (killed && r20) {
                     refundMagazineRounds(shooter, stack, profile, profile.magazineCapacity());
                     FoulingAndAcoustics.usePrimaryAmmoBrick(shooter);
                 }
             }
-            case 141 -> { // Jotunn R20 [Incandescent Shield-Cracker]
+            case 141 -> {
                 FrontierHazard.spawn(level, shooter, hitPos, 2.2f, 60, 2.0f, 1, 0);
                 if (r20) ServerBallisticsEngine.triggerAoE(level, shooter, hitPos.x, hitPos.y, hitPos.z, 3.6, 6.5f, 1);
             }
@@ -1024,13 +1049,13 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                     }
                 }
             }
-            case 146 -> { // Coldheart R20 [Longest Winter]: spawns Ionic Traces
+            case 146 -> {
                 if (r20 && GunDataHelper.getInt(stack, "frontier_ramp", 0) >= 16 && now % 40 == 0) {
                     level.addFreshEntity(new ItemEntity(level, hitPos.x, hitPos.y + 0.3, hitPos.z,
                             new ItemStack(ProgressionItems.item(ProgressionItems.VOID_TRACE), 1)));
                 }
             }
-            case 147 -> { // Prometheus Lens R20 [Flame Refraction]: kills return ammo
+            case 147 -> {
                 target.igniteForSeconds(3);
                 if (now % 5 == 0) ServerBallisticsEngine.triggerAoE(level, shooter, hitPos.x, hitPos.y, hitPos.z, 2.4, 2.2f, 1);
                 if (killed && r20) refundMagazineRounds(shooter, stack, profile, 12);
@@ -1051,7 +1076,7 @@ public final class ArsenalCombatHook implements WeaponCombatHook {
                 FrontierHazard.spawn(level, shooter, hitPos, 3.4f, 120, 3.0f, 3, 0);
                 target.getPersistentData().putLong("aa_blighted_until", now + 140L);
             }
-            case 151 -> { // Le Monarque R0 Viral/Toxin + R20 5-block Weaken cloud + heal
+            case 151 -> {
                 target.addEffect(new MobEffectInstance(MobEffects.POISON, 90, 1), shooter);
                 ElementalPrimerEngine.applyStatus(shooter, target, ElementalPrimerEngine.StatusVerb.TOXIN, 120);
                 ElementalPrimerEngine.applyStatus(shooter, target, ElementalPrimerEngine.StatusVerb.VIRAL, 120);

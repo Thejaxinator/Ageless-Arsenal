@@ -9,8 +9,11 @@ import com.jax.destiny2mc.binder.BinderSnapshot;
 import com.jax.destiny2mc.binder.WarframeBinderCatalog;
 import com.jax.destiny2mc.client.DestinyHudRenderer;
 import com.jax.destiny2mc.item.DestinyGunItem;
+import com.jax.destiny2mc.marathon.MarathonWeapons;
+import com.jax.destiny2mc.progression.WeaponTierClassifier;
 import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
+import com.jax.destiny2mc.weapon.WeaponSpec;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
@@ -31,7 +34,7 @@ import net.neoforged.neoforge.client.event.RenderTooltipEvent;
  * Read state from the displayed stack, never from the player's selected hotbar slot. */
 @EventBusSubscriber(modid="destiny2mc", value=Dist.CLIENT)
 public final class GearHoverCard {
-    static final int EXOTIC = 0xffcba441, LEGENDARY = 0xff806298, PARACAUSAL = 0xff559c98;
+    static final int EXOTIC = 0xffcba441, LEGENDARY = 0xff806298, RARE = 0xff3b82f6, PARACAUSAL = 0xff559c98;
     static final int WHITE = 0xfff2f0e8, SUBTLE = 0xffc1c4c6;
     private static final DecimalFormat NUMBER = new DecimalFormat("0.##", DecimalFormatSymbols.getInstance(Locale.ROOT));
 
@@ -64,7 +67,7 @@ public final class GearHoverCard {
     public static void detailedColors(RenderTooltipEvent.Color event) {
         ItemStack stack=event.getItemStack();
         if (!gear(stack)) return;
-        int color = stack.getItem() instanceof DestinyGunItem gun ? rarity(gun.spec.isExotic) :
+        int color = stack.getItem() instanceof DestinyGunItem gun ? gunRarity(gun.spec) :
             rarity(((ArsenalArmorItem)stack.getItem()).piece.exotic);
         event.setBackgroundStart(0xfa242731);
         event.setBackgroundEnd(0xf618191e);
@@ -89,6 +92,16 @@ public final class GearHoverCard {
 
     private static int rarity(boolean exotic) { return exotic ? EXOTIC : LEGENDARY; }
     private static String grade(boolean exotic) { return exotic ? "Exotic" : "Legendary"; }
+    private static int gunRarity(WeaponSpec w) {
+        if (w.isExotic || WeaponTierClassifier.EXOTIC_SPECS.containsKey(w.id)) return EXOTIC;
+        if (WeaponTierClassifier.isRareWeaponId(w.id)) return RARE;
+        return LEGENDARY;
+    }
+    private static String gunGrade(WeaponSpec w) {
+        if (w.isExotic || WeaponTierClassifier.EXOTIC_SPECS.containsKey(w.id)) return "Exotic";
+        if (WeaponTierClassifier.isRareWeaponId(w.id)) return "Rare";
+        return "Legendary";
+    }
     private static String num(double value) { return NUMBER.format(value); }
     static String title(String id) {
         if (id.isEmpty()) return "";
@@ -109,27 +122,29 @@ public final class GearHoverCard {
     private static Card gun(ItemStack stack, DestinyGunItem item) {
         var w=item.spec;
         var program=WeaponPrograms.client(w);
+        boolean isBio="biotoxic_disinjector".equals(w.id);
+        boolean isMar=MarathonWeapons.isMarathon(w);
         int loaded=GunDataHelper.getMag(stack,w), capacity=WeaponPerkRegistry.getEffectiveMagSize(stack,w);
-        boolean capacitor=program!=null && program.feed()==WeaponProgram.Feed.CAPACITOR;
+        boolean capacitor=isBio || (program!=null && program.feed()==WeaponProgram.Feed.CAPACITOR);
         int count=program==null ? w.pellets : program.count();
         float damage=w.baseDamage*(program==null ? 1f : program.damageScale());
         float range=WeaponPerkRegistry.getEffectiveRange(stack,w,now());
         var stats=new ArrayList<Stat>();
-        stats.add(new Stat(capacitor ? "Charge" : "Magazine",loaded+" / "+capacity,loaded/(double)Math.max(1,capacity)));
+        stats.add(new Stat(isBio ? "Hyphatic Gel" : (capacitor ? "Charge" : "Magazine"),loaded+" / "+capacity,loaded/(double)Math.max(1,capacity)));
         if (!capacitor) {
             var tier = com.jax.destiny2mc.cleanroom.ammo.AmmoTierResolver.of(w);
             String resLabel = tier == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.HEAVY ? "Heavy Reserves"
                     : (tier == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.SPECIAL ? "Special Reserves" : "Reserves");
             stats.add(new Stat(resLabel, tier == com.jax.destiny2mc.cleanroom.ammo.AmmoTier.PRIMARY ? "Unlimited" : Integer.toString(GunDataHelper.getReserve(stack,w))));
         }
-        else stats.add(new Stat("Recovery","1 unit / "+num(program.rechargeTicks()/20.0)+" s"));
+        else stats.add(new Stat("Recovery",isBio ? "1 unit / 0.14 s" : "1 unit / "+num(program.rechargeTicks()/20.0)+" s"));
         stats.add(new Stat("Range",num(range)+" blocks"));
         if (!capacitor) stats.add(new Stat("Reload",num(WeaponPerkRegistry.getEffectiveReloadTicks(stack,w,now())/20.0)+" s"));
-        stats.add(new Stat("Traits",WeaponPerkRegistry.getPerkName(WeaponPerkRegistry.getActivePerk(stack,w,2))
-            +"  /  "+WeaponPerkRegistry.getPerkName(WeaponPerkRegistry.getActivePerk(stack,w,3))));
+        stats.add(new Stat(isMar ? "Chips" : "Traits",WeaponPerkRegistry.getPerkName(w,WeaponPerkRegistry.getStoredPerk(stack,w,2))
+            +"  /  "+WeaponPerkRegistry.getPerkName(w,WeaponPerkRegistry.getStoredPerk(stack,w,3))));
         String frame=w.frameLabel.startsWith("Exotic ") ? w.frameLabel.substring(7) : w.frameLabel;
         String unit=(count>1 ? "HP × "+count : "base HP")+"  •  "+weaponElement(DestinyHudRenderer.getEffectiveElement(stack,w));
-        return new Card(stack.getHoverName().getString(),frame,grade(w.isExotic),rarity(w.isExotic),stack,"",
+        return new Card(stack.getHoverName().getString(),frame,gunGrade(w),gunRarity(w),stack,"",
             num(damage),unit,w.perkTitle,w.perkDesc,stats,"Shift   Item details");
     }
 

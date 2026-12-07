@@ -1,0 +1,18 @@
+{
+  "type": "destiny2mc:gunsmith",
+  "result": "destiny2mc:impact_har",
+  "costs": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 10
+    },
+    {
+      "item": "destiny2mc:foundry_calibration_data",
+      "count": 1
+    },
+    {
+      "item": "destiny2mc:breech_seal",
+      "count": 6
+    }
+  ]
+}

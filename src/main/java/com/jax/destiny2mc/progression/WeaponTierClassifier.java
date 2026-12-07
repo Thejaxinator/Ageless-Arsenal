@@ -18,9 +18,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Authoritative 8.0 classification table for all Destiny, Warframe, SIVA, Faction, Starter,
+ * Authoritative 8.0 classification table for all Destiny, Warframe, Marathon, SIVA, Faction, Starter,
  * and Exotic weapons/armor: Rarity Tier, Archetype Key, Faction Salvage binding, Acoustic Radius,
- * SIVA Splice membership, and Appendix A / Flagship Exotic Awakening specifications.
+ * SIVA Splice membership, and Appendix A / Flagship / Marathon Exotic Awakening specifications.
  */
 public final class WeaponTierClassifier {
     public record ExoticAwakeningSpec(
@@ -50,28 +50,31 @@ public final class WeaponTierClassifier {
 
     public static final Set<String> SILENT_ZERO_ACOUSTIC_IDS = Set.of(
             "mk1_paris", "mk1_kunai", "skana", "mk1_bo",
-            "le_monarque", "nataruk", "cantare", "xoris", "vesper_77"
+            "le_monarque", "nataruk", "cantare", "xoris", "vesper_77",
+            "ce_tactical_sidearm"
     );
 
-    public static final Set<String> COMMON_WEAPONS = Set.of(
+    private static final Set<String> COMMON_WEAPONS = Set.of(
             "mk1_paris", "mk1_kunai", "skana", "mk1_bo",
             "khvostov_7g_02", "ded_acumen", "marshal_a0", "mk1_strun",
             "braton"
     );
 
-    public static final Set<String> UNCOMMON_WEAPONS = Set.of(
+    private static final Set<String> UNCOMMON_WEAPONS = Set.of(
             "burston", "grakata", "vesper_77", "heat_sword", "dual_heat_swords",
             "wire_rifle", "vex_slap_rifle", "cabal_slug_rifle"
     );
 
-    public static final Set<String> RARE_WEAPONS = Set.of(
+    private static final Set<String> RARE_WEAPONS = Set.of(
             "hive_boomer", "scorn_crossbow", "taken_shrapnel_launcher", "subjugator_glaive",
             "six_dreg_pride", "murmur", "strangers_rifle", "skyburners_annex_scout",
             "stolen_will", "subjugators_shard", "dera",
-            "ax_52", "ignis", "brakk", "nukor", "perigale", "soma", "cantare", "aksondol", "amanata"
+            "ax_52", "ignis", "brakk", "nukor", "perigale", "soma", "cantare", "aksondol", "amanata",
+            // Marathon Rare Runner Workhorses (4)
+            "ce_tactical_sidearm", "overrun_ar", "copperhead_rf", "misriah_2442"
     );
 
-    /** Authoritative 48 Exotic Weapons (38 Appendix A Retrofits + 10 Flagship Net-New Exotics). */
+    /** Authoritative 51 Exotic Weapons (38 Appendix A Retrofits + 10 Flagship Exotics + 3 Marathon Exotics). */
     public static final Map<String, ExoticAwakeningSpec> EXOTIC_SPECS = Map.ofEntries(
             // --- Appendix A.1: Kinetic & Primary Exotics (18) ---
             Map.entry("khvostov_7g_0x", new ExoticAwakeningSpec("fallen", Items.COPPER_INGOT, 16,
@@ -223,7 +226,12 @@ public final class WeaponTierClassifier {
                     "Homing Plasma Cluster", "Alt-fire [G] launches arcing plasma bomb splitting into 5 seeking Radiation confusion bomblets.")),
             Map.entry("epitaph_prime", new ExoticAwakeningSpec("corpus", Items.PRISMARINE_SHARD, 12,
                     "Wrist Slab Launcher", "Tap-fire shoots AoE Cold priming waves; charged draw fires high-crit iron slabs.",
-                    "Primer & Executioner", "Tap-shot forces 8-block Cold freeze + multi-status priming; charged slab deals 2.0x crit to Primed foes."))
+                    "Primer & Executioner", "Tap-shot forces 8-block Cold freeze + multi-status priming; charged slab deals 2.0x crit to Primed foes.")),
+
+            // --- Marathon (Tau Ceti IV) Flagship Exotic (1 — Sole Beam Exotic) ---
+            Map.entry("biotoxic_disinjector", new ExoticAwakeningSpec("hive", Items.SLIME_BALL, 16,
+                    "Hyphatic Dual-Injector", "Self-recharging 30-unit Hyphatic Gel bio-sac; Hold [R] toggles 600 RPM Corrosive Gel Beam and arcing Bio-Grenade Mortar.",
+                    "Symbiotic Hyphae", "Eliminations burst a 3.8-block contagious spore cloud, refund 8 Hyphatic Gel to the sac, and heal +3.0 HP."))
     );
 
     private WeaponTierClassifier() {}
@@ -232,6 +240,10 @@ public final class WeaponTierClassifier {
         if (stack == null || stack.isEmpty()) return "";
         ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
         return key != null ? key.getPath() : "";
+    }
+
+    public static boolean isRareWeaponId(String id) {
+        return id != null && RARE_WEAPONS.contains(id);
     }
 
     public static boolean isTrueExoticWeapon(ItemStack stack) {
@@ -319,12 +331,18 @@ public final class WeaponTierClassifier {
                      "strangers_rifle", "steel_medulla" -> "pulse";
                 case "tarnished_mettle", "total_lockdown", "fang_of_ir_yut", "vision_of_confluence",
                      "dead_mans_tale", "hung_jury_sr4", "skyburners_annex_scout", "doom_of_chelchis",
-                     "chaos_dogma" -> "scout";
-                case "blood_feud", "riskrunner", "the_recluse", "osteo_striga" -> "smg";
+                     "chaos_dogma", "repeater_hpr", "stryder_m1t" -> "scout";
+                case "blood_feud", "riskrunner", "the_recluse", "osteo_striga",
+                     "copperhead_rf", "bully_smg" -> "smg";
                 case "brigands_law", "forerunner", "marshal_a0", "indebted_kindness",
-                     "subjugators_shard", "buried_bloodline" -> "sidearm";
-                case "song_of_ir_yut", "hammerhead" -> "mg";
+                     "subjugators_shard", "buried_bloodline", "ce_tactical_sidearm" -> "sidearm";
+                case "song_of_ir_yut", "hammerhead", "conquest_lmg" -> "mg";
                 case "subjugator_glaive", "lubraes_ruin" -> "glaive";
+                case "magnum_mc" -> "hc";
+                case "longshot" -> "sniper";
+                case "misriah_2442", "wstr_combat_shotgun", "v85_circuit_breaker" -> "shotgun";
+                case "v00_zeus_rg" -> "linear";
+                case "biotoxic_disinjector" -> "trace";
                 default -> switch (w.archetype) {
                     case 1 -> "hc";
                     case 2 -> "sniper";
@@ -355,7 +373,9 @@ public final class WeaponTierClassifier {
             case "fatebringer", "vision_of_confluence", "praedyths_revenge", "found_verdict",
                  "vex_slap_rifle", "strangers_rifle", "chroniton_trace_carbine" -> "vex";
             case "wrongful_ingress", "parole", "total_lockdown", "eternal_retribution",
-                 "cabal_slug_rifle", "skyburners_annex_scout", "tusk_of_the_boar" -> "cabal";
+                 "cabal_slug_rifle", "skyburners_annex_scout", "tusk_of_the_boar",
+                 "misriah_2442", "impact_har", "bully_smg", "wstr_combat_shotgun", "conquest_lmg" -> "cabal";
+            case "copperhead_rf", "magnum_mc", "repeater_hpr", "longshot", "stryder_m1t" -> "corpus";
             case "taken_shrapnel_launcher", "stolen_will", "doom_of_chelchis", "dreadfang" -> "taken";
             case "scorn_crossbow", "indebted_kindness", "hollow_denial" -> "scorn";
             case "subjugator_glaive", "taipan_4fr", "subjugators_shard", "lubraes_ruin", "critical_anomaly" -> "dread";

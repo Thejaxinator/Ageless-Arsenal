@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "trigger": "release",
+  "delivery": "ray",
+  "fx": "arc",
+  "cooldown": 13,
+  "charge_ticks": 17,
+  "count": 8,
+  "pattern": "ring",
+  "angle": 1.7
+}

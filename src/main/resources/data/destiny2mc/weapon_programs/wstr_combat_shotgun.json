@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "trigger": "press",
+  "delivery": "ray",
+  "fx": "kinetic",
+  "cooldown": 10,
+  "count": 9,
+  "pattern": "cone",
+  "angle": 4.2
+}

@@ -2,7 +2,9 @@ package com.jax.destiny2mc.item;
 
 import com.jax.destiny2mc.cleanroom.optic.OpticMountSlot;
 import com.jax.destiny2mc.cleanroom.state.CleanroomServerEngine;
+import com.jax.destiny2mc.marathon.MarathonWeapons;
 import com.jax.destiny2mc.progression.GearProgressionEngine;
+import com.jax.destiny2mc.weapon.GunDataHelper;
 import com.jax.destiny2mc.weapon.WeaponPerkRegistry;
 import com.jax.destiny2mc.weapon.WeaponSpec;
 import java.util.List;
@@ -44,8 +46,13 @@ public class DestinyGunItem extends Item implements OpticMountSlot {
     @Override
     public void inventoryTick(ItemStack itemStack, Level level, Entity entity, int slot, boolean selected) {
         if (!level.isClientSide) {
-            WeaponPerkRegistry.ensureDualRollInitialized(itemStack, this.spec, level.getRandom());
-            WeaponPerkRegistry.onWeaponInventoryTick(itemStack, this.spec, level, entity, selected);
+            if (MarathonWeapons.isMarathon(this.spec) && GunDataHelper.getInt(itemStack, "mr_pk_rolled", 0) == 0) {
+                GunDataHelper.setInt(itemStack, "mr_pk_rolled", 1);
+                for (int s = 0; s < 4; s++) {
+                    int rolled = WeaponPerkRegistry.getPoolOption(this.spec.index, s, level.random.nextInt(4));
+                    GunDataHelper.setInt(itemStack, WeaponPerkRegistry.getSlotKey(s), rolled);
+                }
+            }
             CleanroomServerEngine.tickInventoryStack(itemStack, level, entity, selected);
         }
     }
@@ -53,11 +60,14 @@ public class DestinyGunItem extends Item implements OpticMountSlot {
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void appendHoverText(ItemStack itemStack, Item.TooltipContext tooltipContext, List list, TooltipFlag tooltipFlag) {
-        list.add(Component.literal(this.spec.frameLabel).withStyle(this.spec.isExotic ? ChatFormatting.GOLD : ChatFormatting.LIGHT_PURPLE));
+        list.add(Component.literal(this.spec.frameLabel).withStyle(MarathonWeapons.rarityColor(this.spec)));
         GearProgressionEngine.appendWeaponProgressionTooltip(itemStack, list);
         list.add(Component.literal(this.spec.perkTitle).withStyle(ChatFormatting.AQUA));
         list.add(Component.literal(this.spec.perkDesc).withStyle(ChatFormatting.GRAY));
         WeaponPerkRegistry.appendPerkTooltips(itemStack, this.spec, list);
-        list.add(Component.literal("[LMB] Fire  [RMB] ADS  [R] Reload  •  Inspect in Inventory").withStyle(ChatFormatting.DARK_GRAY));
+        String controls = MarathonWeapons.HOLD_R_IDS.contains(this.spec.id)
+                ? "[LMB] Fire  [RMB] ADS  [R] Reload  [Hold R] Alt-Mode  [O] HUD"
+                : "[LMB] Fire  [RMB] ADS  [R] Reload / Rack Jam  [O] HUD Settings";
+        list.add(Component.literal(controls).withStyle(ChatFormatting.DARK_GRAY));
     }
 }
