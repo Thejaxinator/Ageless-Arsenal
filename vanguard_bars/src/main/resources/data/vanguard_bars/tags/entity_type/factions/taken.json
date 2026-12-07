@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "destiny2mc:taken_thrall", "required": false },
+    { "id": "destiny2mc:taken_acolyte", "required": false },
+    { "id": "destiny2mc:taken_goblin", "required": false },
+    { "id": "destiny2mc:taken_captain", "required": false },
+    { "id": "destiny2mc:taken_knight", "required": false },
+    { "id": "destiny2mc:taken_phalanx", "required": false },
+    { "id": "destiny2mc:vorgeth", "required": false }
+  ]
+}

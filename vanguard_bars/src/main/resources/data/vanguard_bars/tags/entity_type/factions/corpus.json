@@ -1,0 +1,15 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "destiny2mc:corpus_crewman", "required": false },
+    { "id": "destiny2mc:corpus_moa", "required": false },
+    { "id": "destiny2mc:corpus_shield_osprey", "required": false },
+    { "id": "destiny2mc:corpus_prod_crewman", "required": false },
+    { "id": "destiny2mc:corpus_tech", "required": false },
+    { "id": "destiny2mc:corpus_shockwave_moa", "required": false },
+    { "id": "destiny2mc:corpus_nullifier", "required": false },
+    { "id": "destiny2mc:corpus_bursa", "required": false },
+    { "id": "destiny2mc:corpus_hyena", "required": false },
+    { "id": "destiny2mc:corpus_raknoid", "required": false }
+  ]
+}
